@@ -4,6 +4,7 @@ import { useSession, signOut } from "next-auth/react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import Sidebar from "@/components/sidebar";
 
 type SpotifyStatus = { linked: false } | { linked: true; display_name: string; image?: string };
 type NowPlaying =
@@ -14,6 +15,16 @@ type Playlist = { id: string; name: string; image?: string; tracks: number; owne
 type Track = {
   id: string; name: string; artist: string; album: string;
   image?: string; duration_ms: number; url?: string;
+};
+
+type Artist = {
+  id: string; name: string; image?: string;
+  genres: string[]; followers: number; url?: string;
+};
+
+type Album = {
+  id: string; name: string; image?: string; artist: string;
+  releaseDate: string; totalTracks: number; type: string; url?: string;
 };
 
 type ActiveTab = "library" | "discover" | "connections";
@@ -45,6 +56,8 @@ export default function Home() {
   const playlistSentinel = useRef<HTMLDivElement>(null);
   const [discoverQuery, setDiscoverQuery] = useState("");
   const [searchResults, setSearchResults] = useState<Track[]>([]);
+  const [searchArtists, setSearchArtists] = useState<Artist[]>([]);
+  const [searchAlbums, setSearchAlbums] = useState<Album[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [recommendations, setRecommendations] = useState<Track[]>([]);
   const [recsLoading, setRecsLoading] = useState(false);
@@ -130,6 +143,8 @@ export default function Home() {
     const q = discoverQuery.trim();
     if (!q) {
       setSearchResults([]);
+      setSearchArtists([]);
+      setSearchAlbums([]);
       return;
     }
     setSearchLoading(true);
@@ -138,10 +153,14 @@ export default function Home() {
         .then((r) => r.json())
         .then((d) => {
           setSearchResults(d.tracks ?? []);
+          setSearchArtists(d.artists ?? []);
+          setSearchAlbums(d.albums ?? []);
         })
         .catch((e) => {
           console.error("search fetch error:", e);
           setSearchResults([]);
+          setSearchArtists([]);
+          setSearchAlbums([]);
         })
         .finally(() => setSearchLoading(false));
     }, 300);
@@ -230,100 +249,13 @@ export default function Home() {
       </header>
 
       <div className="flex flex-1 overflow-hidden">
-        {/* Sidebar - mobile overlay */}
-        {sidebarOpen && (
-          <div
-            className="fixed inset-0 z-20 bg-black/50 sm:hidden"
-            onClick={() => setSidebarOpen(false)}
-          />
-        )}
-
-        {/* Sidebar */}
-        <aside
-          className={`
-            fixed inset-y-0 left-0 z-30 w-56 border-r border-border bg-background pt-14 transition-transform sm:static sm:z-auto sm:pt-0 sm:translate-x-0
-            ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
-          `}
-        >
-          <nav className="flex flex-col gap-1 p-3">
-            {/* Music */}
-            <div>
-              <div className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-foreground">
-                <svg className="h-4 w-4 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
-                </svg>
-                Music
-              </div>
-              <div className="ml-4 flex flex-col gap-0.5">
-                <button
-                  onClick={() => setActiveTab("library")}
-                  className={`flex items-center gap-2.5 rounded-md px-3 py-1.5 text-sm transition-colors ${activeTab === "library" ? "bg-surface text-foreground" : "text-muted hover:bg-surface-hover hover:text-foreground"}`}
-                >
-                  <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z" />
-                  </svg>
-                  Library
-                </button>
-                <button
-                  onClick={() => setActiveTab("discover")}
-                  className={`flex items-center gap-2.5 rounded-md px-3 py-1.5 text-sm transition-colors ${activeTab === "discover" ? "bg-surface text-foreground" : "text-muted hover:bg-surface-hover hover:text-foreground"}`}
-                >
-                  <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
-                  </svg>
-                  Discover
-                </button>
-              </div>
-            </div>
-
-            {/* Connections */}
-            <button
-              onClick={() => setActiveTab("connections")}
-              className={`flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors ${activeTab === "connections" ? "bg-surface text-foreground" : "text-muted hover:bg-surface-hover hover:text-foreground"}`}
-            >
-              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m9.86-9.86a4.5 4.5 0 00-6.364 6.364l4.5 4.5a4.5 4.5 0 006.364-6.364l-1.757-1.757" />
-              </svg>
-              Connections
-            </button>
-          </nav>
-
-          {/* Now playing in sidebar footer */}
-          {nowPlaying?.playing && (
-            <div className="absolute bottom-0 left-0 right-0 border-t border-border p-3">
-              <a
-                href={nowPlaying.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-surface-hover"
-              >
-                {nowPlaying.image && (
-                  <img src={nowPlaying.image} alt="" className="h-10 w-10 rounded" />
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-semibold">{nowPlaying.name}</p>
-                  <p className="truncate text-xs text-muted">{nowPlaying.artist}</p>
-                  {nowPlaying.context?.name && (
-                    <p className="truncate text-xs text-muted/70">
-                      {"Playing from "}
-                      {nowPlaying.context.type === "playlist" && nowPlaying.context.id ? (
-                        <a href={`/playlist/${nowPlaying.context.id}`} onClick={(e) => e.stopPropagation()} className="text-accent hover:underline">{nowPlaying.context.name}</a>
-                      ) : (
-                        <span className="text-accent">{nowPlaying.context.name}</span>
-                      )}
-                    </p>
-                  )}
-                  <div className="mt-1 h-0.5 w-full overflow-hidden rounded-full bg-border">
-                    <div
-                      className="h-full rounded-full bg-[#1DB954]"
-                      style={{ width: `${(nowPlaying.progress_ms / nowPlaying.duration_ms) * 100}%` }}
-                    />
-                  </div>
-                </div>
-              </a>
-            </div>
-          )}
-        </aside>
+        <Sidebar
+          sidebarOpen={sidebarOpen}
+          setSidebarOpen={setSidebarOpen}
+          activeTab={activeTab}
+          setActiveTab={(tab) => setActiveTab(tab as ActiveTab)}
+          nowPlaying={nowPlaying}
+        />
 
         {/* Main content */}
         <main className="flex-1 overflow-y-auto">
@@ -373,7 +305,7 @@ export default function Home() {
                       </svg>
                       <input
                         type="text"
-                        placeholder="Search songs on Spotify..."
+                        placeholder="Search artists, albums, songs..."
                         value={discoverQuery}
                         onChange={(e) => setDiscoverQuery(e.target.value)}
                         className="w-full rounded-lg border border-border bg-surface py-2 pl-9 pr-9 text-sm text-foreground placeholder:text-muted outline-none transition-colors focus:border-accent"
@@ -394,43 +326,114 @@ export default function Home() {
                   {/* Search results */}
                   {discoverQuery.trim() ? (
                     <div>
-                      <h2 className="text-lg font-semibold mb-4">Results</h2>
                       {searchLoading ? (
                         <div className="flex justify-center py-8">
                           <div className="h-5 w-5 animate-spin rounded-full border-2 border-muted border-t-accent" />
                         </div>
-                      ) : searchResults.length === 0 ? (
+                      ) : searchResults.length === 0 && searchArtists.length === 0 && searchAlbums.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-12 text-muted">
                           <p className="text-sm">No results for &ldquo;{discoverQuery}&rdquo;</p>
                         </div>
                       ) : (
-                        <div className="flex flex-col gap-1">
-                          {searchResults.map((t) => (
-                            <a
-                              key={t.id}
-                              href={t.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="group flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-surface-hover"
-                            >
-                              {t.image ? (
-                                <img src={t.image} alt="" className="h-10 w-10 rounded" />
-                              ) : (
-                                <div className="flex h-10 w-10 items-center justify-center rounded bg-surface text-muted">
-                                  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1">
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
-                                  </svg>
-                                </div>
-                              )}
-                              <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-medium group-hover:text-accent">{t.name}</p>
-                                <p className="truncate text-xs text-muted">{t.artist} &middot; {t.album}</p>
+                        <div className="flex flex-col gap-8">
+                          {/* Artists */}
+                          {searchArtists.length > 0 && (
+                            <div>
+                              <h3 className="text-sm font-semibold text-muted uppercase tracking-wider mb-3">Artists</h3>
+                              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                                {searchArtists.map((a) => (
+                                  <a
+                                    key={a.id}
+                                    href={a.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="group flex flex-col items-center gap-2 rounded-lg p-3 transition-colors hover:bg-surface-hover"
+                                  >
+                                    {a.image ? (
+                                      <img src={a.image} alt="" className="h-24 w-24 rounded-full object-cover shadow-md" />
+                                    ) : (
+                                      <div className="flex h-24 w-24 items-center justify-center rounded-full bg-surface text-muted shadow-md">
+                                        <svg className="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1">
+                                          <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+                                        </svg>
+                                      </div>
+                                    )}
+                                    <p className="truncate text-sm font-medium text-center w-full group-hover:text-accent">{a.name}</p>
+                                    {a.genres.length > 0 && (
+                                      <p className="truncate text-xs text-muted text-center w-full">{a.genres.join(", ")}</p>
+                                    )}
+                                  </a>
+                                ))}
                               </div>
-                              <span className="shrink-0 text-xs text-muted">
-                                {Math.floor(t.duration_ms / 60000)}:{String(Math.floor((t.duration_ms % 60000) / 1000)).padStart(2, "0")}
-                              </span>
-                            </a>
-                          ))}
+                            </div>
+                          )}
+
+                          {/* Albums */}
+                          {searchAlbums.length > 0 && (
+                            <div>
+                              <h3 className="text-sm font-semibold text-muted uppercase tracking-wider mb-3">Albums</h3>
+                              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                                {searchAlbums.map((a) => (
+                                  <a
+                                    key={a.id}
+                                    href={a.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="group"
+                                  >
+                                    <div className="aspect-square overflow-hidden rounded-lg bg-surface shadow-md">
+                                      {a.image ? (
+                                        <img src={a.image} alt="" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105" />
+                                      ) : (
+                                        <div className="flex h-full w-full items-center justify-center text-muted">
+                                          <svg className="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1">
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
+                                          </svg>
+                                        </div>
+                                      )}
+                                    </div>
+                                    <p className="mt-2 truncate text-sm font-medium group-hover:text-accent">{a.name}</p>
+                                    <p className="truncate text-xs text-muted">{a.artist} &middot; {a.releaseDate?.slice(0, 4)} &middot; {a.type}</p>
+                                  </a>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Songs */}
+                          {searchResults.length > 0 && (
+                            <div>
+                              <h3 className="text-sm font-semibold text-muted uppercase tracking-wider mb-3">Songs</h3>
+                              <div className="flex flex-col gap-0.5">
+                                {searchResults.map((t) => (
+                                  <a
+                                    key={t.id}
+                                    href={t.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="group flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-surface-hover"
+                                  >
+                                    {t.image ? (
+                                      <img src={t.image} alt="" className="h-10 w-10 rounded shrink-0" />
+                                    ) : (
+                                      <div className="flex h-10 w-10 items-center justify-center rounded bg-surface text-muted shrink-0">
+                                        <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1">
+                                          <path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
+                                        </svg>
+                                      </div>
+                                    )}
+                                    <div className="min-w-0 flex-1">
+                                      <p className="truncate text-sm font-medium group-hover:text-accent">{t.name}</p>
+                                      <p className="truncate text-xs text-muted">{t.artist} &middot; {t.album}</p>
+                                    </div>
+                                    <span className="shrink-0 text-xs text-muted">
+                                      {Math.floor(t.duration_ms / 60000)}:{String(Math.floor((t.duration_ms % 60000) / 1000)).padStart(2, "0")}
+                                    </span>
+                                  </a>
+                                ))}
+                              </div>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
