@@ -19,16 +19,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "not_linked" }, { status: 401 });
   }
 
-  const params = new URLSearchParams({
-    q,
-    type: "track",
-    limit: "20",
-  });
+  const url = `https://api.spotify.com/v1/search?q=${encodeURIComponent(q)}&type=track&limit=20`;
 
-  const res = await fetch(
-    `https://api.spotify.com/v1/search?${params}`,
-    { headers: { Authorization: `Bearer ${token.accessToken}` }, cache: "no-store" }
-  );
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${token.accessToken}` },
+    cache: "no-store",
+  });
 
   if (!res.ok) {
     const errText = await res.text().catch(() => "");
