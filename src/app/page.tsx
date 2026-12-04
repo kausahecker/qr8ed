@@ -2,7 +2,7 @@
 
 import { useSession, signOut } from "next-auth/react";
 import { redirect } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type SpotifyStatus = { linked: false } | { linked: true; display_name: string; image?: string };
 type NowPlaying =
@@ -14,7 +14,10 @@ export default function Home() {
   const { data: session, status } = useSession();
   const [spotify, setSpotify] = useState<SpotifyStatus | null>(null);
   const [nowPlaying, setNowPlaying] = useState<NowPlaying | null>(null);
-  const [playlists, setPlaylists] = useState<Playlist[] | null>(null);
+  const [playlists, setPlaylists] = useState<Playlist[]>([]);
+  const [playlistTotal, setPlaylistTotal] = useState(0);
+  const [playlistsLoading, setPlaylistsLoading] = useState(false);
+  const playlistSentinel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetch("/api/spotify/me")
@@ -37,13 +40,38 @@ export default function Home() {
     return () => clearInterval(interval);
   }, [spotify]);
 
+  const loadMore = useRef<() => void>(() => {});
+  loadMore.current = () => {
+    if (playlistsLoading) return;
+    if (playlists.length > 0 && playlists.length >= playlistTotal) return;
+    setPlaylistsLoading(true);
+    fetch(`/api/spotify/playlists?offset=${playlists.length}&limit=12`)
+      .then((r) => r.json())
+      .then((d) => {
+        setPlaylists((prev) => [...prev, ...d.playlists]);
+        setPlaylistTotal(d.total);
+      })
+      .catch(() => {})
+      .finally(() => setPlaylistsLoading(false));
+  };
+
   useEffect(() => {
     if (!spotify?.linked) return;
-    fetch("/api/spotify/playlists")
-      .then((r) => r.json())
-      .then((d) => setPlaylists(d.playlists))
-      .catch(() => setPlaylists([]));
+    loadMore.current();
   }, [spotify]);
+
+  useEffect(() => {
+    const sentinel = playlistSentinel.current;
+    if (!sentinel || !spotify?.linked) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) loadMore.current();
+      },
+      { rootMargin: "200px" }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [spotify, playlists.length, playlistTotal]);
 
   if (status === "loading") {
     return (
@@ -136,10 +164,13 @@ export default function Home() {
                 </a>
               )}
 
-              {playlists && playlists.length > 0 && (
+              {(playlists.length > 0 || playlistsLoading) && (
                 <div className="space-y-3">
                   <h2 className="text-sm font-semibold text-muted uppercase tracking-wider">
                     Your Playlists
+                    {playlistTotal > 0 && (
+                      <span className="ml-2 text-xs font-normal normal-case">{playlists.length} of {playlistTotal}</span>
+                    )}
                   </h2>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {playlists.map((p) => (
@@ -168,6 +199,12 @@ export default function Home() {
                       </a>
                     ))}
                   </div>
+                  {playlistsLoading && (
+                    <div className="flex justify-center py-4">
+                      <div className="h-5 w-5 animate-spin rounded-full border-2 border-muted border-t-accent" />
+                    </div>
+                  )}
+                  <div ref={playlistSentinel} />
                 </div>
               )}
             </div>

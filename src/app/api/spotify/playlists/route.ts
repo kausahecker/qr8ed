@@ -3,7 +3,7 @@ import { authOptions } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 
-export async function GET() {
+export async function GET(request: Request) {
   const session = await getServerSession(authOptions);
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -13,46 +13,41 @@ export async function GET() {
   const accessToken = cookieStore.get("spotify_access_token")?.value;
 
   if (!accessToken) {
-    return NextResponse.json({ playlists: [] });
+    return NextResponse.json({ playlists: [], total: 0 });
   }
 
-  const playlists: Array<{
-    id: string;
-    name: string;
-    image?: string;
-    tracks: number;
-    owner: string;
-    url?: string;
-  }> = [];
+  const { searchParams } = new URL(request.url);
+  const offset = Math.max(0, parseInt(searchParams.get("offset") ?? "0", 10) || 0);
+  const limit = Math.min(50, Math.max(1, parseInt(searchParams.get("limit") ?? "12", 10) || 12));
 
-  let nextUrl: string | null = "https://api.spotify.com/v1/me/playlists?limit=50";
+  const res: Response = await fetch(
+    `https://api.spotify.com/v1/me/playlists?limit=${limit}&offset=${offset}`,
+    { headers: { Authorization: `Bearer ${accessToken}` } }
+  );
 
-  while (nextUrl) {
-    const res: Response = await fetch(nextUrl, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
-
-    if (!res.ok) break;
-
-    const data: { items: Array<Record<string, unknown>>; next: string | null } = await res.json();
-
-    for (const p of data.items) {
-      const images = p.images as Array<{ url: string }> | undefined;
-      const tracks = p.tracks as { total: number } | undefined;
-      const owner = p.owner as { display_name: string } | undefined;
-      const urls = p.external_urls as { spotify: string } | undefined;
-      playlists.push({
-        id: p.id as string,
-        name: p.name as string,
-        image: images?.[0]?.url,
-        tracks: tracks?.total ?? 0,
-        owner: owner?.display_name ?? "",
-        url: urls?.spotify,
-      });
-    }
-
-    nextUrl = data.next;
+  if (!res.ok) {
+    return NextResponse.json({ playlists: [], total: 0 });
   }
 
-  return NextResponse.json({ playlists });
+  const data: {
+    items: Array<Record<string, unknown>>;
+    total: number;
+  } = await res.json();
+
+  const playlists = data.items.map((p) => {
+    const images = p.images as Array<{ url: string }> | undefined;
+    const tracks = p.tracks as { total: number } | undefined;
+    const owner = p.owner as { display_name: string } | undefined;
+    const urls = p.external_urls as { spotify: string } | undefined;
+    return {
+      id: p.id as string,
+      name: p.name as string,
+      image: images?.[0]?.url,
+      tracks: tracks?.total ?? 0,
+      owner: owner?.display_name ?? "",
+      url: urls?.spotify,
+    };
+  });
+
+  return NextResponse.json({ playlists, total: data.total });
 }
