@@ -645,6 +645,17 @@ export default function Home() {
                       <div className="h-5 w-5 animate-spin rounded-full border-2 border-muted border-t-accent" />
                     </div>
                   )}
+
+                  {!playlistsLoading && playlists.length > 0 && playlists.length < playlistTotal && (
+                    <div className="flex justify-center py-6">
+                      <button
+                        onClick={() => loadMore.current()}
+                        className="rounded-lg border border-border px-5 py-2 text-sm font-medium text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
+                      >
+                        Load more ({playlists.length} of {playlistTotal})
+                      </button>
+                    </div>
+                  )}
                   <div ref={playlistSentinel} />
                 </>
               )}
