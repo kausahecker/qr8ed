@@ -14,6 +14,27 @@ type Track = {
   added_at: string;
 };
 
+function extractTracks(items: Array<Record<string, unknown>>): Track[] {
+  return items
+    .filter((item) => item.track)
+    .map((item) => {
+      const t = item.track as Record<string, unknown>;
+      const artists = t.artists as Array<{ name: string }> | undefined;
+      const album = t.album as { name: string; images: Array<{ url: string }> } | undefined;
+      const urls = t.external_urls as { spotify: string } | undefined;
+      return {
+        id: t.id as string,
+        name: t.name as string,
+        artists: artists?.map((a) => a.name).join(", ") ?? "",
+        album: album?.name ?? "",
+        image: album?.images?.[album.images.length > 1 ? 1 : 0]?.url,
+        duration_ms: (t.duration_ms as number) ?? 0,
+        url: urls?.spotify,
+        added_at: (item.added_at as string) ?? "",
+      };
+    });
+}
+
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -34,73 +55,83 @@ export async function GET(
   const offset = Math.max(0, parseInt(searchParams.get("offset") ?? "0", 10) || 0);
   const limit = Math.min(100, Math.max(1, parseInt(searchParams.get("limit") ?? "50", 10) || 50));
 
-  const [playlistRes, tracksRes] = await Promise.all([
-    offset === 0
-      ? fetch(`https://api.spotify.com/v1/playlists/${id}`, {
-          headers: { Authorization: `Bearer ${accessToken}` },
-          cache: "no-store",
-        })
-      : null,
-    fetch(
-      `https://api.spotify.com/v1/playlists/${id}/tracks?offset=${offset}&limit=${limit}`,
+  if (offset === 0) {
+    const playlistRes = await fetch(
+      `https://api.spotify.com/v1/playlists/${id}`,
       { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
-    ),
-  ]);
-
-  if (!tracksRes.ok) {
-    const errBody = await tracksRes.text().catch(() => "");
-    return NextResponse.json(
-      { error: "Failed to fetch playlist", status: tracksRes.status, detail: errBody },
-      { status: tracksRes.status }
     );
-  }
 
-  const tracksData = await tracksRes.json() as {
-    total: number;
-    items: Array<{
-      added_at: string;
-      track: {
-        id: string;
-        name: string;
-        artists: Array<{ name: string }>;
-        album: { name: string; images: Array<{ url: string }> };
-        duration_ms: number;
-        external_urls: { spotify: string };
-      } | null;
-    }>;
-  };
+    if (!playlistRes.ok) {
+      const errBody = await playlistRes.text().catch(() => "");
+      const response = NextResponse.json(
+        { error: "Failed to fetch playlist", status: playlistRes.status, detail: errBody },
+        { status: playlistRes.status }
+      );
+      if (token.refreshed) applyTokenCookies(response, token.refreshed);
+      return response;
+    }
 
-  const tracks: Track[] = tracksData.items
-    .filter((item) => item.track)
-    .map((item) => ({
-      id: item.track!.id,
-      name: item.track!.name,
-      artists: item.track!.artists.map((a) => a.name).join(", "),
-      album: item.track!.album?.name ?? "",
-      image: item.track!.album?.images?.[item.track!.album.images.length > 1 ? 1 : 0]?.url,
-      duration_ms: item.track!.duration_ms,
-      url: item.track!.external_urls?.spotify,
-      added_at: item.added_at,
-    }));
-
-  const result: Record<string, unknown> = { tracks, total: tracksData.total };
-
-  if (playlistRes?.ok) {
     const p = await playlistRes.json() as Record<string, unknown>;
     const images = p.images as Array<{ url: string }> | undefined;
     const owner = p.owner as { display_name: string } | undefined;
     const urls = p.external_urls as { spotify: string } | undefined;
     const followers = p.followers as { total: number } | undefined;
-    result.playlist = {
-      id: p.id,
-      name: p.name,
-      description: p.description,
-      image: images?.[0]?.url,
-      owner: owner?.display_name ?? "",
-      url: urls?.spotify,
-      followers: followers?.total ?? 0,
+
+    const tracksObj = (p.tracks ?? p.items) as { total: number; items: Array<Record<string, unknown>> } | undefined;
+    const trackItems = tracksObj?.items ?? [];
+    const total = tracksObj?.total ?? 0;
+
+    const result = {
+      playlist: {
+        id: p.id,
+        name: p.name,
+        description: p.description,
+        image: images?.[0]?.url,
+        owner: owner?.display_name ?? "",
+        url: urls?.spotify,
+        followers: followers?.total ?? 0,
+      },
+      tracks: extractTracks(trackItems),
+      total,
     };
+
+    const response = NextResponse.json(result);
+    if (token.refreshed) applyTokenCookies(response, token.refreshed);
+    return response;
   }
+
+  // For pagination (offset > 0), try /tracks first, fall back to /items
+  let tracksRes = await fetch(
+    `https://api.spotify.com/v1/playlists/${id}/tracks?offset=${offset}&limit=${limit}`,
+    { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
+  );
+
+  if (tracksRes.status === 403) {
+    tracksRes = await fetch(
+      `https://api.spotify.com/v1/playlists/${id}/items?offset=${offset}&limit=${limit}`,
+      { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
+    );
+  }
+
+  if (!tracksRes.ok) {
+    const errBody = await tracksRes.text().catch(() => "");
+    const response = NextResponse.json(
+      { error: "Failed to fetch tracks", status: tracksRes.status, detail: errBody },
+      { status: tracksRes.status }
+    );
+    if (token.refreshed) applyTokenCookies(response, token.refreshed);
+    return response;
+  }
+
+  const tracksData = await tracksRes.json() as {
+    total: number;
+    items: Array<Record<string, unknown>>;
+  };
+
+  const result = {
+    tracks: extractTracks(tracksData.items),
+    total: tracksData.total,
+  };
 
   const response = NextResponse.json(result);
   if (token.refreshed) applyTokenCookies(response, token.refreshed);
