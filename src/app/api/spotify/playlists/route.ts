@@ -33,6 +33,10 @@ export async function GET(request: Request) {
     total: number;
   } = await res.json();
 
+  if (data.items[0]) {
+    console.log("SPOTIFY_TRACKS_DEBUG:", JSON.stringify(data.items[0].tracks));
+  }
+
   const playlists = data.items.map((p) => {
     const images = p.images as Array<{ url: string }> | undefined;
     const tracksField = p.tracks;
@@ -54,7 +58,8 @@ export async function GET(request: Request) {
     };
   });
 
-  const response = NextResponse.json({ playlists, total: data.total });
+  const firstRaw = data.items[0]?.tracks ?? null;
+  const response = NextResponse.json({ playlists, total: data.total, _debug: { first_tracks_raw: firstRaw } });
   if (token.refreshed) applyTokenCookies(response, token.refreshed);
   return response;
 }
