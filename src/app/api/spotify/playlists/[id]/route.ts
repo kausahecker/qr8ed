@@ -97,6 +97,7 @@ export async function GET(
     const extracted = extractTracks(trackItems);
     const tracksAvailable = extracted.length > 0;
 
+    const firstRaw = trackItems[0] ?? null;
     const result = {
       playlist: {
         id: p.id,
@@ -110,6 +111,17 @@ export async function GET(
       tracks: extracted,
       total,
       tracksAvailable,
+      _debug: {
+        playlistKeys: Object.keys(p),
+        tracksObjKeys: tracksObj ? Object.keys(tracksObj) : null,
+        rawItemCount: trackItems.length,
+        extractedCount: extracted.length,
+        firstRawKeys: firstRaw ? Object.keys(firstRaw) : null,
+        firstRawTrackType: firstRaw ? typeof firstRaw.track : null,
+        firstRawItemType: firstRaw ? typeof firstRaw.item : null,
+        firstRawTrackKeys: firstRaw?.track ? Object.keys(firstRaw.track as Record<string, unknown>) : null,
+        firstRawItemKeys: firstRaw?.item ? Object.keys(firstRaw.item as Record<string, unknown>) : null,
+      },
     };
 
     const response = NextResponse.json(result);
