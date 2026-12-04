@@ -8,6 +8,8 @@ const SCOPES = [
   "user-read-email",
   "user-top-read",
   "user-read-recently-played",
+  "user-read-playback-state",
+  "user-read-currently-playing",
   "playlist-read-private",
   "playlist-read-collaborative",
 ].join(" ");
