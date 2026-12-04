@@ -27,10 +27,7 @@ export async function GET(request: NextRequest) {
   });
 
   if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    console.error("Spotify search failed:", res.status, errText);
-    console.error("Search URL:", url);
-    return NextResponse.json({ tracks: [], error: `spotify_${res.status}`, detail: errText });
+    return NextResponse.json({ tracks: [] });
   }
 
   const data = await res.json();

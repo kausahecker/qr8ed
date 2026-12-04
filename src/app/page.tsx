@@ -132,7 +132,6 @@ export default function Home() {
       fetch(`/api/spotify/search?q=${encodeURIComponent(q)}`)
         .then((r) => r.json())
         .then((d) => {
-          console.log("search response:", d);
           setSearchResults(d.tracks ?? []);
         })
         .catch((e) => {

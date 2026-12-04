@@ -78,8 +78,22 @@ export async function GET(
     const followers = p.followers as { total: number } | undefined;
 
     const tracksObj = (p.tracks ?? p.items) as { total: number; items: Array<Record<string, unknown>> } | undefined;
-    const trackItems = tracksObj?.items ?? [];
-    const total = tracksObj?.total ?? 0;
+    let trackItems = tracksObj?.items ?? [];
+    let total = tracksObj?.total ?? 0;
+
+    // If the playlist response didn't include track items, try the /tracks endpoint directly
+    if (trackItems.length === 0 && total > 0) {
+      const fallbackRes = await fetch(
+        `https://api.spotify.com/v1/playlists/${id}/tracks?offset=0&limit=${limit}`,
+        { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
+      );
+      if (fallbackRes.ok) {
+        const fallbackData = await fallbackRes.json() as { total: number; items: Array<Record<string, unknown>> };
+        trackItems = fallbackData.items ?? [];
+        total = fallbackData.total;
+      }
+    }
+
     const tracksAvailable = trackItems.length > 0;
 
     const result = {
