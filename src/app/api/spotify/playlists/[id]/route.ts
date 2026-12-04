@@ -81,8 +81,10 @@ export async function GET(
     let trackItems = tracksObj?.items ?? [];
     let total = tracksObj?.total ?? 0;
 
-    // If the playlist response didn't include track items, try the /tracks endpoint directly
-    if (trackItems.length === 0 && total > 0) {
+    let extracted = extractTracks(trackItems);
+
+    // If inline tracks didn't yield results, always try the /tracks endpoint directly
+    if (extracted.length === 0) {
       const fallbackRes = await fetch(
         `https://api.spotify.com/v1/playlists/${id}/tracks?offset=0&limit=${limit}`,
         { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
@@ -91,10 +93,10 @@ export async function GET(
         const fallbackData = await fallbackRes.json() as { total: number; items: Array<Record<string, unknown>> };
         trackItems = fallbackData.items ?? [];
         total = fallbackData.total;
+        extracted = extractTracks(trackItems);
       }
     }
 
-    const extracted = extractTracks(trackItems);
     const tracksAvailable = extracted.length > 0;
 
     const firstRaw = trackItems[0] ?? null;
