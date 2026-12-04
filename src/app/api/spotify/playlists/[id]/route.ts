@@ -109,6 +109,13 @@ export async function GET(
       tracks: extractTracks(trackItems),
       total,
       tracksAvailable,
+      _debug: {
+        rawItemCount: trackItems.length,
+        extractedCount: extractTracks(trackItems).length,
+        firstRawItem: trackItems[0] ? Object.keys(trackItems[0]) : null,
+        firstTrackNull: trackItems[0] ? trackItems[0].track === null : null,
+        tracksObjKeys: tracksObj ? Object.keys(tracksObj) : null,
+      },
     };
 
     const response = NextResponse.json(result);
