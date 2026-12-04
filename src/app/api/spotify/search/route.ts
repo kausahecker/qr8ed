@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "not_linked" }, { status: 401 });
   }
 
-  const url = `https://api.spotify.com/v1/search?q=${encodeURIComponent(q)}&type=track&limit=20`;
+  const url = `https://api.spotify.com/v1/search?q=${encodeURIComponent(q)}&type=track`;
 
   const res = await fetch(url, {
     headers: { Authorization: `Bearer ${token.accessToken}` },
