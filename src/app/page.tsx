@@ -69,13 +69,15 @@ export default function Home() {
     return () => clearInterval(interval);
   }, [spotify]);
 
+  const loadingRef = useRef(false);
   const loadMore = useRef<() => void>(() => {});
   loadMore.current = () => {
-    if (playlistsLoading) return;
+    if (loadingRef.current) return;
     if (playlistTotal > 0 && playlistOffset.current >= playlistTotal) return;
+    loadingRef.current = true;
     setPlaylistsLoading(true);
     const off = playlistOffset.current;
-    fetch(`/api/spotify/playlists?offset=${off}&limit=18`)
+    fetch(`/api/spotify/playlists?offset=${off}&limit=50`)
       .then((r) => r.json())
       .then((d) => {
         const incoming = d.playlists as Playlist[];
@@ -88,7 +90,10 @@ export default function Home() {
         setPlaylistTotal(d.total);
       })
       .catch(() => {})
-      .finally(() => setPlaylistsLoading(false));
+      .finally(() => {
+        loadingRef.current = false;
+        setPlaylistsLoading(false);
+      });
   };
 
   useEffect(() => {
@@ -103,7 +108,7 @@ export default function Home() {
       (entries) => {
         if (entries[0].isIntersecting) loadMore.current();
       },
-      { rootMargin: "200px" }
+      { rootMargin: "400px" }
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
