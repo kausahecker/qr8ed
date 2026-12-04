@@ -94,7 +94,8 @@ export async function GET(
       }
     }
 
-    const tracksAvailable = trackItems.length > 0;
+    const extracted = extractTracks(trackItems);
+    const tracksAvailable = extracted.length > 0;
 
     const result = {
       playlist: {
@@ -106,7 +107,7 @@ export async function GET(
         url: urls?.spotify,
         followers: followers?.total ?? 0,
       },
-      tracks: extractTracks(trackItems),
+      tracks: extracted,
       total,
       tracksAvailable,
     };

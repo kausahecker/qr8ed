@@ -185,63 +185,62 @@ export default function PlaylistContent() {
         )}
 
         <div className="px-4 sm:px-6">
-          {!tracksAvailable ? (
-            <div className="py-4">
-              <iframe
-                style={{ borderRadius: "12px" }}
-                src={`https://open.spotify.com/embed/playlist/${id}?utm_source=generator&theme=0`}
-                width="100%"
-                height="552"
-                frameBorder="0"
-                allowFullScreen
-                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                loading="lazy"
-              />
-            </div>
-          ) : (
-            <>
-              <div className="flex items-center gap-3 border-b border-border px-2 py-2 text-xs text-muted uppercase tracking-wider">
-                <span className="w-8 text-center">#</span>
-                <span className="flex-1">Title</span>
-                <span className="hidden sm:block w-40 truncate">Album</span>
-                <span className="w-12 text-right">
-                  <svg className="inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                </span>
-              </div>
+          <div className="flex items-center gap-3 border-b border-border px-2 py-2 text-xs text-muted uppercase tracking-wider">
+            <span className="w-8 text-center">#</span>
+            <span className="flex-1">Title</span>
+            <span className="hidden sm:block w-40 truncate">Album</span>
+            <span className="w-12 text-right">
+              <svg className="inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </span>
+          </div>
 
-              {tracks.map((track, i) => (
+          {tracks.map((track, i) => (
+            <a
+              key={`${track.id}-${i}`}
+              href={track.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-surface-hover group"
+            >
+              <span className="w-8 text-center text-xs text-muted">{i + 1}</span>
+              <div className="flex items-center gap-3 flex-1 min-w-0">
+                {track.image && (
+                  <img src={track.image} alt="" className="h-10 w-10 rounded shrink-0" />
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium group-hover:text-accent">{track.name}</p>
+                  <p className="truncate text-xs text-muted">{track.artists}</p>
+                </div>
+              </div>
+              <span className="hidden sm:block w-40 truncate text-xs text-muted">{track.album}</span>
+              <span className="w-12 text-right text-xs text-muted">{formatDuration(track.duration_ms)}</span>
+            </a>
+          ))}
+
+          {!loading && tracks.length === 0 && !tracksAvailable && (
+            <div className="flex flex-col items-center justify-center py-12 text-muted">
+              <p className="text-sm">Tracks unavailable for this playlist</p>
+              {playlist?.url && (
                 <a
-                  key={`${track.id}-${i}`}
-                  href={track.url}
+                  href={playlist.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-surface-hover group"
+                  className="mt-2 text-xs text-accent hover:underline"
                 >
-                  <span className="w-8 text-center text-xs text-muted">{i + 1}</span>
-                  <div className="flex items-center gap-3 flex-1 min-w-0">
-                    {track.image && (
-                      <img src={track.image} alt="" className="h-10 w-10 rounded shrink-0" />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium group-hover:text-accent">{track.name}</p>
-                      <p className="truncate text-xs text-muted">{track.artists}</p>
-                    </div>
-                  </div>
-                  <span className="hidden sm:block w-40 truncate text-xs text-muted">{track.album}</span>
-                  <span className="w-12 text-right text-xs text-muted">{formatDuration(track.duration_ms)}</span>
+                  View on Spotify
                 </a>
-              ))}
-
-              {loading && (
-                <div className="flex justify-center py-8">
-                  <div className="h-5 w-5 animate-spin rounded-full border-2 border-muted border-t-accent" />
-                </div>
               )}
-              <div ref={sentinel} className="h-4" />
-            </>
+            </div>
           )}
+
+          {loading && (
+            <div className="flex justify-center py-8">
+              <div className="h-5 w-5 animate-spin rounded-full border-2 border-muted border-t-accent" />
+            </div>
+          )}
+          <div ref={sentinel} className="h-4" />
         </div>
       </div>
     </div>
