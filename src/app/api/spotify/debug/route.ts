@@ -53,6 +53,24 @@ export async function GET(request: Request) {
     results.tracks_endpoint_total = tData.total;
   }
 
+  const itemsRes = await fetch(
+    `https://api.spotify.com/v1/playlists/${playlistId}/items?limit=2&offset=0`,
+    { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
+  );
+  results.items_endpoint_status = itemsRes.status;
+  if (!itemsRes.ok) {
+    results.items_endpoint_error = await itemsRes.text().catch(() => "");
+  } else {
+    const iData = await itemsRes.json();
+    results.items_endpoint_keys = Object.keys(iData);
+    results.items_endpoint_total = iData.total;
+    if (iData.items?.[0]) {
+      results.items_first_keys = Object.keys(iData.items[0]);
+      const firstTrack = iData.items[0].track;
+      if (firstTrack) results.items_first_track_keys = Object.keys(firstTrack);
+    }
+  }
+
   const response = NextResponse.json(results);
   if (token.refreshed) applyTokenCookies(response, token.refreshed);
   return response;
