@@ -72,28 +72,21 @@ export async function GET(
   // Always get tracks from the dedicated /tracks endpoint
   let trackItems: Array<Record<string, unknown>> = [];
   let total = 0;
-  let tracksStatus = tracksRes.status;
-  let tracksError: string | null = null;
 
   if (tracksRes.ok) {
     const tracksData = await tracksRes.json() as { total: number; items: Array<Record<string, unknown>> };
     trackItems = tracksData.items ?? [];
     total = tracksData.total;
   } else {
-    tracksError = await tracksRes.text().catch(() => "");
     // Try /items as fallback
     const itemsRes = await fetch(
       `https://api.spotify.com/v1/playlists/${id}/items?offset=${offset}&limit=${limit}`,
       { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
     );
-    tracksStatus = itemsRes.status;
     if (itemsRes.ok) {
       const itemsData = await itemsRes.json() as { total: number; items: Array<Record<string, unknown>> };
       trackItems = itemsData.items ?? [];
       total = itemsData.total;
-      tracksError = null;
-    } else {
-      tracksError = await itemsRes.text().catch(() => "");
     }
   }
 
@@ -117,7 +110,6 @@ export async function GET(
     const urls = p.external_urls as { spotify: string } | undefined;
     const followers = p.followers as { total: number } | undefined;
 
-    const firstRaw = trackItems[0] ?? null;
     const result = {
       playlist: {
         id: p.id,
@@ -131,15 +123,6 @@ export async function GET(
       tracks: extracted,
       total,
       tracksAvailable,
-      _debug: {
-        tracksEndpointStatus: tracksStatus,
-        tracksEndpointError: tracksError,
-        rawItemCount: trackItems.length,
-        extractedCount: extracted.length,
-        firstRawKeys: firstRaw ? Object.keys(firstRaw) : null,
-        firstRawTrackKeys: firstRaw?.track ? Object.keys(firstRaw.track as Record<string, unknown>) : null,
-        firstRawItemKeys: firstRaw?.item ? Object.keys(firstRaw.item as Record<string, unknown>) : null,
-      },
     };
 
     const response = NextResponse.json(result);
