@@ -1,7 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { NextResponse } from "next/server";
-import { getSpotifyToken } from "@/lib/spotify";
+import { getSpotifyToken, applyTokenCookies } from "@/lib/spotify";
 
 export async function GET(request: Request) {
   const session = await getServerSession(authOptions);
@@ -54,9 +54,7 @@ export async function GET(request: Request) {
     };
   });
 
-  const debug = data.items[0] ? {
-    tracks_raw: data.items[0].tracks,
-    tracks_type: typeof data.items[0].tracks,
-  } : null;
-  return NextResponse.json({ playlists, total: data.total, _debug: debug });
+  const response = NextResponse.json({ playlists, total: data.total });
+  if (token.refreshed) applyTokenCookies(response, token.refreshed);
+  return response;
 }

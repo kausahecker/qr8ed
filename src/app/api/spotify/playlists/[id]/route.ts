@@ -1,7 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { NextResponse } from "next/server";
-import { getSpotifyToken } from "@/lib/spotify";
+import { getSpotifyToken, applyTokenCookies } from "@/lib/spotify";
 
 type Track = {
   id: string;
@@ -47,7 +47,11 @@ export async function GET(
   ]);
 
   if (!tracksRes.ok) {
-    return NextResponse.json({ error: "Failed to fetch playlist" }, { status: tracksRes.status });
+    const errBody = await tracksRes.text().catch(() => "");
+    return NextResponse.json(
+      { error: "Failed to fetch playlist", status: tracksRes.status, detail: errBody },
+      { status: tracksRes.status }
+    );
   }
 
   const tracksData = await tracksRes.json() as {
@@ -97,5 +101,7 @@ export async function GET(
     };
   }
 
-  return NextResponse.json(result);
+  const response = NextResponse.json(result);
+  if (token.refreshed) applyTokenCookies(response, token.refreshed);
+  return response;
 }

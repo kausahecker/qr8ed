@@ -1,7 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { NextResponse } from "next/server";
-import { getSpotifyToken } from "@/lib/spotify";
+import { getSpotifyToken, applyTokenCookies } from "@/lib/spotify";
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -24,9 +24,11 @@ export async function GET() {
   }
 
   const profile = await res.json();
-  return NextResponse.json({
+  const response = NextResponse.json({
     linked: true,
     display_name: profile.display_name,
     image: profile.images?.[0]?.url,
   });
+  if (token.refreshed) applyTokenCookies(response, token.refreshed);
+  return response;
 }

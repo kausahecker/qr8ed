@@ -51,8 +51,11 @@ export default function PlaylistContent() {
     setLoading(true);
     const off = trackOffset.current;
     fetch(`/api/spotify/playlists/${id}?offset=${off}&limit=50`)
-      .then((r) => {
-        if (!r.ok) throw new Error(`API error ${r.status}`);
+      .then(async (r) => {
+        if (!r.ok) {
+          const body = await r.json().catch(() => ({}));
+          throw new Error(body.detail ? `API error ${r.status}: ${body.detail}` : `API error ${r.status}`);
+        }
         return r.json();
       })
       .then((d) => {

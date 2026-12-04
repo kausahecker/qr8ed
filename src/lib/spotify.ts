@@ -1,8 +1,9 @@
 import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
 
 type TokenResult =
-  | { accessToken: string; error?: never }
-  | { accessToken?: never; error: string };
+  | { accessToken: string; refreshed?: { access_token: string; expires_in: number; refresh_token?: string }; error?: never }
+  | { accessToken?: never; refreshed?: never; error: string };
 
 export async function getSpotifyToken(): Promise<TokenResult> {
   const cookieStore = await cookies();
@@ -33,6 +34,8 @@ export async function getSpotifyToken(): Promise<TokenResult> {
   });
 
   if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    console.error("Spotify token refresh failed:", res.status, errText);
     cookieStore.delete("spotify_refresh_token");
     return { error: "refresh_failed" };
   }
@@ -43,6 +46,7 @@ export async function getSpotifyToken(): Promise<TokenResult> {
     refresh_token?: string;
   };
 
+  // Set cookies via cookieStore (works in route handlers)
   cookieStore.set("spotify_access_token", data.access_token, {
     httpOnly: true,
     secure: true,
@@ -61,5 +65,24 @@ export async function getSpotifyToken(): Promise<TokenResult> {
     });
   }
 
-  return { accessToken: data.access_token };
+  return { accessToken: data.access_token, refreshed: data };
+}
+
+export function applyTokenCookies(response: NextResponse, refreshed: { access_token: string; expires_in: number; refresh_token?: string }) {
+  response.cookies.set("spotify_access_token", refreshed.access_token, {
+    httpOnly: true,
+    secure: true,
+    sameSite: "lax",
+    maxAge: refreshed.expires_in,
+    path: "/",
+  });
+  if (refreshed.refresh_token) {
+    response.cookies.set("spotify_refresh_token", refreshed.refresh_token, {
+      httpOnly: true,
+      secure: true,
+      sameSite: "lax",
+      maxAge: 60 * 60 * 24 * 365,
+      path: "/",
+    });
+  }
 }

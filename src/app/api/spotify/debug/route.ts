@@ -1,7 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { NextResponse } from "next/server";
-import { getSpotifyToken } from "@/lib/spotify";
+import { getSpotifyToken, applyTokenCookies } from "@/lib/spotify";
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -11,7 +11,7 @@ export async function GET() {
 
   const token = await getSpotifyToken();
   if (token.error) {
-    return NextResponse.json({ error: "No token" });
+    return NextResponse.json({ error: "No token", reason: token.error });
   }
   const accessToken = token.accessToken;
 
@@ -21,11 +21,13 @@ export async function GET() {
   );
 
   if (!res.ok) {
-    return NextResponse.json({ error: "API error", status: res.status });
+    const errText = await res.text().catch(() => "");
+    return NextResponse.json({ error: "API error", status: res.status, detail: errText });
   }
 
   const data = await res.json();
-  return NextResponse.json({
+  const response = NextResponse.json({
+    token_refreshed: !!token.refreshed,
     raw_items: data.items?.map((p: Record<string, unknown>) => {
       const tracksField = p.tracks;
       let parsed = 0;
@@ -42,4 +44,6 @@ export async function GET() {
       };
     }),
   });
+  if (token.refreshed) applyTokenCookies(response, token.refreshed);
+  return response;
 }
