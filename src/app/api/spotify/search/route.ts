@@ -33,7 +33,9 @@ export async function GET(request: NextRequest) {
   if (!res.ok) {
     const errText = await res.text().catch(() => "");
     console.error("Spotify search failed:", res.status, errText);
-    return NextResponse.json({ tracks: [], error: `spotify_${res.status}` });
+    console.error("Search URL:", `https://api.spotify.com/v1/search?${params}`);
+    console.error("Token prefix:", token.accessToken?.substring(0, 10));
+    return NextResponse.json({ tracks: [], error: `spotify_${res.status}`, detail: errText });
   }
 
   const data = await res.json();
