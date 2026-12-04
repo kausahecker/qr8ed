@@ -66,8 +66,36 @@ export async function GET(request: Request) {
     results.items_endpoint_total = iData.total;
     if (iData.items?.[0]) {
       results.items_first_keys = Object.keys(iData.items[0]);
-      const firstTrack = iData.items[0].track;
+      const firstTrack = iData.items[0].track ?? iData.items[0].item;
       if (firstTrack) results.items_first_track_keys = Object.keys(firstTrack);
+    }
+  }
+
+  // Try with market param
+  const tracksMarketRes = await fetch(
+    `https://api.spotify.com/v1/playlists/${playlistId}/tracks?limit=2&offset=0&market=from_token`,
+    { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
+  );
+  results.tracks_with_market_status = tracksMarketRes.status;
+  if (!tracksMarketRes.ok) {
+    results.tracks_with_market_error = await tracksMarketRes.text().catch(() => "");
+  }
+
+  // Try playlist with market
+  const playlistMarketRes = await fetch(
+    `https://api.spotify.com/v1/playlists/${playlistId}?market=from_token`,
+    { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
+  );
+  results.playlist_with_market_status = playlistMarketRes.status;
+  if (playlistMarketRes.ok) {
+    const pmData = await playlistMarketRes.json();
+    results.playlist_with_market_keys = Object.keys(pmData);
+    results.playlist_with_market_has_tracks = !!pmData.tracks;
+    results.playlist_with_market_has_items = !!pmData.items;
+    const tObj = pmData.tracks ?? pmData.items;
+    if (tObj) {
+      results.playlist_with_market_tracks_total = tObj.total;
+      results.playlist_with_market_tracks_count = tObj.items?.length;
     }
   }
 
