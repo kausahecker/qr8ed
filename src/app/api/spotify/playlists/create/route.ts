@@ -20,16 +20,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Name is required" }, { status: 400 });
   }
 
-  const meRes = await fetch("https://api.spotify.com/v1/me", {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
-  if (!meRes.ok) {
-    return NextResponse.json({ error: "Failed to get user" }, { status: 500 });
-  }
-  const me = await meRes.json() as { id: string };
-
   const res = await fetch(
-    `https://api.spotify.com/v1/users/${me.id}/playlists`,
+    "https://api.spotify.com/v1/me/playlists",
     {
       method: "POST",
       headers: {
