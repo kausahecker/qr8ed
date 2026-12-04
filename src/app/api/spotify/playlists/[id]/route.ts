@@ -55,12 +55,52 @@ export async function GET(
   const offset = Math.max(0, parseInt(searchParams.get("offset") ?? "0", 10) || 0);
   const limit = Math.min(100, Math.max(1, parseInt(searchParams.get("limit") ?? "50", 10) || 50));
 
-  if (offset === 0) {
-    const playlistRes = await fetch(
-      `https://api.spotify.com/v1/playlists/${id}`,
+  // Fetch playlist metadata and tracks in parallel
+  const [playlistRes, tracksRes] = await Promise.all([
+    offset === 0
+      ? fetch(`https://api.spotify.com/v1/playlists/${id}`, {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          cache: "no-store",
+        })
+      : null,
+    fetch(
+      `https://api.spotify.com/v1/playlists/${id}/tracks?offset=${offset}&limit=${limit}`,
+      { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
+    ),
+  ]);
+
+  // Always get tracks from the dedicated /tracks endpoint
+  let trackItems: Array<Record<string, unknown>> = [];
+  let total = 0;
+  let tracksStatus = tracksRes.status;
+  let tracksError: string | null = null;
+
+  if (tracksRes.ok) {
+    const tracksData = await tracksRes.json() as { total: number; items: Array<Record<string, unknown>> };
+    trackItems = tracksData.items ?? [];
+    total = tracksData.total;
+  } else {
+    tracksError = await tracksRes.text().catch(() => "");
+    // Try /items as fallback
+    const itemsRes = await fetch(
+      `https://api.spotify.com/v1/playlists/${id}/items?offset=${offset}&limit=${limit}`,
       { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
     );
+    tracksStatus = itemsRes.status;
+    if (itemsRes.ok) {
+      const itemsData = await itemsRes.json() as { total: number; items: Array<Record<string, unknown>> };
+      trackItems = itemsData.items ?? [];
+      total = itemsData.total;
+      tracksError = null;
+    } else {
+      tracksError = await itemsRes.text().catch(() => "");
+    }
+  }
 
+  const extracted = extractTracks(trackItems);
+  const tracksAvailable = extracted.length > 0;
+
+  if (offset === 0 && playlistRes) {
     if (!playlistRes.ok) {
       const errBody = await playlistRes.text().catch(() => "");
       const response = NextResponse.json(
@@ -77,37 +117,6 @@ export async function GET(
     const urls = p.external_urls as { spotify: string } | undefined;
     const followers = p.followers as { total: number } | undefined;
 
-    const tracksObj = (p.tracks ?? p.items) as { total: number; items: Array<Record<string, unknown>> } | undefined;
-    let trackItems = tracksObj?.items ?? [];
-    let total = tracksObj?.total ?? 0;
-
-    let extracted = extractTracks(trackItems);
-    let fallbackStatus: number | null = null;
-    let fallbackError: string | null = null;
-    let fallbackTotal: number | null = null;
-    let fallbackItemCount: number | null = null;
-
-    // If inline tracks didn't yield results, try the /tracks endpoint directly
-    if (extracted.length === 0) {
-      const fallbackRes = await fetch(
-        `https://api.spotify.com/v1/playlists/${id}/tracks?offset=0&limit=${limit}`,
-        { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
-      );
-      fallbackStatus = fallbackRes.status;
-      if (fallbackRes.ok) {
-        const fallbackData = await fallbackRes.json() as { total: number; items: Array<Record<string, unknown>> };
-        trackItems = fallbackData.items ?? [];
-        total = fallbackData.total;
-        fallbackTotal = fallbackData.total;
-        fallbackItemCount = trackItems.length;
-        extracted = extractTracks(trackItems);
-      } else {
-        fallbackError = await fallbackRes.text().catch(() => "");
-      }
-    }
-
-    const tracksAvailable = extracted.length > 0;
-
     const firstRaw = trackItems[0] ?? null;
     const result = {
       playlist: {
@@ -123,19 +132,13 @@ export async function GET(
       total,
       tracksAvailable,
       _debug: {
-        playlistKeys: Object.keys(p),
-        tracksObjKeys: tracksObj ? Object.keys(tracksObj) : null,
+        tracksEndpointStatus: tracksStatus,
+        tracksEndpointError: tracksError,
         rawItemCount: trackItems.length,
         extractedCount: extracted.length,
         firstRawKeys: firstRaw ? Object.keys(firstRaw) : null,
-        firstRawTrackType: firstRaw ? typeof firstRaw.track : null,
-        firstRawItemType: firstRaw ? typeof firstRaw.item : null,
         firstRawTrackKeys: firstRaw?.track ? Object.keys(firstRaw.track as Record<string, unknown>) : null,
         firstRawItemKeys: firstRaw?.item ? Object.keys(firstRaw.item as Record<string, unknown>) : null,
-        fallbackStatus,
-        fallbackError,
-        fallbackTotal,
-        fallbackItemCount,
       },
     };
 
@@ -144,37 +147,9 @@ export async function GET(
     return response;
   }
 
-  // For pagination (offset > 0), try /tracks first, fall back to /items
-  let tracksRes = await fetch(
-    `https://api.spotify.com/v1/playlists/${id}/tracks?offset=${offset}&limit=${limit}`,
-    { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
-  );
-
-  if (tracksRes.status === 403) {
-    tracksRes = await fetch(
-      `https://api.spotify.com/v1/playlists/${id}/items?offset=${offset}&limit=${limit}`,
-      { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
-    );
-  }
-
-  if (!tracksRes.ok) {
-    const errBody = await tracksRes.text().catch(() => "");
-    const response = NextResponse.json(
-      { error: "Failed to fetch tracks", status: tracksRes.status, detail: errBody },
-      { status: tracksRes.status }
-    );
-    if (token.refreshed) applyTokenCookies(response, token.refreshed);
-    return response;
-  }
-
-  const tracksData = await tracksRes.json() as {
-    total: number;
-    items: Array<Record<string, unknown>>;
-  };
-
   const result = {
-    tracks: extractTracks(tracksData.items),
-    total: tracksData.total,
+    tracks: extracted,
+    total,
   };
 
   const response = NextResponse.json(result);
