@@ -11,7 +11,12 @@ type NowPlaying =
   | { playing: true; name: string; artist: string; album: string; image?: string; progress_ms: number; duration_ms: number; url?: string };
 type Playlist = { id: string; name: string; image?: string; tracks: number; owner: string; url?: string };
 
-type ActiveTab = "library" | "connections";
+type Track = {
+  id: string; name: string; artist: string; album: string;
+  image?: string; duration_ms: number; url?: string;
+};
+
+type ActiveTab = "library" | "discover" | "connections";
 
 function SpotifyIcon({ className }: { className?: string }) {
   return (
@@ -38,6 +43,12 @@ export default function Home() {
   const [newPlaylistPublic, setNewPlaylistPublic] = useState(false);
   const [creating, setCreating] = useState(false);
   const playlistSentinel = useRef<HTMLDivElement>(null);
+  const [discoverQuery, setDiscoverQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<Track[]>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [recommendations, setRecommendations] = useState<Track[]>([]);
+  const [recsLoading, setRecsLoading] = useState(false);
+  const searchTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
     fetch("/api/spotify/me")
@@ -97,6 +108,35 @@ export default function Home() {
     observer.observe(sentinel);
     return () => observer.disconnect();
   }, [spotify, playlists.length, playlistTotal]);
+
+  useEffect(() => {
+    if (!spotify?.linked || activeTab !== "discover") return;
+    if (recommendations.length > 0) return;
+    setRecsLoading(true);
+    fetch("/api/spotify/recommendations")
+      .then((r) => r.json())
+      .then((d) => setRecommendations(d.tracks ?? []))
+      .catch(() => {})
+      .finally(() => setRecsLoading(false));
+  }, [spotify, activeTab]);
+
+  useEffect(() => {
+    clearTimeout(searchTimeout.current);
+    const q = discoverQuery.trim();
+    if (!q) {
+      setSearchResults([]);
+      return;
+    }
+    setSearchLoading(true);
+    searchTimeout.current = setTimeout(() => {
+      fetch(`/api/spotify/search?q=${encodeURIComponent(q)}`)
+        .then((r) => r.json())
+        .then((d) => setSearchResults(d.tracks ?? []))
+        .catch(() => setSearchResults([]))
+        .finally(() => setSearchLoading(false));
+    }, 300);
+    return () => clearTimeout(searchTimeout.current);
+  }, [discoverQuery]);
 
   const filteredPlaylists = searchQuery.trim()
     ? playlists.filter((p) =>
@@ -214,6 +254,15 @@ export default function Home() {
                   </svg>
                   Library
                 </button>
+                <button
+                  onClick={() => setActiveTab("discover")}
+                  className={`flex items-center gap-2.5 rounded-md px-3 py-1.5 text-sm transition-colors ${activeTab === "discover" ? "bg-surface text-foreground" : "text-muted hover:bg-surface-hover hover:text-foreground"}`}
+                >
+                  <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+                  </svg>
+                  Discover
+                </button>
               </div>
             </div>
 
@@ -272,6 +321,161 @@ export default function Home() {
                 <SpotifyIcon className="h-5 w-5" />
                 Link Spotify
               </a>
+            </div>
+          ) : activeTab === "discover" ? (
+            /* Discover tab */
+            <div className="p-4 sm:p-6">
+              {!spotify.linked ? (
+                <div className="flex flex-col items-center justify-center py-20 gap-4">
+                  <SpotifyIcon className="h-10 w-10 text-muted" />
+                  <p className="text-muted text-sm">Connect Spotify to discover music</p>
+                  <a
+                    href="/api/spotify/link"
+                    className="inline-flex items-center gap-3 rounded-lg bg-[#1DB954] px-6 py-3 text-sm font-medium text-white transition-opacity hover:opacity-90 active:scale-[0.98]"
+                  >
+                    <SpotifyIcon className="h-5 w-5" />
+                    Link Spotify
+                  </a>
+                </div>
+              ) : (
+                <>
+                  {/* Search */}
+                  <div className="mb-6">
+                    <div className="relative max-w-md">
+                      <svg
+                        className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted pointer-events-none"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                      </svg>
+                      <input
+                        type="text"
+                        placeholder="Search songs on Spotify..."
+                        value={discoverQuery}
+                        onChange={(e) => setDiscoverQuery(e.target.value)}
+                        className="w-full rounded-lg border border-border bg-surface py-2 pl-9 pr-9 text-sm text-foreground placeholder:text-muted outline-none transition-colors focus:border-accent"
+                      />
+                      {discoverQuery && (
+                        <button
+                          onClick={() => setDiscoverQuery("")}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-foreground"
+                        >
+                          <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                          </svg>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Search results */}
+                  {discoverQuery.trim() ? (
+                    <div>
+                      <h2 className="text-lg font-semibold mb-4">Results</h2>
+                      {searchLoading ? (
+                        <div className="flex justify-center py-8">
+                          <div className="h-5 w-5 animate-spin rounded-full border-2 border-muted border-t-accent" />
+                        </div>
+                      ) : searchResults.length === 0 ? (
+                        <div className="flex flex-col items-center justify-center py-12 text-muted">
+                          <p className="text-sm">No results for &ldquo;{discoverQuery}&rdquo;</p>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col gap-1">
+                          {searchResults.map((t) => (
+                            <a
+                              key={t.id}
+                              href={t.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="group flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-surface-hover"
+                            >
+                              {t.image ? (
+                                <img src={t.image} alt="" className="h-10 w-10 rounded" />
+                              ) : (
+                                <div className="flex h-10 w-10 items-center justify-center rounded bg-surface text-muted">
+                                  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
+                                  </svg>
+                                </div>
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-sm font-medium group-hover:text-accent">{t.name}</p>
+                                <p className="truncate text-xs text-muted">{t.artist} &middot; {t.album}</p>
+                              </div>
+                              <span className="shrink-0 text-xs text-muted">
+                                {Math.floor(t.duration_ms / 60000)}:{String(Math.floor((t.duration_ms % 60000) / 1000)).padStart(2, "0")}
+                              </span>
+                            </a>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    /* Recommendations */
+                    <div>
+                      <div className="mb-4 flex items-center justify-between">
+                        <h2 className="text-lg font-semibold">Recommended for you</h2>
+                        <button
+                          onClick={() => {
+                            setRecommendations([]);
+                            setRecsLoading(true);
+                            fetch("/api/spotify/recommendations")
+                              .then((r) => r.json())
+                              .then((d) => setRecommendations(d.tracks ?? []))
+                              .catch(() => {})
+                              .finally(() => setRecsLoading(false));
+                          }}
+                          className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
+                        >
+                          Refresh
+                        </button>
+                      </div>
+                      {recsLoading ? (
+                        <div className="flex justify-center py-8">
+                          <div className="h-5 w-5 animate-spin rounded-full border-2 border-muted border-t-accent" />
+                        </div>
+                      ) : recommendations.length === 0 ? (
+                        <div className="flex flex-col items-center justify-center py-12 text-muted">
+                          <p className="text-sm">Listen to more music so we can recommend tracks</p>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col gap-1">
+                          {recommendations.map((t) => (
+                            <a
+                              key={t.id}
+                              href={t.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="group flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-surface-hover"
+                            >
+                              {t.image ? (
+                                <img src={t.image} alt="" className="h-10 w-10 rounded" />
+                              ) : (
+                                <div className="flex h-10 w-10 items-center justify-center rounded bg-surface text-muted">
+                                  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
+                                  </svg>
+                                </div>
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-sm font-medium group-hover:text-accent">{t.name}</p>
+                                <p className="truncate text-xs text-muted">{t.artist} &middot; {t.album}</p>
+                              </div>
+                              <span className="shrink-0 text-xs text-muted">
+                                {Math.floor(t.duration_ms / 60000)}:{String(Math.floor((t.duration_ms % 60000) / 1000)).padStart(2, "0")}
+                              </span>
+                            </a>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           ) : activeTab === "connections" ? (
             /* Connections tab */
