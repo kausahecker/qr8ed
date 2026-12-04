@@ -16,9 +16,9 @@ type Track = {
 
 function extractTracks(items: Array<Record<string, unknown>>): Track[] {
   return items
-    .filter((item) => item.track)
+    .filter((item) => item.track || item.item)
     .map((item) => {
-      const t = item.track as Record<string, unknown>;
+      const t = (item.track ?? item.item) as Record<string, unknown>;
       const artists = t.artists as Array<{ name: string }> | undefined;
       const album = t.album as { name: string; images: Array<{ url: string }> } | undefined;
       const urls = t.external_urls as { spotify: string } | undefined;
@@ -109,13 +109,6 @@ export async function GET(
       tracks: extractTracks(trackItems),
       total,
       tracksAvailable,
-      _debug: {
-        rawItemCount: trackItems.length,
-        extractedCount: extractTracks(trackItems).length,
-        firstRawItem: trackItems[0] ? Object.keys(trackItems[0]) : null,
-        firstTrackNull: trackItems[0] ? trackItems[0].track === null : null,
-        tracksObjKeys: tracksObj ? Object.keys(tracksObj) : null,
-      },
     };
 
     const response = NextResponse.json(result);
