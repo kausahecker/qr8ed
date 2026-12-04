@@ -23,7 +23,6 @@ export async function GET(request: NextRequest) {
     q,
     type: "track",
     limit: "20",
-    market: "from_token",
   });
 
   const res = await fetch(
