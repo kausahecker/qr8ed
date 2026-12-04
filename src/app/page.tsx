@@ -42,6 +42,12 @@ export default function Home() {
   const [playlistTotal, setPlaylistTotal] = useState(0);
   const [playlistsLoading, setPlaylistsLoading] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [newPlaylistName, setNewPlaylistName] = useState("");
+  const [newPlaylistDesc, setNewPlaylistDesc] = useState("");
+  const [newPlaylistPublic, setNewPlaylistPublic] = useState(false);
+  const [creating, setCreating] = useState(false);
   const playlistSentinel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -111,6 +117,39 @@ export default function Home() {
     observer.observe(sentinel);
     return () => observer.disconnect();
   }, [spotify, playlists.length, playlistTotal]);
+
+  const filteredPlaylists = searchQuery.trim()
+    ? playlists.filter((p) =>
+        p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        p.owner.toLowerCase().includes(searchQuery.toLowerCase())
+      )
+    : playlists;
+
+  const handleCreatePlaylist = async () => {
+    if (!newPlaylistName.trim() || creating) return;
+    setCreating(true);
+    try {
+      const res = await fetch("/api/spotify/playlists/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newPlaylistName.trim(),
+          description: newPlaylistDesc.trim(),
+          public: newPlaylistPublic,
+        }),
+      });
+      if (res.ok) {
+        const created = await res.json() as Playlist;
+        setPlaylists((prev) => [created, ...prev]);
+        setPlaylistTotal((prev) => prev + 1);
+        setShowCreateModal(false);
+        setNewPlaylistName("");
+        setNewPlaylistDesc("");
+        setNewPlaylistPublic(false);
+      }
+    } catch {}
+    setCreating(false);
+  };
 
   if (status === "loading") {
     return (
@@ -299,17 +338,66 @@ export default function Home() {
                 )}
               </div>
 
-              {/* Playlists header */}
-              <div className="mb-4 flex items-baseline justify-between">
-                <h2 className="text-lg font-semibold">Playlists</h2>
-                {playlistTotal > 0 && (
-                  <span className="text-xs text-muted">{playlistTotal} total</span>
-                )}
+              {/* Playlists header with search and create */}
+              <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-baseline gap-2">
+                  <h2 className="text-lg font-semibold">Playlists</h2>
+                  {playlistTotal > 0 && (
+                    <span className="text-xs text-muted">{playlistTotal} total</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1 sm:flex-initial">
+                    <svg
+                      className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted pointer-events-none"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                    </svg>
+                    <input
+                      type="text"
+                      placeholder="Search playlists..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="w-full rounded-lg border border-border bg-surface py-1.5 pl-8 pr-3 text-sm text-foreground placeholder:text-muted outline-none transition-colors focus:border-accent sm:w-56"
+                    />
+                    {searchQuery && (
+                      <button
+                        onClick={() => setSearchQuery("")}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-foreground"
+                      >
+                        <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                      </button>
+                    )}
+                  </div>
+                  <button
+                    onClick={() => setShowCreateModal(true)}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-white transition-opacity hover:opacity-90"
+                  >
+                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                    </svg>
+                    New
+                  </button>
+                </div>
               </div>
 
               {/* Playlists grid */}
+              {filteredPlaylists.length === 0 && searchQuery.trim() && !playlistsLoading && (
+                <div className="flex flex-col items-center justify-center py-12 text-muted">
+                  <svg className="h-10 w-10 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                  </svg>
+                  <p className="text-sm">No playlists matching &ldquo;{searchQuery}&rdquo;</p>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-                {playlists.map((p) => (
+                {filteredPlaylists.map((p) => (
                   <Link
                     key={p.id}
                     href={`/playlist/${p.id}`}
@@ -348,6 +436,66 @@ export default function Home() {
           )}
         </main>
       </div>
+
+      {/* Create playlist modal */}
+      {showCreateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={() => setShowCreateModal(false)}>
+          <div
+            className="mx-4 w-full max-w-md rounded-xl border border-border bg-background p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-lg font-semibold mb-4">New Playlist</h3>
+            <div className="flex flex-col gap-4">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-muted">Name</label>
+                <input
+                  type="text"
+                  value={newPlaylistName}
+                  onChange={(e) => setNewPlaylistName(e.target.value)}
+                  placeholder="My playlist"
+                  autoFocus
+                  className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted outline-none transition-colors focus:border-accent"
+                  onKeyDown={(e) => { if (e.key === "Enter") handleCreatePlaylist(); }}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-muted">Description <span className="text-muted">(optional)</span></label>
+                <textarea
+                  value={newPlaylistDesc}
+                  onChange={(e) => setNewPlaylistDesc(e.target.value)}
+                  placeholder="Add a description..."
+                  rows={2}
+                  className="w-full resize-none rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted outline-none transition-colors focus:border-accent"
+                />
+              </div>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={newPlaylistPublic}
+                  onChange={(e) => setNewPlaylistPublic(e.target.checked)}
+                  className="h-4 w-4 rounded border-border accent-accent"
+                />
+                <span className="text-sm text-muted">Make public</span>
+              </label>
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                onClick={() => setShowCreateModal(false)}
+                className="rounded-lg px-4 py-2 text-sm text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleCreatePlaylist}
+                disabled={!newPlaylistName.trim() || creating}
+                className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+              >
+                {creating ? "Creating..." : "Create"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
