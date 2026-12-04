@@ -99,8 +99,9 @@ export default function Home() {
               <div className="h-12" />
             ) : trakt.linked ? (
               <div className="inline-flex items-center gap-3 rounded-lg border border-border bg-surface px-5 py-3">
-                <svg className="h-5 w-5 text-[#ED1C24]" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M12 0C5.372 0 0 5.372 0 12s5.372 12 12 12 12-5.372 12-12S18.628 0 12 0zm0 22.5C6.201 22.5 1.5 17.799 1.5 12S6.201 1.5 12 1.5 22.5 6.201 22.5 12 17.799 22.5 12 22.5zm-1.5-15l7.5 4.5-7.5 4.5V7.5z" />
+                <svg className="h-5 w-5 text-[#ED1C24]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="4 4 12 12 20 20" />
+                  <polyline points="4 20 12 12" />
                 </svg>
                 <span className="text-sm">
                   Trakt linked as <strong>{trakt.username}</strong>
@@ -111,8 +112,9 @@ export default function Home() {
                 href="/api/trakt/link"
                 className="inline-flex items-center gap-3 rounded-lg bg-[#ED1C24] px-6 py-3 text-sm font-medium text-white transition-opacity hover:opacity-90 active:scale-[0.98] sm:text-base"
               >
-                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M12 0C5.372 0 0 5.372 0 12s5.372 12 12 12 12-5.372 12-12S18.628 0 12 0zm0 22.5C6.201 22.5 1.5 17.799 1.5 12S6.201 1.5 12 1.5 22.5 6.201 22.5 12 17.799 22.5 12 22.5zm-1.5-15l7.5 4.5-7.5 4.5V7.5z" />
+                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="4 4 12 12 20 20" />
+                  <polyline points="4 20 12 12" />
                 </svg>
                 Link Trakt
               </a>
