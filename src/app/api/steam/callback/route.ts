@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
 
   // Extract Steam ID from the claimed_id URL
   const claimedId = params.get("openid.claimed_id");
-  const steamId = claimedId?.match(/\/id\/(\d+)$/)?.[1];
+  const steamId = claimedId?.match(/(\d{17,})$/)?.[1];
 
   if (!steamId) {
     return NextResponse.redirect(`${process.env.NEXTAUTH_URL}/?steam=error`);
@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
   const cookieStore = await cookies();
   cookieStore.set("steam_id", steamId, {
     httpOnly: true,
-    secure: true,
+    secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     maxAge: 60 * 60 * 24 * 365,
     path: "/",
