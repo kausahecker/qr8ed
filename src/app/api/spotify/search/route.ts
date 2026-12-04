@@ -23,15 +23,18 @@ export async function GET(request: NextRequest) {
     q,
     type: "track",
     limit: "20",
+    market: "from_token",
   });
 
   const res = await fetch(
     `https://api.spotify.com/v1/search?${params}`,
-    { headers: { Authorization: `Bearer ${token.accessToken}` } }
+    { headers: { Authorization: `Bearer ${token.accessToken}` }, cache: "no-store" }
   );
 
   if (!res.ok) {
-    return NextResponse.json({ tracks: [] });
+    const errText = await res.text().catch(() => "");
+    console.error("Spotify search failed:", res.status, errText);
+    return NextResponse.json({ tracks: [], error: `spotify_${res.status}` });
   }
 
   const data = await res.json();

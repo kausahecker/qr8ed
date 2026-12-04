@@ -131,8 +131,14 @@ export default function Home() {
     searchTimeout.current = setTimeout(() => {
       fetch(`/api/spotify/search?q=${encodeURIComponent(q)}`)
         .then((r) => r.json())
-        .then((d) => setSearchResults(d.tracks ?? []))
-        .catch(() => setSearchResults([]))
+        .then((d) => {
+          console.log("search response:", d);
+          setSearchResults(d.tracks ?? []);
+        })
+        .catch((e) => {
+          console.error("search fetch error:", e);
+          setSearchResults([]);
+        })
         .finally(() => setSearchLoading(false));
     }, 300);
     return () => clearTimeout(searchTimeout.current);
