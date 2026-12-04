@@ -15,27 +15,39 @@ export const authOptions: AuthOptions = {
   callbacks: {
     async signIn({ user, profile }) {
       if (!user.email) return false;
-      await prisma.user.upsert({
-        where: { email: user.email },
-        update: {
-          name: user.name ?? profile?.name,
-          image: user.image,
-        },
-        create: {
-          email: user.email,
-          name: user.name ?? profile?.name,
-          image: user.image,
-        },
-      });
+      try {
+        await prisma.user.upsert({
+          where: { email: user.email },
+          update: {
+            name: user.name ?? profile?.name,
+            image: user.image,
+          },
+          create: {
+            email: user.email,
+            name: user.name ?? profile?.name,
+            image: user.image,
+          },
+        });
+      } catch (e) {
+        console.error("Failed to upsert user in DB:", e);
+      }
       return true;
+    },
+    async jwt({ token, user }) {
+      if (user?.email) {
+        try {
+          const dbUser = await prisma.user.findUnique({
+            where: { email: user.email },
+            select: { id: true },
+          });
+          if (dbUser) token.dbId = dbUser.id;
+        } catch {}
+      }
+      return token;
     },
     async session({ session, token }) {
       if (session.user) {
-        const dbUser = await prisma.user.findUnique({
-          where: { email: session.user.email! },
-          select: { id: true },
-        });
-        session.user.id = dbUser?.id ?? token.sub!;
+        session.user.id = (token.dbId as string) ?? token.sub!;
       }
       return session;
     },

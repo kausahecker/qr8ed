@@ -23,37 +23,46 @@ export async function getSpotifyToken(): Promise<TokenResult> {
   }
 
   // Fall back to database
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.email) {
+  const dbResult = await getSpotifyFromDb();
+  if (!dbResult) {
     return { error: "not_linked" };
   }
-
-  const dbUser = await prisma.user.findUnique({
-    where: { email: session.user.email },
-    include: { spotifyAccount: true },
-  });
-
-  if (!dbUser?.spotifyAccount) {
-    return { error: "not_linked" };
-  }
-
-  const spotify = dbUser.spotifyAccount;
 
   // If DB token is still valid, use it
-  if (spotify.expiresAt > new Date()) {
-    // Restore cookies for future requests
-    cookieStore.set("spotify_access_token", spotify.accessToken, {
+  if (dbResult.expiresAt > new Date()) {
+    cookieStore.set("spotify_access_token", dbResult.accessToken, {
       httpOnly: true,
       secure: true,
       sameSite: "lax",
-      maxAge: Math.floor((spotify.expiresAt.getTime() - Date.now()) / 1000),
+      maxAge: Math.floor((dbResult.expiresAt.getTime() - Date.now()) / 1000),
       path: "/",
     });
-    return { accessToken: spotify.accessToken };
+    return { accessToken: dbResult.accessToken };
   }
 
   // Refresh using DB refresh token
-  return refreshAccessToken(spotify.refreshToken, dbUser.id);
+  return refreshAccessToken(dbResult.refreshToken, dbResult.userId);
+}
+
+async function getSpotifyFromDb() {
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.email) return null;
+
+    const dbUser = await prisma.user.findUnique({
+      where: { email: session.user.email },
+      include: { spotifyAccount: true },
+    });
+
+    if (!dbUser?.spotifyAccount) return null;
+
+    return {
+      ...dbUser.spotifyAccount,
+      userId: dbUser.id,
+    };
+  } catch {
+    return null;
+  }
 }
 
 async function refreshAccessToken(refreshToken: string, userId?: string): Promise<TokenResult> {
