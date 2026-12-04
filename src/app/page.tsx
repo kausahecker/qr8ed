@@ -11,16 +11,7 @@ type NowPlaying =
   | { playing: true; name: string; artist: string; album: string; image?: string; progress_ms: number; duration_ms: number; url?: string };
 type Playlist = { id: string; name: string; image?: string; tracks: number; owner: string; url?: string };
 
-type SteamStatus = { linked: false } | { linked: true; display_name: string; image?: string };
-type SteamNowPlaying =
-  | { playing: false }
-  | { playing: true; game: string; gameId: string; image: string; url: string; profileUrl?: string };
-type SteamGame = {
-  id: number; name: string; image: string; icon: string | null;
-  playtimeForever: number; playtime2Weeks: number; lastPlayed: number; url: string;
-};
-
-type ActiveTab = "library" | "gaming" | "connections";
+type ActiveTab = "library" | "connections";
 
 function SpotifyIcon({ className }: { className?: string }) {
   return (
@@ -30,27 +21,14 @@ function SpotifyIcon({ className }: { className?: string }) {
   );
 }
 
-function SteamIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658c.545-.371 1.203-.59 1.912-.59.063 0 .125.004.188.006l2.861-4.142V8.91c0-2.495 2.028-4.524 4.524-4.524 2.494 0 4.524 2.031 4.524 4.527s-2.03 4.525-4.524 4.525h-.105l-4.076 2.911c0 .052.004.105.004.159 0 1.875-1.515 3.396-3.39 3.396-1.635 0-3.016-1.173-3.331-2.727L.436 15.27C1.862 20.307 6.486 24 11.979 24c6.627 0 12-5.373 12-12s-5.373-12-12-12zM7.54 18.21l-1.473-.61c.262.543.714.999 1.314 1.25 1.297.539 2.793-.076 3.332-1.375.263-.63.264-1.319.005-1.949s-.75-1.121-1.377-1.383c-.624-.26-1.29-.249-1.878-.03l1.523.63c.956.4 1.409 1.5 1.009 2.455-.397.957-1.497 1.41-2.454 1.012zm11.415-9.303c0-1.662-1.353-3.015-3.015-3.015-1.665 0-3.015 1.353-3.015 3.015 0 1.665 1.35 3.015 3.015 3.015 1.663 0 3.015-1.35 3.015-3.015zm-5.273-.005c0-1.252 1.013-2.266 2.265-2.266 1.249 0 2.266 1.014 2.266 2.266 0 1.251-1.017 2.265-2.266 2.265-1.253 0-2.265-1.014-2.265-2.265z" />
-    </svg>
-  );
-}
-
 export default function Home() {
   const { data: session, status } = useSession();
   const [spotify, setSpotify] = useState<SpotifyStatus | null>(null);
   const [nowPlaying, setNowPlaying] = useState<NowPlaying | null>(null);
-  const [steam, setSteam] = useState<SteamStatus | null>(null);
-  const [steamPlaying, setSteamPlaying] = useState<SteamNowPlaying | null>(null);
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [playlistTotal, setPlaylistTotal] = useState(0);
   const [playlistsLoading, setPlaylistsLoading] = useState(false);
   const playlistOffset = useRef(0);
-  const [steamGames, setSteamGames] = useState<SteamGame[]>([]);
-  const [steamGamesTotal, setSteamGamesTotal] = useState(0);
-  const [steamGamesLoading, setSteamGamesLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>("library");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -60,17 +38,12 @@ export default function Home() {
   const [newPlaylistPublic, setNewPlaylistPublic] = useState(false);
   const [creating, setCreating] = useState(false);
   const playlistSentinel = useRef<HTMLDivElement>(null);
-  const gameSentinel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetch("/api/spotify/me")
       .then((r) => r.json())
       .then(setSpotify)
       .catch(() => setSpotify({ linked: false }));
-    fetch("/api/steam/me")
-      .then((r) => r.json())
-      .then(setSteam)
-      .catch(() => setSteam({ linked: false }));
   }, []);
 
   useEffect(() => {
@@ -84,18 +57,6 @@ export default function Home() {
     const interval = setInterval(poll, 5000);
     return () => clearInterval(interval);
   }, [spotify]);
-
-  useEffect(() => {
-    if (!steam?.linked) return;
-    const poll = () =>
-      fetch("/api/steam/now-playing")
-        .then((r) => r.json())
-        .then(setSteamPlaying)
-        .catch(() => setSteamPlaying({ playing: false }));
-    poll();
-    const interval = setInterval(poll, 15000);
-    return () => clearInterval(interval);
-  }, [steam]);
 
   const loadMore = useRef<() => void>(() => {});
   loadMore.current = () => {
@@ -136,39 +97,6 @@ export default function Home() {
     observer.observe(sentinel);
     return () => observer.disconnect();
   }, [spotify, playlists.length, playlistTotal]);
-
-  const loadMoreGames = useRef<() => void>(() => {});
-  loadMoreGames.current = () => {
-    if (steamGamesLoading) return;
-    if (steamGames.length > 0 && steamGames.length >= steamGamesTotal) return;
-    setSteamGamesLoading(true);
-    fetch(`/api/steam/games?offset=${steamGames.length}&limit=18`)
-      .then((r) => r.json())
-      .then((d) => {
-        setSteamGames((prev) => [...prev, ...d.games]);
-        setSteamGamesTotal(d.total);
-      })
-      .catch(() => {})
-      .finally(() => setSteamGamesLoading(false));
-  };
-
-  useEffect(() => {
-    if (!steam?.linked || activeTab !== "gaming") return;
-    if (steamGames.length === 0) loadMoreGames.current();
-  }, [steam, activeTab]);
-
-  useEffect(() => {
-    const sentinel = gameSentinel.current;
-    if (!sentinel || !steam?.linked || activeTab !== "gaming") return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting) loadMoreGames.current();
-      },
-      { rootMargin: "200px" }
-    );
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [steam, activeTab, steamGames.length, steamGamesTotal]);
 
   const filteredPlaylists = searchQuery.trim()
     ? playlists.filter((p) =>
@@ -289,27 +217,6 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Gaming */}
-            <div>
-              <div className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-foreground">
-                <svg className="h-4 w-4 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M14.25 6.087c0-.355.186-.676.401-.959.221-.29.349-.634.349-1.003 0-1.036-1.007-1.875-2.25-1.875s-2.25.84-2.25 1.875c0 .369.128.713.349 1.003.215.283.401.604.401.959v0a.64.64 0 01-.657.643 48.39 48.39 0 01-4.163-.3c.186 1.613.293 3.25.315 4.907a.656.656 0 01-.658.663v0c-.355 0-.676-.186-.959-.401a1.647 1.647 0 00-1.003-.349c-1.036 0-1.875 1.007-1.875 2.25s.84 2.25 1.875 2.25c.369 0 .713-.128 1.003-.349.283-.215.604-.401.959-.401v0c.31 0 .555.26.532.57a48.039 48.039 0 01-.642 5.056c1.518.19 3.058.309 4.616.354a.64.64 0 00.657-.643v0c0-.355-.186-.676-.401-.959a1.647 1.647 0 01-.349-1.003c0-1.035 1.008-1.875 2.25-1.875 1.243 0 2.25.84 2.25 1.875 0 .369-.128.713-.349 1.003-.215.283-.4.604-.4.959v0c0 .333.277.599.61.58a48.1 48.1 0 005.427-.63 48.05 48.05 0 00.582-4.717.532.532 0 00-.533-.57v0c-.355 0-.676.186-.959.401-.29.221-.634.349-1.003.349-1.035 0-1.875-1.007-1.875-2.25s.84-2.25 1.875-2.25c.37 0 .713.128 1.003.349.283.215.604.401.96.401v0a.656.656 0 00.658-.663 48.422 48.422 0 00-.37-5.36c-1.886.342-3.81.574-5.766.689a.578.578 0 01-.61-.58v0z" />
-                </svg>
-                Gaming
-              </div>
-              <div className="ml-4 flex flex-col gap-0.5">
-                <button
-                  onClick={() => setActiveTab("gaming")}
-                  className={`flex items-center gap-2.5 rounded-md px-3 py-1.5 text-sm transition-colors ${activeTab === "gaming" ? "bg-surface text-foreground" : "text-muted hover:bg-surface-hover hover:text-foreground"}`}
-                >
-                  <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z" />
-                  </svg>
-                  Library
-                </button>
-              </div>
-            </div>
-
             {/* Connections */}
             <button
               onClick={() => setActiveTab("connections")}
@@ -323,76 +230,48 @@ export default function Home() {
           </nav>
 
           {/* Now playing in sidebar footer */}
-          {(nowPlaying?.playing || steamPlaying?.playing) && (
-            <div className="absolute bottom-0 left-0 right-0 border-t border-border p-3 space-y-2">
-              {nowPlaying?.playing && (
-                <a
-                  href={nowPlaying.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-surface-hover"
-                >
-                  {nowPlaying.image && (
-                    <img src={nowPlaying.image} alt="" className="h-10 w-10 rounded" />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-semibold">{nowPlaying.name}</p>
-                    <p className="truncate text-xs text-muted">{nowPlaying.artist}</p>
-                    <div className="mt-1 h-0.5 w-full overflow-hidden rounded-full bg-border">
-                      <div
-                        className="h-full rounded-full bg-[#1DB954]"
-                        style={{ width: `${(nowPlaying.progress_ms / nowPlaying.duration_ms) * 100}%` }}
-                      />
-                    </div>
+          {nowPlaying?.playing && (
+            <div className="absolute bottom-0 left-0 right-0 border-t border-border p-3">
+              <a
+                href={nowPlaying.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-surface-hover"
+              >
+                {nowPlaying.image && (
+                  <img src={nowPlaying.image} alt="" className="h-10 w-10 rounded" />
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-semibold">{nowPlaying.name}</p>
+                  <p className="truncate text-xs text-muted">{nowPlaying.artist}</p>
+                  <div className="mt-1 h-0.5 w-full overflow-hidden rounded-full bg-border">
+                    <div
+                      className="h-full rounded-full bg-[#1DB954]"
+                      style={{ width: `${(nowPlaying.progress_ms / nowPlaying.duration_ms) * 100}%` }}
+                    />
                   </div>
-                </a>
-              )}
-              {steamPlaying?.playing && (
-                <a
-                  href={steamPlaying.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-surface-hover"
-                >
-                  <img src={steamPlaying.image} alt="" className="h-10 w-10 rounded" />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <SteamIcon className="h-3 w-3 shrink-0 text-[#66c0f4]" />
-                      <p className="truncate text-xs font-semibold">{steamPlaying.game}</p>
-                    </div>
-                    <p className="text-xs text-muted">In-game</p>
-                  </div>
-                </a>
-              )}
+                </div>
+              </a>
             </div>
           )}
         </aside>
 
         {/* Main content */}
         <main className="flex-1 overflow-y-auto">
-          {(spotify === null || steam === null) ? (
+          {spotify === null ? (
             <div className="flex items-center justify-center h-full">
               <div className="h-8 w-8 animate-spin rounded-full border-2 border-muted border-t-accent" />
             </div>
-          ) : !spotify.linked && !steam.linked ? (
+          ) : !spotify.linked ? (
             <div className="flex flex-col items-center justify-center h-full gap-6">
-              <p className="text-muted text-sm">Connect your accounts to get started</p>
-              <div className="flex flex-col items-center gap-3">
-                <a
-                  href="/api/spotify/link"
-                  className="inline-flex items-center gap-3 rounded-lg bg-[#1DB954] px-6 py-3 text-sm font-medium text-white transition-opacity hover:opacity-90 active:scale-[0.98]"
-                >
-                  <SpotifyIcon className="h-5 w-5" />
-                  Link Spotify
-                </a>
-                <a
-                  href="/api/steam/link"
-                  className="inline-flex items-center gap-3 rounded-lg bg-[#171a21] px-6 py-3 text-sm font-medium text-white transition-opacity hover:opacity-90 active:scale-[0.98]"
-                >
-                  <SteamIcon className="h-5 w-5" />
-                  Link Steam
-                </a>
-              </div>
+              <p className="text-muted text-sm">Connect your account to get started</p>
+              <a
+                href="/api/spotify/link"
+                className="inline-flex items-center gap-3 rounded-lg bg-[#1DB954] px-6 py-3 text-sm font-medium text-white transition-opacity hover:opacity-90 active:scale-[0.98]"
+              >
+                <SpotifyIcon className="h-5 w-5" />
+                Link Spotify
+              </a>
             </div>
           ) : activeTab === "connections" ? (
             /* Connections tab */
@@ -445,104 +324,7 @@ export default function Home() {
                   )}
                 </div>
 
-                {/* Steam connection card */}
-                <div className="flex items-center justify-between rounded-xl border border-border bg-surface p-4">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#66c0f4]/10">
-                      <SteamIcon className="h-5 w-5 text-[#66c0f4]" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium">Steam</p>
-                      {steam.linked ? (
-                        <p className="text-xs text-muted">Connected as <strong className="text-foreground">{steam.display_name}</strong></p>
-                      ) : (
-                        <p className="text-xs text-muted">Not connected</p>
-                      )}
-                    </div>
-                  </div>
-                  {steam.linked ? (
-                    <span className="rounded-full bg-[#66c0f4]/10 px-3 py-1 text-xs font-medium text-[#66c0f4]">Connected</span>
-                  ) : (
-                    <a
-                      href="/api/steam/link"
-                      className="rounded-lg bg-[#171a21] px-4 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90"
-                    >
-                      Connect
-                    </a>
-                  )}
-                </div>
               </div>
-            </div>
-          ) : activeTab === "gaming" ? (
-            /* Gaming library tab */
-            <div className="p-4 sm:p-6">
-              {!steam.linked ? (
-                <div className="flex flex-col items-center justify-center py-20 gap-4">
-                  <SteamIcon className="h-10 w-10 text-muted" />
-                  <p className="text-muted text-sm">Connect Steam to see your game library</p>
-                  <a
-                    href="/api/steam/link"
-                    className="inline-flex items-center gap-3 rounded-lg bg-[#171a21] px-6 py-3 text-sm font-medium text-white transition-opacity hover:opacity-90 active:scale-[0.98]"
-                  >
-                    <SteamIcon className="h-5 w-5" />
-                    Link Steam
-                  </a>
-                </div>
-              ) : (
-                <>
-                  <div className="mb-4 flex items-baseline justify-between">
-                    <h2 className="text-lg font-semibold">Games</h2>
-                    {steamGamesTotal > 0 && (
-                      <span className="text-xs text-muted">{steamGamesTotal} total</span>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                    {steamGames.map((g) => (
-                      <a
-                        key={g.id}
-                        href={g.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="group flex gap-3 rounded-xl border border-border bg-surface p-3 transition-colors hover:bg-surface-hover"
-                      >
-                        <img
-                          src={g.image}
-                          alt=""
-                          className="h-16 w-28 shrink-0 rounded-lg object-cover"
-                        />
-                        <div className="min-w-0 flex-1 flex flex-col justify-center">
-                          <p className="truncate text-sm font-medium group-hover:text-accent">{g.name}</p>
-                          <p className="text-xs text-muted mt-0.5">
-                            {g.playtimeForever >= 60
-                              ? `${Math.round(g.playtimeForever / 60)}h played`
-                              : g.playtimeForever > 0
-                                ? `${g.playtimeForever}m played`
-                                : "Never played"}
-                          </p>
-                          {g.playtime2Weeks > 0 && (
-                            <p className="text-xs text-[#66c0f4] mt-0.5">
-                              {Math.round(g.playtime2Weeks / 60)}h last 2 weeks
-                            </p>
-                          )}
-                        </div>
-                      </a>
-                    ))}
-                  </div>
-
-                  {steamGamesLoading && (
-                    <div className="flex justify-center py-8">
-                      <div className="h-5 w-5 animate-spin rounded-full border-2 border-muted border-t-accent" />
-                    </div>
-                  )}
-                  {steamGames.length === 0 && !steamGamesLoading && (
-                    <div className="flex flex-col items-center justify-center py-12 text-muted">
-                      <p className="text-sm">No games found</p>
-                    </div>
-                  )}
-                  <div ref={gameSentinel} />
-                </>
-              )}
             </div>
           ) : (
             /* Music library tab (default) */
