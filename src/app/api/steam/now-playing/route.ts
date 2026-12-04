@@ -12,36 +12,54 @@ export async function GET() {
   const cookieStore = await cookies();
   const steamId = cookieStore.get("steam_id")?.value;
 
-  if (!steamId || !process.env.STEAM_API_KEY) {
+  if (!steamId) {
     return NextResponse.json({ playing: false });
   }
 
-  const res = await fetch(
-    `https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=${process.env.STEAM_API_KEY}&steamids=${steamId}`
-  );
-
-  if (!res.ok) {
-    return NextResponse.json({ playing: false });
+  // Try official API first
+  if (process.env.STEAM_API_KEY) {
+    const res = await fetch(
+      `https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=${process.env.STEAM_API_KEY}&steamids=${steamId}`
+    );
+    if (res.ok) {
+      const data = await res.json();
+      const player = data.response?.players?.[0];
+      if (player?.gameid) {
+        const gameId = player.gameid;
+        return NextResponse.json({
+          playing: true,
+          game: player.gameextrainfo || "Unknown Game",
+          gameId,
+          image: `https://cdn.akamai.steamstatic.com/steam/apps/${gameId}/header.jpg`,
+          url: `https://store.steampowered.com/app/${gameId}`,
+          profileUrl: player.profileurl,
+        });
+      }
+      return NextResponse.json({ playing: false });
+    }
   }
 
-  const data = await res.json();
-  const player = data.response?.players?.[0];
+  // Fallback: public profile XML
+  try {
+    const res = await fetch(
+      `https://steamcommunity.com/profiles/${steamId}/?xml=1`
+    );
+    if (res.ok) {
+      const xml = await res.text();
+      const state = xml.match(/<onlineState>(.+?)<\/onlineState>/)?.[1];
+      if (state === "in-game") {
+        const game = xml.match(/<stateMessage><!\[CDATA\[(.+?)\]\]><\/stateMessage>/)?.[1]
+          ?.replace(/<[^>]+>/g, "").trim();
+        if (game) {
+          return NextResponse.json({
+            playing: true,
+            game,
+            profileUrl: `https://steamcommunity.com/profiles/${steamId}`,
+          });
+        }
+      }
+    }
+  } catch {}
 
-  if (!player?.gameid) {
-    return NextResponse.json({ playing: false });
-  }
-
-  const gameId = player.gameid;
-  const gameName = player.gameextrainfo || "Unknown Game";
-  const headerImage = `https://cdn.akamai.steamstatic.com/steam/apps/${gameId}/header.jpg`;
-  const storeUrl = `https://store.steampowered.com/app/${gameId}`;
-
-  return NextResponse.json({
-    playing: true,
-    game: gameName,
-    gameId,
-    image: headerImage,
-    url: storeUrl,
-    profileUrl: player.profileurl,
-  });
+  return NextResponse.json({ playing: false });
 }

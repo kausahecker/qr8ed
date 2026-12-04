@@ -16,33 +16,47 @@ export async function GET() {
     return NextResponse.json({ linked: false });
   }
 
-  if (!process.env.STEAM_API_KEY) {
-    return NextResponse.json({
-      linked: true,
-      display_name: `Steam User`,
-      steam_id: steamId,
-    });
+  if (process.env.STEAM_API_KEY) {
+    const res = await fetch(
+      `https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=${process.env.STEAM_API_KEY}&steamids=${steamId}`
+    );
+    if (res.ok) {
+      const data = await res.json();
+      const player = data.response?.players?.[0];
+      if (player) {
+        return NextResponse.json({
+          linked: true,
+          display_name: player.personaname,
+          image: player.avatarmedium,
+          steam_id: steamId,
+        });
+      }
+    }
   }
 
-  const res = await fetch(
-    `https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=${process.env.STEAM_API_KEY}&steamids=${steamId}`
-  );
-
-  if (!res.ok) {
-    return NextResponse.json({
-      linked: true,
-      display_name: `Steam User`,
-      steam_id: steamId,
-    });
-  }
-
-  const data = await res.json();
-  const player = data.response?.players?.[0];
+  // Fallback: public profile XML (no API key needed)
+  try {
+    const res = await fetch(
+      `https://steamcommunity.com/profiles/${steamId}/?xml=1`
+    );
+    if (res.ok) {
+      const xml = await res.text();
+      const name = xml.match(/<steamID><!\[CDATA\[(.+?)\]\]><\/steamID>/)?.[1];
+      const avatar = xml.match(/<avatarMedium><!\[CDATA\[(.+?)\]\]><\/avatarMedium>/)?.[1];
+      if (name) {
+        return NextResponse.json({
+          linked: true,
+          display_name: name,
+          image: avatar || undefined,
+          steam_id: steamId,
+        });
+      }
+    }
+  } catch {}
 
   return NextResponse.json({
     linked: true,
-    display_name: player?.personaname || `Steam User`,
-    image: player?.avatarmedium,
+    display_name: "Steam User",
     steam_id: steamId,
   });
 }
