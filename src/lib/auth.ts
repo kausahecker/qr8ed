@@ -1,5 +1,6 @@
 import type { AuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
+import { prisma } from "@/lib/db";
 
 export const authOptions: AuthOptions = {
   providers: [
@@ -12,9 +13,29 @@ export const authOptions: AuthOptions = {
     signIn: "/login",
   },
   callbacks: {
+    async signIn({ user, profile }) {
+      if (!user.email) return false;
+      await prisma.user.upsert({
+        where: { email: user.email },
+        update: {
+          name: user.name ?? profile?.name,
+          image: user.image,
+        },
+        create: {
+          email: user.email,
+          name: user.name ?? profile?.name,
+          image: user.image,
+        },
+      });
+      return true;
+    },
     async session({ session, token }) {
       if (session.user) {
-        session.user.id = token.sub!;
+        const dbUser = await prisma.user.findUnique({
+          where: { email: session.user.email! },
+          select: { id: true },
+        });
+        session.user.id = dbUser?.id ?? token.sub!;
       }
       return session;
     },

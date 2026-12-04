@@ -1,5 +1,8 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/db";
 
 type TokenResult =
   | { accessToken: string; refreshed?: { access_token: string; expires_in: number; refresh_token?: string }; error?: never }
@@ -14,9 +17,47 @@ export async function getSpotifyToken(): Promise<TokenResult> {
     return { accessToken };
   }
 
-  if (!refreshToken) {
+  // Try cookie refresh token first
+  if (refreshToken) {
+    return refreshAccessToken(refreshToken);
+  }
+
+  // Fall back to database
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.email) {
     return { error: "not_linked" };
   }
+
+  const dbUser = await prisma.user.findUnique({
+    where: { email: session.user.email },
+    include: { spotifyAccount: true },
+  });
+
+  if (!dbUser?.spotifyAccount) {
+    return { error: "not_linked" };
+  }
+
+  const spotify = dbUser.spotifyAccount;
+
+  // If DB token is still valid, use it
+  if (spotify.expiresAt > new Date()) {
+    // Restore cookies for future requests
+    cookieStore.set("spotify_access_token", spotify.accessToken, {
+      httpOnly: true,
+      secure: true,
+      sameSite: "lax",
+      maxAge: Math.floor((spotify.expiresAt.getTime() - Date.now()) / 1000),
+      path: "/",
+    });
+    return { accessToken: spotify.accessToken };
+  }
+
+  // Refresh using DB refresh token
+  return refreshAccessToken(spotify.refreshToken, dbUser.id);
+}
+
+async function refreshAccessToken(refreshToken: string, userId?: string): Promise<TokenResult> {
+  const cookieStore = await cookies();
 
   const res = await fetch("https://accounts.spotify.com/api/token", {
     method: "POST",
@@ -46,7 +87,7 @@ export async function getSpotifyToken(): Promise<TokenResult> {
     refresh_token?: string;
   };
 
-  // Set cookies via cookieStore (works in route handlers)
+  // Update cookies
   cookieStore.set("spotify_access_token", data.access_token, {
     httpOnly: true,
     secure: true,
@@ -63,6 +104,18 @@ export async function getSpotifyToken(): Promise<TokenResult> {
       maxAge: 60 * 60 * 24 * 365,
       path: "/",
     });
+  }
+
+  // Update database if we know the user
+  if (userId) {
+    await prisma.spotifyAccount.update({
+      where: { userId },
+      data: {
+        accessToken: data.access_token,
+        expiresAt: new Date(Date.now() + data.expires_in * 1000),
+        ...(data.refresh_token && { refreshToken: data.refresh_token }),
+      },
+    }).catch(() => {});
   }
 
   return { accessToken: data.access_token, refreshed: data };

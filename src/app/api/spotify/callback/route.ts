@@ -2,10 +2,11 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { prisma } from "@/lib/db";
 
 export async function GET(request: NextRequest) {
   const session = await getServerSession(authOptions);
-  if (!session) {
+  if (!session?.user?.email) {
     return NextResponse.redirect(`${process.env.NEXTAUTH_URL}/login`);
   }
 
@@ -35,8 +36,49 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(`${process.env.NEXTAUTH_URL}/?spotify=error`);
   }
 
-  const tokens = await tokenRes.json();
+  const tokens = await tokenRes.json() as {
+    access_token: string;
+    refresh_token: string;
+    expires_in: number;
+  };
 
+  // Fetch Spotify profile
+  const profileRes = await fetch("https://api.spotify.com/v1/me", {
+    headers: { Authorization: `Bearer ${tokens.access_token}` },
+  });
+  const profile = profileRes.ok
+    ? (await profileRes.json() as { id: string; display_name?: string; email?: string })
+    : null;
+
+  // Persist to database
+  const dbUser = await prisma.user.findUnique({
+    where: { email: session.user.email },
+  });
+
+  if (dbUser && profile) {
+    await prisma.spotifyAccount.upsert({
+      where: { userId: dbUser.id },
+      update: {
+        spotifyId: profile.id,
+        displayName: profile.display_name,
+        email: profile.email,
+        accessToken: tokens.access_token,
+        refreshToken: tokens.refresh_token,
+        expiresAt: new Date(Date.now() + tokens.expires_in * 1000),
+      },
+      create: {
+        userId: dbUser.id,
+        spotifyId: profile.id,
+        displayName: profile.display_name,
+        email: profile.email,
+        accessToken: tokens.access_token,
+        refreshToken: tokens.refresh_token,
+        expiresAt: new Date(Date.now() + tokens.expires_in * 1000),
+      },
+    });
+  }
+
+  // Also set cookies for backward compatibility / quick access
   const cookieStore = await cookies();
   cookieStore.set("spotify_access_token", tokens.access_token, {
     httpOnly: true,
