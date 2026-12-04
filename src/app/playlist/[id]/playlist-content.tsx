@@ -47,7 +47,7 @@ export default function PlaylistContent() {
   const loadMore = useRef<() => void>(() => {});
   loadMore.current = () => {
     if (loading) return;
-    if (trackOffset.current > 0 && trackOffset.current >= trackTotal) return;
+    if (trackTotal > 0 && trackOffset.current >= trackTotal) return;
     setLoading(true);
     const off = trackOffset.current;
     fetch(`/api/spotify/playlists/${id}?offset=${off}&limit=50`)

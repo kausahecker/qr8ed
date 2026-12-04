@@ -100,7 +100,7 @@ export default function Home() {
   const loadMore = useRef<() => void>(() => {});
   loadMore.current = () => {
     if (playlistsLoading) return;
-    if (playlistOffset.current > 0 && playlistOffset.current >= playlistTotal) return;
+    if (playlistTotal > 0 && playlistOffset.current >= playlistTotal) return;
     setPlaylistsLoading(true);
     const off = playlistOffset.current;
     fetch(`/api/spotify/playlists?offset=${off}&limit=18`)
