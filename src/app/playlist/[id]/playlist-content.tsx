@@ -157,8 +157,12 @@ export default function PlaylistContent() {
               )}
               <div className="mt-2 flex items-center gap-2 text-xs text-muted">
                 <span>{playlist.owner}</span>
-                <span>·</span>
-                <span>{trackTotal} song{trackTotal !== 1 && "s"}</span>
+                {trackTotal > 0 && (
+                  <>
+                    <span>·</span>
+                    <span>{trackTotal} song{trackTotal !== 1 && "s"}</span>
+                  </>
+                )}
                 {playlist.followers > 0 && (
                   <>
                     <span>·</span>
