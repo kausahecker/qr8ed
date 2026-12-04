@@ -1,9 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-
-export const dynamic = "force-dynamic";
+import { getSpotifyToken } from "@/lib/spotify";
 
 export async function GET(request: Request) {
   const session = await getServerSession(authOptions);
@@ -11,12 +9,11 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const cookieStore = await cookies();
-  const accessToken = cookieStore.get("spotify_access_token")?.value;
-
-  if (!accessToken) {
+  const token = await getSpotifyToken();
+  if (token.error) {
     return NextResponse.json({ playlists: [], total: 0 });
   }
+  const accessToken = token.accessToken;
 
   const { searchParams } = new URL(request.url);
   const offset = Math.max(0, parseInt(searchParams.get("offset") ?? "0", 10) || 0);

@@ -1,7 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
+import { getSpotifyToken } from "@/lib/spotify";
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -9,11 +9,11 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const cookieStore = await cookies();
-  const accessToken = cookieStore.get("spotify_access_token")?.value;
-  if (!accessToken) {
+  const token = await getSpotifyToken();
+  if (token.error) {
     return NextResponse.json({ error: "No token" });
   }
+  const accessToken = token.accessToken;
 
   const res = await fetch(
     "https://api.spotify.com/v1/me/playlists?limit=3&offset=0",

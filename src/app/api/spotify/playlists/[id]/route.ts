@@ -1,7 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
+import { getSpotifyToken } from "@/lib/spotify";
 
 type Track = {
   id: string;
@@ -23,11 +23,11 @@ export async function GET(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const cookieStore = await cookies();
-  const accessToken = cookieStore.get("spotify_access_token")?.value;
-  if (!accessToken) {
+  const token = await getSpotifyToken();
+  if (token.error) {
     return NextResponse.json({ error: "Spotify not linked" }, { status: 400 });
   }
+  const accessToken = token.accessToken;
 
   const { id } = await params;
   const { searchParams } = new URL(request.url);
