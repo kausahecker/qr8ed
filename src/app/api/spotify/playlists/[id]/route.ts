@@ -82,18 +82,27 @@ export async function GET(
     let total = tracksObj?.total ?? 0;
 
     let extracted = extractTracks(trackItems);
+    let fallbackStatus: number | null = null;
+    let fallbackError: string | null = null;
+    let fallbackTotal: number | null = null;
+    let fallbackItemCount: number | null = null;
 
-    // If inline tracks didn't yield results, always try the /tracks endpoint directly
+    // If inline tracks didn't yield results, try the /tracks endpoint directly
     if (extracted.length === 0) {
       const fallbackRes = await fetch(
         `https://api.spotify.com/v1/playlists/${id}/tracks?offset=0&limit=${limit}`,
         { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
       );
+      fallbackStatus = fallbackRes.status;
       if (fallbackRes.ok) {
         const fallbackData = await fallbackRes.json() as { total: number; items: Array<Record<string, unknown>> };
         trackItems = fallbackData.items ?? [];
         total = fallbackData.total;
+        fallbackTotal = fallbackData.total;
+        fallbackItemCount = trackItems.length;
         extracted = extractTracks(trackItems);
+      } else {
+        fallbackError = await fallbackRes.text().catch(() => "");
       }
     }
 
@@ -123,6 +132,10 @@ export async function GET(
         firstRawItemType: firstRaw ? typeof firstRaw.item : null,
         firstRawTrackKeys: firstRaw?.track ? Object.keys(firstRaw.track as Record<string, unknown>) : null,
         firstRawItemKeys: firstRaw?.item ? Object.keys(firstRaw.item as Record<string, unknown>) : null,
+        fallbackStatus,
+        fallbackError,
+        fallbackTotal,
+        fallbackItemCount,
       },
     };
 
