@@ -3,7 +3,7 @@ import { authOptions } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { getSpotifyToken, applyTokenCookies } from "@/lib/spotify";
 
-export async function GET() {
+export async function GET(request: Request) {
   const session = await getServerSession(authOptions);
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -15,23 +15,45 @@ export async function GET() {
   }
   const accessToken = token.accessToken;
 
-  const res = await fetch(
-    "https://api.spotify.com/v1/me/playlists?limit=3&offset=0",
-    { headers: { Authorization: `Bearer ${accessToken}` } }
-  );
+  const { searchParams } = new URL(request.url);
+  const playlistId = searchParams.get("playlist") ?? "004S3UfIgIr193TQYaYmaS";
 
-  if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    return NextResponse.json({ error: "API error", status: res.status, detail: errText });
+  const results: Record<string, unknown> = { token_refreshed: !!token.refreshed };
+
+  const playlistRes = await fetch(
+    `https://api.spotify.com/v1/playlists/${playlistId}`,
+    { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
+  );
+  results.playlist_status = playlistRes.status;
+  if (!playlistRes.ok) {
+    results.playlist_error = await playlistRes.text().catch(() => "");
+  } else {
+    const pData = await playlistRes.json();
+    results.playlist_keys = Object.keys(pData);
+    results.playlist_name = pData.name;
+    results.playlist_tracks_key = pData.tracks ? "tracks" : pData.items ? "items" : "neither";
+    const tracksObj = pData.tracks ?? pData.items;
+    if (tracksObj && typeof tracksObj === "object") {
+      results.playlist_tracks_keys = Object.keys(tracksObj);
+      results.playlist_tracks_total = tracksObj.total;
+      results.playlist_tracks_first_item = tracksObj.items?.[0] ? Object.keys(tracksObj.items[0]) : null;
+    }
   }
 
-  const data = await res.json();
-  const firstItem = data.items?.[0];
-  const response = NextResponse.json({
-    token_refreshed: !!token.refreshed,
-    first_item_keys: firstItem ? Object.keys(firstItem) : null,
-    first_item_raw: firstItem ? JSON.parse(JSON.stringify(firstItem)) : null,
-  });
+  const tracksRes = await fetch(
+    `https://api.spotify.com/v1/playlists/${playlistId}/tracks?limit=2&offset=0`,
+    { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
+  );
+  results.tracks_endpoint_status = tracksRes.status;
+  if (!tracksRes.ok) {
+    results.tracks_endpoint_error = await tracksRes.text().catch(() => "");
+  } else {
+    const tData = await tracksRes.json();
+    results.tracks_endpoint_keys = Object.keys(tData);
+    results.tracks_endpoint_total = tData.total;
+  }
+
+  const response = NextResponse.json(results);
   if (token.refreshed) applyTokenCookies(response, token.refreshed);
   return response;
 }
