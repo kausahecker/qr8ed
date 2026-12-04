@@ -26,10 +26,20 @@ export async function GET() {
 
   const data = await res.json();
   return NextResponse.json({
-    raw_items: data.items?.map((p: Record<string, unknown>) => ({
-      name: p.name,
-      tracks: p.tracks,
-      tracks_type: typeof p.tracks,
-    })),
+    raw_items: data.items?.map((p: Record<string, unknown>) => {
+      const tracksField = p.tracks;
+      let parsed = 0;
+      if (typeof tracksField === "number") {
+        parsed = tracksField;
+      } else if (tracksField && typeof tracksField === "object") {
+        parsed = (tracksField as { total?: number }).total ?? 0;
+      }
+      return {
+        name: p.name,
+        tracks_raw: JSON.stringify(p.tracks),
+        tracks_type: typeof p.tracks,
+        tracks_parsed: parsed,
+      };
+    }),
   });
 }

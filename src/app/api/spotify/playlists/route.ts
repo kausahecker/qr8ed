@@ -3,6 +3,8 @@ import { authOptions } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request: Request) {
   const session = await getServerSession(authOptions);
   if (!session) {
@@ -22,7 +24,7 @@ export async function GET(request: Request) {
 
   const res: Response = await fetch(
     `https://api.spotify.com/v1/me/playlists?limit=${limit}&offset=${offset}`,
-    { headers: { Authorization: `Bearer ${accessToken}` } }
+    { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
   );
 
   if (!res.ok) {
@@ -55,5 +57,9 @@ export async function GET(request: Request) {
     };
   });
 
-  return NextResponse.json({ playlists, total: data.total });
+  const debug = data.items[0] ? {
+    tracks_raw: data.items[0].tracks,
+    tracks_type: typeof data.items[0].tracks,
+  } : null;
+  return NextResponse.json({ playlists, total: data.total, _debug: debug });
 }
