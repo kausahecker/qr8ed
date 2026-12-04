@@ -36,13 +36,14 @@ export async function GET(
 
   const [playlistRes, tracksRes] = await Promise.all([
     offset === 0
-      ? fetch(`https://api.spotify.com/v1/playlists/${id}?fields=id,name,description,images,owner(display_name),external_urls,followers(total)`, {
+      ? fetch(`https://api.spotify.com/v1/playlists/${id}`, {
           headers: { Authorization: `Bearer ${accessToken}` },
+          cache: "no-store",
         })
       : null,
     fetch(
-      `https://api.spotify.com/v1/playlists/${id}/tracks?offset=${offset}&limit=${limit}&fields=total,items(added_at,track(id,name,artists(name),album(name,images),duration_ms,external_urls))`,
-      { headers: { Authorization: `Bearer ${accessToken}` } }
+      `https://api.spotify.com/v1/playlists/${id}/tracks?offset=${offset}&limit=${limit}`,
+      { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
     ),
   ]);
 
