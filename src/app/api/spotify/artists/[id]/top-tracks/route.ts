@@ -19,7 +19,7 @@ export async function GET(
 
   const { id } = await params;
   const res = await fetch(
-    `https://api.spotify.com/v1/artists/${id}/top-tracks?market=from_token`,
+    `https://api.spotify.com/v1/artists/${id}/top-tracks?market=US`,
     {
       headers: { Authorization: `Bearer ${token.accessToken}` },
       cache: "no-store",
