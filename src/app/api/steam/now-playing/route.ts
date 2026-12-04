@@ -12,7 +12,7 @@ export async function GET() {
   const cookieStore = await cookies();
   const steamId = cookieStore.get("steam_id")?.value;
 
-  if (!steamId) {
+  if (!steamId || !process.env.STEAM_API_KEY) {
     return NextResponse.json({ playing: false });
   }
 

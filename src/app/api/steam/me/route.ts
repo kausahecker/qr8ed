@@ -16,24 +16,33 @@ export async function GET() {
     return NextResponse.json({ linked: false });
   }
 
+  if (!process.env.STEAM_API_KEY) {
+    return NextResponse.json({
+      linked: true,
+      display_name: `Steam User`,
+      steam_id: steamId,
+    });
+  }
+
   const res = await fetch(
     `https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=${process.env.STEAM_API_KEY}&steamids=${steamId}`
   );
 
   if (!res.ok) {
-    return NextResponse.json({ linked: false });
+    return NextResponse.json({
+      linked: true,
+      display_name: `Steam User`,
+      steam_id: steamId,
+    });
   }
 
   const data = await res.json();
   const player = data.response?.players?.[0];
 
-  if (!player) {
-    return NextResponse.json({ linked: false });
-  }
-
   return NextResponse.json({
     linked: true,
-    display_name: player.personaname,
-    image: player.avatarmedium,
+    display_name: player?.personaname || `Steam User`,
+    image: player?.avatarmedium,
+    steam_id: steamId,
   });
 }
