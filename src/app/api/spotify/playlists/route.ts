@@ -36,14 +36,20 @@ export async function GET(request: Request) {
 
   const playlists = data.items.map((p) => {
     const images = p.images as Array<{ url: string }> | undefined;
-    const tracks = p.tracks as { total: number } | undefined;
+    const tracksField = p.tracks;
+    let trackCount = 0;
+    if (typeof tracksField === "number") {
+      trackCount = tracksField;
+    } else if (tracksField && typeof tracksField === "object") {
+      trackCount = (tracksField as { total?: number }).total ?? 0;
+    }
     const owner = p.owner as { display_name: string } | undefined;
     const urls = p.external_urls as { spotify: string } | undefined;
     return {
       id: p.id as string,
       name: p.name as string,
       image: images?.[0]?.url,
-      tracks: tracks?.total ?? 0,
+      tracks: trackCount,
       owner: owner?.display_name ?? "",
       url: urls?.spotify,
     };
