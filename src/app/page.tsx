@@ -415,7 +415,26 @@ export default function Home() {
                     </div>
                   </div>
                   {spotify.linked ? (
-                    <span className="rounded-full bg-[#1DB954]/10 px-3 py-1 text-xs font-medium text-[#1DB954]">Connected</span>
+                    <div className="flex items-center gap-2">
+                      <a
+                        href="/api/spotify/link"
+                        className="rounded-lg border border-[#1DB954]/30 px-3 py-1.5 text-xs font-medium text-[#1DB954] transition-colors hover:bg-[#1DB954]/10"
+                      >
+                        Reconnect
+                      </a>
+                      <button
+                        onClick={() => {
+                          fetch("/api/spotify/unlink", { method: "POST" }).then(() => {
+                            setSpotify({ linked: false });
+                            setPlaylists([]);
+                            setPlaylistTotal(0);
+                          });
+                        }}
+                        className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
+                      >
+                        Unlink
+                      </button>
+                    </div>
                   ) : (
                     <a
                       href="/api/spotify/link"
