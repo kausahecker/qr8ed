@@ -523,8 +523,14 @@ export default function PlaylistContent() {
                               setModalDrilldownLoading(true);
                               fetch(`/api/spotify/artists/${a.id}/top-tracks`)
                                 .then((r) => r.json())
-                                .then((d) => setModalDrilldown({ type: "artist", name: a.name, image: a.image, tracks: d.tracks ?? [] }))
-                                .catch(() => setModalDrilldown({ type: "artist", name: a.name, image: a.image, tracks: [] }))
+                                .then((d) => {
+                                  console.log("Artist top-tracks response:", d);
+                                  setModalDrilldown({ type: "artist", name: a.name, image: a.image, tracks: d.tracks ?? [] });
+                                })
+                                .catch((err) => {
+                                  console.error("Artist top-tracks fetch error:", err);
+                                  setModalDrilldown({ type: "artist", name: a.name, image: a.image, tracks: [] });
+                                })
                                 .finally(() => setModalDrilldownLoading(false));
                             }}
                             className="group flex flex-col items-center gap-1.5 shrink-0 w-20"

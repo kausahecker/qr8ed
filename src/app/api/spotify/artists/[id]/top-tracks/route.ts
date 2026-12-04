@@ -27,12 +27,15 @@ export async function GET(
   );
 
   if (!res.ok) {
-    const response = NextResponse.json({ tracks: [] });
+    const errText = await res.text();
+    console.error("Spotify top-tracks error:", res.status, errText);
+    const response = NextResponse.json({ tracks: [], error: `Spotify ${res.status}` });
     if (token.refreshed) applyTokenCookies(response, token.refreshed);
     return response;
   }
 
   const data = await res.json();
+  console.log("Spotify top-tracks response keys:", Object.keys(data), "track count:", data.tracks?.length ?? 0);
   const tracks = (data.tracks ?? []).map(
     (t: {
       id: string;
