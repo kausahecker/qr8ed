@@ -40,21 +40,29 @@ export default function PlaylistContent() {
   const [tracks, setTracks] = useState<Track[]>([]);
   const [trackTotal, setTrackTotal] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
+  const trackOffset = useRef(0);
 
   const loadMore = useRef<() => void>(() => {});
   loadMore.current = () => {
     if (loading) return;
-    if (tracks.length > 0 && tracks.length >= trackTotal) return;
+    if (trackOffset.current > 0 && trackOffset.current >= trackTotal) return;
     setLoading(true);
-    fetch(`/api/spotify/playlists/${id}?offset=${tracks.length}&limit=50`)
-      .then((r) => r.json())
+    const off = trackOffset.current;
+    fetch(`/api/spotify/playlists/${id}?offset=${off}&limit=50`)
+      .then((r) => {
+        if (!r.ok) throw new Error(`API error ${r.status}`);
+        return r.json();
+      })
       .then((d) => {
         if (d.playlist) setPlaylist(d.playlist);
-        setTracks((prev) => [...prev, ...d.tracks]);
+        const incoming = d.tracks as Track[];
+        trackOffset.current = off + incoming.length;
+        setTracks((prev) => [...prev, ...incoming]);
         setTrackTotal(d.total);
       })
-      .catch(() => {})
+      .catch((e) => setError(e.message ?? "Failed to load playlist"))
       .finally(() => setLoading(false));
   };
 
@@ -85,6 +93,25 @@ export default function PlaylistContent() {
 
   if (!session) {
     redirect("/login");
+  }
+
+  if (error) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-4">
+        <p className="text-sm text-muted">{error}</p>
+        <div className="flex gap-2">
+          <Link href="/" className="rounded-lg px-4 py-2 text-sm text-muted transition-colors hover:bg-surface-hover hover:text-foreground">
+            Go back
+          </Link>
+          <button
+            onClick={() => { setError(null); loadMore.current(); }}
+            className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (

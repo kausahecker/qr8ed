@@ -15,6 +15,12 @@ type SteamStatus = { linked: false } | { linked: true; display_name: string; ima
 type SteamNowPlaying =
   | { playing: false }
   | { playing: true; game: string; gameId: string; image: string; url: string; profileUrl?: string };
+type SteamGame = {
+  id: number; name: string; image: string; icon: string | null;
+  playtimeForever: number; playtime2Weeks: number; lastPlayed: number; url: string;
+};
+
+type ActiveTab = "library" | "gaming" | "connections";
 
 function SpotifyIcon({ className }: { className?: string }) {
   return (
@@ -41,6 +47,11 @@ export default function Home() {
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [playlistTotal, setPlaylistTotal] = useState(0);
   const [playlistsLoading, setPlaylistsLoading] = useState(false);
+  const playlistOffset = useRef(0);
+  const [steamGames, setSteamGames] = useState<SteamGame[]>([]);
+  const [steamGamesTotal, setSteamGamesTotal] = useState(0);
+  const [steamGamesLoading, setSteamGamesLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState<ActiveTab>("library");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -49,6 +60,7 @@ export default function Home() {
   const [newPlaylistPublic, setNewPlaylistPublic] = useState(false);
   const [creating, setCreating] = useState(false);
   const playlistSentinel = useRef<HTMLDivElement>(null);
+  const gameSentinel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetch("/api/spotify/me")
@@ -88,12 +100,19 @@ export default function Home() {
   const loadMore = useRef<() => void>(() => {});
   loadMore.current = () => {
     if (playlistsLoading) return;
-    if (playlists.length > 0 && playlists.length >= playlistTotal) return;
+    if (playlistOffset.current > 0 && playlistOffset.current >= playlistTotal) return;
     setPlaylistsLoading(true);
-    fetch(`/api/spotify/playlists?offset=${playlists.length}&limit=18`)
+    const off = playlistOffset.current;
+    fetch(`/api/spotify/playlists?offset=${off}&limit=18`)
       .then((r) => r.json())
       .then((d) => {
-        setPlaylists((prev) => [...prev, ...d.playlists]);
+        const incoming = d.playlists as Playlist[];
+        playlistOffset.current = off + incoming.length;
+        setPlaylists((prev) => {
+          const seen = new Set(prev.map((p) => p.id));
+          const fresh = incoming.filter((p) => !seen.has(p.id));
+          return [...prev, ...fresh];
+        });
         setPlaylistTotal(d.total);
       })
       .catch(() => {})
@@ -117,6 +136,39 @@ export default function Home() {
     observer.observe(sentinel);
     return () => observer.disconnect();
   }, [spotify, playlists.length, playlistTotal]);
+
+  const loadMoreGames = useRef<() => void>(() => {});
+  loadMoreGames.current = () => {
+    if (steamGamesLoading) return;
+    if (steamGames.length > 0 && steamGames.length >= steamGamesTotal) return;
+    setSteamGamesLoading(true);
+    fetch(`/api/steam/games?offset=${steamGames.length}&limit=18`)
+      .then((r) => r.json())
+      .then((d) => {
+        setSteamGames((prev) => [...prev, ...d.games]);
+        setSteamGamesTotal(d.total);
+      })
+      .catch(() => {})
+      .finally(() => setSteamGamesLoading(false));
+  };
+
+  useEffect(() => {
+    if (!steam?.linked || activeTab !== "gaming") return;
+    if (steamGames.length === 0) loadMoreGames.current();
+  }, [steam, activeTab]);
+
+  useEffect(() => {
+    const sentinel = gameSentinel.current;
+    if (!sentinel || !steam?.linked || activeTab !== "gaming") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) loadMoreGames.current();
+      },
+      { rootMargin: "200px" }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [steam, activeTab, steamGames.length, steamGamesTotal]);
 
   const filteredPlaylists = searchQuery.trim()
     ? playlists.filter((p) =>
@@ -216,7 +268,7 @@ export default function Home() {
           `}
         >
           <nav className="flex flex-col gap-1 p-3">
-            {/* Music tab */}
+            {/* Music */}
             <div>
               <div className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-foreground">
                 <svg className="h-4 w-4 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
@@ -224,16 +276,50 @@ export default function Home() {
                 </svg>
                 Music
               </div>
-              {/* Sub-tabs */}
               <div className="ml-4 flex flex-col gap-0.5">
-                <button className="flex items-center gap-2.5 rounded-md bg-surface px-3 py-1.5 text-sm text-foreground transition-colors">
-                  <svg className="h-3.5 w-3.5 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+                <button
+                  onClick={() => setActiveTab("library")}
+                  className={`flex items-center gap-2.5 rounded-md px-3 py-1.5 text-sm transition-colors ${activeTab === "library" ? "bg-surface text-foreground" : "text-muted hover:bg-surface-hover hover:text-foreground"}`}
+                >
+                  <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z" />
                   </svg>
                   Library
                 </button>
               </div>
             </div>
+
+            {/* Gaming */}
+            <div>
+              <div className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-foreground">
+                <svg className="h-4 w-4 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M14.25 6.087c0-.355.186-.676.401-.959.221-.29.349-.634.349-1.003 0-1.036-1.007-1.875-2.25-1.875s-2.25.84-2.25 1.875c0 .369.128.713.349 1.003.215.283.401.604.401.959v0a.64.64 0 01-.657.643 48.39 48.39 0 01-4.163-.3c.186 1.613.293 3.25.315 4.907a.656.656 0 01-.658.663v0c-.355 0-.676-.186-.959-.401a1.647 1.647 0 00-1.003-.349c-1.036 0-1.875 1.007-1.875 2.25s.84 2.25 1.875 2.25c.369 0 .713-.128 1.003-.349.283-.215.604-.401.959-.401v0c.31 0 .555.26.532.57a48.039 48.039 0 01-.642 5.056c1.518.19 3.058.309 4.616.354a.64.64 0 00.657-.643v0c0-.355-.186-.676-.401-.959a1.647 1.647 0 01-.349-1.003c0-1.035 1.008-1.875 2.25-1.875 1.243 0 2.25.84 2.25 1.875 0 .369-.128.713-.349 1.003-.215.283-.4.604-.4.959v0c0 .333.277.599.61.58a48.1 48.1 0 005.427-.63 48.05 48.05 0 00.582-4.717.532.532 0 00-.533-.57v0c-.355 0-.676.186-.959.401-.29.221-.634.349-1.003.349-1.035 0-1.875-1.007-1.875-2.25s.84-2.25 1.875-2.25c.37 0 .713.128 1.003.349.283.215.604.401.96.401v0a.656.656 0 00.658-.663 48.422 48.422 0 00-.37-5.36c-1.886.342-3.81.574-5.766.689a.578.578 0 01-.61-.58v0z" />
+                </svg>
+                Gaming
+              </div>
+              <div className="ml-4 flex flex-col gap-0.5">
+                <button
+                  onClick={() => setActiveTab("gaming")}
+                  className={`flex items-center gap-2.5 rounded-md px-3 py-1.5 text-sm transition-colors ${activeTab === "gaming" ? "bg-surface text-foreground" : "text-muted hover:bg-surface-hover hover:text-foreground"}`}
+                >
+                  <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z" />
+                  </svg>
+                  Library
+                </button>
+              </div>
+            </div>
+
+            {/* Connections */}
+            <button
+              onClick={() => setActiveTab("connections")}
+              className={`flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors ${activeTab === "connections" ? "bg-surface text-foreground" : "text-muted hover:bg-surface-hover hover:text-foreground"}`}
+            >
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m9.86-9.86a4.5 4.5 0 00-6.364 6.364l4.5 4.5a4.5 4.5 0 006.364-6.364l-1.757-1.757" />
+              </svg>
+              Connections
+            </button>
           </nav>
 
           {/* Now playing in sidebar footer */}
@@ -284,11 +370,11 @@ export default function Home() {
 
         {/* Main content */}
         <main className="flex-1 overflow-y-auto">
-          {spotify === null ? (
+          {(spotify === null || steam === null) ? (
             <div className="flex items-center justify-center h-full">
               <div className="h-8 w-8 animate-spin rounded-full border-2 border-muted border-t-accent" />
             </div>
-          ) : !spotify.linked ? (
+          ) : !spotify.linked && !steam.linked ? (
             <div className="flex flex-col items-center justify-center h-full gap-6">
               <p className="text-muted text-sm">Connect your accounts to get started</p>
               <div className="flex flex-col items-center gap-3">
@@ -299,7 +385,82 @@ export default function Home() {
                   <SpotifyIcon className="h-5 w-5" />
                   Link Spotify
                 </a>
-                {!steam?.linked && (
+                <a
+                  href="/api/steam/link"
+                  className="inline-flex items-center gap-3 rounded-lg bg-[#171a21] px-6 py-3 text-sm font-medium text-white transition-opacity hover:opacity-90 active:scale-[0.98]"
+                >
+                  <SteamIcon className="h-5 w-5" />
+                  Link Steam
+                </a>
+              </div>
+            </div>
+          ) : activeTab === "connections" ? (
+            /* Connections tab */
+            <div className="p-4 sm:p-6">
+              <h2 className="text-lg font-semibold mb-6">Connections</h2>
+              <div className="flex flex-col gap-4 max-w-lg">
+                {/* Spotify connection card */}
+                <div className="flex items-center justify-between rounded-xl border border-border bg-surface p-4">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#1DB954]/10">
+                      <SpotifyIcon className="h-5 w-5 text-[#1DB954]" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium">Spotify</p>
+                      {spotify.linked ? (
+                        <p className="text-xs text-muted">Connected as <strong className="text-foreground">{spotify.display_name}</strong></p>
+                      ) : (
+                        <p className="text-xs text-muted">Not connected</p>
+                      )}
+                    </div>
+                  </div>
+                  {spotify.linked ? (
+                    <span className="rounded-full bg-[#1DB954]/10 px-3 py-1 text-xs font-medium text-[#1DB954]">Connected</span>
+                  ) : (
+                    <a
+                      href="/api/spotify/link"
+                      className="rounded-lg bg-[#1DB954] px-4 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90"
+                    >
+                      Connect
+                    </a>
+                  )}
+                </div>
+
+                {/* Steam connection card */}
+                <div className="flex items-center justify-between rounded-xl border border-border bg-surface p-4">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#66c0f4]/10">
+                      <SteamIcon className="h-5 w-5 text-[#66c0f4]" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium">Steam</p>
+                      {steam.linked ? (
+                        <p className="text-xs text-muted">Connected as <strong className="text-foreground">{steam.display_name}</strong></p>
+                      ) : (
+                        <p className="text-xs text-muted">Not connected</p>
+                      )}
+                    </div>
+                  </div>
+                  {steam.linked ? (
+                    <span className="rounded-full bg-[#66c0f4]/10 px-3 py-1 text-xs font-medium text-[#66c0f4]">Connected</span>
+                  ) : (
+                    <a
+                      href="/api/steam/link"
+                      className="rounded-lg bg-[#171a21] px-4 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90"
+                    >
+                      Connect
+                    </a>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : activeTab === "gaming" ? (
+            /* Gaming library tab */
+            <div className="p-4 sm:p-6">
+              {!steam.linked ? (
+                <div className="flex flex-col items-center justify-center py-20 gap-4">
+                  <SteamIcon className="h-10 w-10 text-muted" />
+                  <p className="text-muted text-sm">Connect Steam to see your game library</p>
                   <a
                     href="/api/steam/link"
                     className="inline-flex items-center gap-3 rounded-lg bg-[#171a21] px-6 py-3 text-sm font-medium text-white transition-opacity hover:opacity-90 active:scale-[0.98]"
@@ -307,131 +468,176 @@ export default function Home() {
                     <SteamIcon className="h-5 w-5" />
                     Link Steam
                   </a>
-                )}
-              </div>
-            </div>
-          ) : (
-            <div className="p-4 sm:p-6">
-              {/* Connected badges */}
-              <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2">
-                <div className="flex items-center gap-2">
-                  <SpotifyIcon className="h-4 w-4 text-[#1DB954]" />
-                  <span className="text-xs text-muted">
-                    Connected as <strong className="text-foreground">{spotify.display_name}</strong>
-                  </span>
                 </div>
-                {steam?.linked ? (
-                  <div className="flex items-center gap-2">
-                    <SteamIcon className="h-4 w-4 text-[#66c0f4]" />
-                    <span className="text-xs text-muted">
-                      Connected as <strong className="text-foreground">{steam.display_name}</strong>
-                    </span>
-                  </div>
-                ) : (
-                  <a
-                    href="/api/steam/link"
-                    className="flex items-center gap-2 rounded-md px-2 py-1 text-xs text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
-                  >
-                    <SteamIcon className="h-3.5 w-3.5" />
-                    Link Steam
-                  </a>
-                )}
-              </div>
-
-              {/* Playlists header with search and create */}
-              <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-baseline gap-2">
-                  <h2 className="text-lg font-semibold">Playlists</h2>
-                  {playlistTotal > 0 && (
-                    <span className="text-xs text-muted">{playlistTotal} total</span>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="relative flex-1 sm:flex-initial">
-                    <svg
-                      className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted pointer-events-none"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                    >
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-                    </svg>
-                    <input
-                      type="text"
-                      placeholder="Search playlists..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className="w-full rounded-lg border border-border bg-surface py-1.5 pl-8 pr-3 text-sm text-foreground placeholder:text-muted outline-none transition-colors focus:border-accent sm:w-56"
-                    />
-                    {searchQuery && (
-                      <button
-                        onClick={() => setSearchQuery("")}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-foreground"
-                      >
-                        <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                      </button>
+              ) : (
+                <>
+                  <div className="mb-4 flex items-baseline justify-between">
+                    <h2 className="text-lg font-semibold">Games</h2>
+                    {steamGamesTotal > 0 && (
+                      <span className="text-xs text-muted">{steamGamesTotal} total</span>
                     )}
                   </div>
-                  <button
-                    onClick={() => setShowCreateModal(true)}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-white transition-opacity hover:opacity-90"
-                  >
-                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                    </svg>
-                    New
-                  </button>
-                </div>
-              </div>
 
-              {/* Playlists grid */}
-              {filteredPlaylists.length === 0 && searchQuery.trim() && !playlistsLoading && (
-                <div className="flex flex-col items-center justify-center py-12 text-muted">
-                  <svg className="h-10 w-10 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-                  </svg>
-                  <p className="text-sm">No playlists matching &ldquo;{searchQuery}&rdquo;</p>
-                </div>
-              )}
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-                {filteredPlaylists.map((p) => (
-                  <Link
-                    key={p.id}
-                    href={`/playlist/${p.id}`}
-                    className="group"
-                  >
-                    <div className="aspect-square overflow-hidden rounded-lg bg-surface">
-                      {p.image ? (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {steamGames.map((g) => (
+                      <a
+                        key={g.id}
+                        href={g.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="group flex gap-3 rounded-xl border border-border bg-surface p-3 transition-colors hover:bg-surface-hover"
+                      >
                         <img
-                          src={p.image}
+                          src={g.image}
                           alt=""
-                          className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                          className="h-16 w-28 shrink-0 rounded-lg object-cover"
                         />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center bg-surface text-muted">
-                          <svg className="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
-                          </svg>
+                        <div className="min-w-0 flex-1 flex flex-col justify-center">
+                          <p className="truncate text-sm font-medium group-hover:text-accent">{g.name}</p>
+                          <p className="text-xs text-muted mt-0.5">
+                            {g.playtimeForever >= 60
+                              ? `${Math.round(g.playtimeForever / 60)}h played`
+                              : g.playtimeForever > 0
+                                ? `${g.playtimeForever}m played`
+                                : "Never played"}
+                          </p>
+                          {g.playtime2Weeks > 0 && (
+                            <p className="text-xs text-[#66c0f4] mt-0.5">
+                              {Math.round(g.playtime2Weeks / 60)}h last 2 weeks
+                            </p>
+                          )}
                         </div>
+                      </a>
+                    ))}
+                  </div>
+
+                  {steamGamesLoading && (
+                    <div className="flex justify-center py-8">
+                      <div className="h-5 w-5 animate-spin rounded-full border-2 border-muted border-t-accent" />
+                    </div>
+                  )}
+                  {steamGames.length === 0 && !steamGamesLoading && (
+                    <div className="flex flex-col items-center justify-center py-12 text-muted">
+                      <p className="text-sm">No games found</p>
+                    </div>
+                  )}
+                  <div ref={gameSentinel} />
+                </>
+              )}
+            </div>
+          ) : (
+            /* Music library tab (default) */
+            <div className="p-4 sm:p-6">
+              {!spotify.linked ? (
+                <div className="flex flex-col items-center justify-center py-20 gap-4">
+                  <SpotifyIcon className="h-10 w-10 text-muted" />
+                  <p className="text-muted text-sm">Connect Spotify to see your music library</p>
+                  <a
+                    href="/api/spotify/link"
+                    className="inline-flex items-center gap-3 rounded-lg bg-[#1DB954] px-6 py-3 text-sm font-medium text-white transition-opacity hover:opacity-90 active:scale-[0.98]"
+                  >
+                    <SpotifyIcon className="h-5 w-5" />
+                    Link Spotify
+                  </a>
+                </div>
+              ) : (
+                <>
+                  {/* Playlists header with search and create */}
+                  <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-baseline gap-2">
+                      <h2 className="text-lg font-semibold">Playlists</h2>
+                      {playlistTotal > 0 && (
+                        <span className="text-xs text-muted">{playlistTotal} total</span>
                       )}
                     </div>
-                    <p className="mt-2 truncate text-sm font-medium group-hover:text-accent">{p.name}</p>
-                    <p className="truncate text-xs text-muted">
-                      {p.tracks} track{p.tracks !== 1 && "s"}
-                    </p>
-                  </Link>
-                ))}
-              </div>
+                    <div className="flex items-center gap-2">
+                      <div className="relative flex-1 sm:flex-initial">
+                        <svg
+                          className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted pointer-events-none"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                        >
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                        </svg>
+                        <input
+                          type="text"
+                          placeholder="Search playlists..."
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                          className="w-full rounded-lg border border-border bg-surface py-1.5 pl-8 pr-3 text-sm text-foreground placeholder:text-muted outline-none transition-colors focus:border-accent sm:w-56"
+                        />
+                        {searchQuery && (
+                          <button
+                            onClick={() => setSearchQuery("")}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-foreground"
+                          >
+                            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                          </button>
+                        )}
+                      </div>
+                      <button
+                        onClick={() => setShowCreateModal(true)}
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-white transition-opacity hover:opacity-90"
+                      >
+                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                        </svg>
+                        New
+                      </button>
+                    </div>
+                  </div>
 
-              {playlistsLoading && (
-                <div className="flex justify-center py-8">
-                  <div className="h-5 w-5 animate-spin rounded-full border-2 border-muted border-t-accent" />
-                </div>
+                  {/* Playlists grid */}
+                  {filteredPlaylists.length === 0 && searchQuery.trim() && !playlistsLoading && (
+                    <div className="flex flex-col items-center justify-center py-12 text-muted">
+                      <svg className="h-10 w-10 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                      </svg>
+                      <p className="text-sm">No playlists matching &ldquo;{searchQuery}&rdquo;</p>
+                    </div>
+                  )}
+                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+                    {filteredPlaylists.map((p) => (
+                      <Link
+                        key={p.id}
+                        href={`/playlist/${p.id}`}
+                        className="group"
+                      >
+                        <div className="aspect-square overflow-hidden rounded-lg bg-surface">
+                          {p.image ? (
+                            <img
+                              src={p.image}
+                              alt=""
+                              className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center bg-surface text-muted">
+                              <svg className="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
+                              </svg>
+                            </div>
+                          )}
+                        </div>
+                        <p className="mt-2 truncate text-sm font-medium group-hover:text-accent">{p.name}</p>
+                        <p className="truncate text-xs text-muted">
+                          {p.tracks} track{p.tracks !== 1 && "s"}
+                        </p>
+                      </Link>
+                    ))}
+                  </div>
+
+                  {playlistsLoading && (
+                    <div className="flex justify-center py-8">
+                      <div className="h-5 w-5 animate-spin rounded-full border-2 border-muted border-t-accent" />
+                    </div>
+                  )}
+                  <div ref={playlistSentinel} />
+                </>
               )}
-              <div ref={playlistSentinel} />
             </div>
           )}
         </main>
