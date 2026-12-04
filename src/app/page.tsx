@@ -62,6 +62,8 @@ export default function Home() {
   const [recommendations, setRecommendations] = useState<Track[]>([]);
   const [recsLoading, setRecsLoading] = useState(false);
   const searchTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [drilldown, setDrilldown] = useState<{ type: "artist" | "album"; name: string; image?: string; tracks: Track[] } | null>(null);
+  const [drilldownLoading, setDrilldownLoading] = useState(false);
 
   useEffect(() => {
     fetch("/api/spotify/me")
@@ -140,6 +142,7 @@ export default function Home() {
 
   useEffect(() => {
     clearTimeout(searchTimeout.current);
+    setDrilldown(null);
     const q = discoverQuery.trim();
     if (!q) {
       setSearchResults([]);
@@ -336,18 +339,75 @@ export default function Home() {
                         </div>
                       ) : (
                         <div className="flex flex-col gap-8">
+                          {drilldown ? (
+                            <div>
+                              <button onClick={() => setDrilldown(null)} className="mb-4 flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-foreground">
+                                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
+                                Back to results
+                              </button>
+                              <div className="mb-4 flex items-center gap-4">
+                                {drilldown.image ? (
+                                  <img src={drilldown.image} alt="" className={`h-20 w-20 shadow-lg object-cover ${drilldown.type === "artist" ? "rounded-full" : "rounded-lg"}`} />
+                                ) : (
+                                  <div className={`flex h-20 w-20 items-center justify-center bg-surface text-muted shadow-lg ${drilldown.type === "artist" ? "rounded-full" : "rounded-lg"}`}>
+                                    <svg className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1"><path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" /></svg>
+                                  </div>
+                                )}
+                                <div>
+                                  <p className="text-xs text-muted uppercase tracking-wider">{drilldown.type === "artist" ? "Top Tracks" : "Album"}</p>
+                                  <h3 className="text-xl font-bold">{drilldown.name}</h3>
+                                  <p className="text-xs text-muted">{drilldown.tracks.length} song{drilldown.tracks.length !== 1 && "s"}</p>
+                                </div>
+                              </div>
+                              {drilldownLoading ? (
+                                <div className="flex justify-center py-8">
+                                  <div className="h-5 w-5 animate-spin rounded-full border-2 border-muted border-t-accent" />
+                                </div>
+                              ) : drilldown.tracks.length === 0 ? (
+                                <p className="py-6 text-center text-sm text-muted">No tracks found</p>
+                              ) : (
+                                <div className="flex flex-col gap-0.5">
+                                  {drilldown.tracks.map((t) => (
+                                    <a key={t.id} href={t.url} target="_blank" rel="noopener noreferrer" className="group flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-surface-hover">
+                                      {t.image ? (
+                                        <img src={t.image} alt="" className="h-10 w-10 rounded shrink-0" />
+                                      ) : (
+                                        <div className="flex h-10 w-10 items-center justify-center rounded bg-surface text-muted shrink-0">
+                                          <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1"><path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" /></svg>
+                                        </div>
+                                      )}
+                                      <div className="min-w-0 flex-1">
+                                        <p className="truncate text-sm font-medium group-hover:text-accent">{t.name}</p>
+                                        <p className="truncate text-xs text-muted">{t.artist} &middot; {t.album}</p>
+                                      </div>
+                                      <span className="shrink-0 text-xs text-muted">
+                                        {Math.floor(t.duration_ms / 60000)}:{String(Math.floor((t.duration_ms % 60000) / 1000)).padStart(2, "0")}
+                                      </span>
+                                    </a>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                          <>
                           {/* Artists */}
                           {searchArtists.length > 0 && (
                             <div>
                               <h3 className="text-sm font-semibold text-muted uppercase tracking-wider mb-3">Artists</h3>
                               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                                 {searchArtists.map((a) => (
-                                  <a
+                                  <button
                                     key={a.id}
-                                    href={a.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="group flex flex-col items-center gap-2 rounded-lg p-3 transition-colors hover:bg-surface-hover"
+                                    onClick={() => {
+                                      setDrilldown({ type: "artist", name: a.name, image: a.image, tracks: [] });
+                                      setDrilldownLoading(true);
+                                      fetch(`/api/spotify/artists/${a.id}/top-tracks`)
+                                        .then((r) => r.json())
+                                        .then((d) => setDrilldown({ type: "artist", name: a.name, image: a.image, tracks: d.tracks ?? [] }))
+                                        .catch(() => setDrilldown({ type: "artist", name: a.name, image: a.image, tracks: [] }))
+                                        .finally(() => setDrilldownLoading(false));
+                                    }}
+                                    className="group flex flex-col items-center gap-2 rounded-lg p-3 transition-colors hover:bg-surface-hover text-left"
                                   >
                                     {a.image ? (
                                       <img src={a.image} alt="" className="h-24 w-24 rounded-full object-cover shadow-md" />
@@ -362,7 +422,7 @@ export default function Home() {
                                     {a.genres.length > 0 && (
                                       <p className="truncate text-xs text-muted text-center w-full">{a.genres.join(", ")}</p>
                                     )}
-                                  </a>
+                                  </button>
                                 ))}
                               </div>
                             </div>
@@ -374,12 +434,18 @@ export default function Home() {
                               <h3 className="text-sm font-semibold text-muted uppercase tracking-wider mb-3">Albums</h3>
                               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                                 {searchAlbums.map((a) => (
-                                  <a
+                                  <button
                                     key={a.id}
-                                    href={a.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="group"
+                                    onClick={() => {
+                                      setDrilldown({ type: "album", name: a.name, image: a.image, tracks: [] });
+                                      setDrilldownLoading(true);
+                                      fetch(`/api/spotify/albums/${a.id}/tracks`)
+                                        .then((r) => r.json())
+                                        .then((d) => setDrilldown({ type: "album", name: a.name, image: a.image ?? d.album?.image, tracks: d.tracks ?? [] }))
+                                        .catch(() => setDrilldown({ type: "album", name: a.name, image: a.image, tracks: [] }))
+                                        .finally(() => setDrilldownLoading(false));
+                                    }}
+                                    className="group text-left"
                                   >
                                     <div className="aspect-square overflow-hidden rounded-lg bg-surface shadow-md">
                                       {a.image ? (
@@ -394,7 +460,7 @@ export default function Home() {
                                     </div>
                                     <p className="mt-2 truncate text-sm font-medium group-hover:text-accent">{a.name}</p>
                                     <p className="truncate text-xs text-muted">{a.artist} &middot; {a.releaseDate?.slice(0, 4)} &middot; {a.type}</p>
-                                  </a>
+                                  </button>
                                 ))}
                               </div>
                             </div>
@@ -433,6 +499,8 @@ export default function Home() {
                                 ))}
                               </div>
                             </div>
+                          )}
+                          </>
                           )}
                         </div>
                       )}

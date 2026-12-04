@@ -99,6 +99,9 @@ export default function PlaylistContent() {
   const [removingTrack, setRemovingTrack] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
+  const [modalDrilldown, setModalDrilldown] = useState<{ type: "artist" | "album"; name: string; image?: string; tracks: SearchTrack[] } | null>(null);
+  const [modalDrilldownLoading, setModalDrilldownLoading] = useState(false);
+
   useEffect(() => {
     const poll = () =>
       fetch("/api/spotify/now-playing")
@@ -170,6 +173,7 @@ export default function PlaylistContent() {
 
   useEffect(() => {
     clearTimeout(addTimeout.current);
+    setModalDrilldown(null);
     const q = addQuery.trim();
     if (!q) {
       setAddResults([]);
@@ -414,11 +418,11 @@ export default function PlaylistContent() {
 
       {/* Add tracks modal */}
       {showAddTracks && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={() => { setShowAddTracks(false); setAddQuery(""); setAddResults([]); setAddArtists([]); setAddAlbums([]); }}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={() => { setShowAddTracks(false); setAddQuery(""); setAddResults([]); setAddArtists([]); setAddAlbums([]); setModalDrilldown(null); }}>
           <div className="mx-4 w-full max-w-2xl rounded-xl border border-border bg-background shadow-xl flex flex-col max-h-[85vh]" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between p-4 pb-0">
               <h3 className="text-lg font-semibold">Add to playlist</h3>
-              <button onClick={() => { setShowAddTracks(false); setAddQuery(""); setAddResults([]); setAddArtists([]); setAddAlbums([]); }} className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-hover hover:text-foreground">
+              <button onClick={() => { setShowAddTracks(false); setAddQuery(""); setAddResults([]); setAddArtists([]); setAddAlbums([]); setModalDrilldown(null); }} className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-hover hover:text-foreground">
                 <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
               </button>
             </div>
@@ -448,13 +452,83 @@ export default function PlaylistContent() {
 
               {!addSearching && (addResults.length > 0 || addArtists.length > 0 || addAlbums.length > 0) && (
                 <div className="flex flex-col gap-6">
+                  {modalDrilldown ? (
+                    <div>
+                      <button onClick={() => setModalDrilldown(null)} className="mb-3 flex items-center gap-1.5 text-xs text-muted transition-colors hover:text-foreground">
+                        <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
+                        Back to results
+                      </button>
+                      <div className="mb-3 flex items-center gap-3">
+                        {modalDrilldown.image ? (
+                          <img src={modalDrilldown.image} alt="" className={`h-14 w-14 shadow object-cover ${modalDrilldown.type === "artist" ? "rounded-full" : "rounded-lg"}`} />
+                        ) : (
+                          <div className={`flex h-14 w-14 items-center justify-center bg-surface text-muted shadow ${modalDrilldown.type === "artist" ? "rounded-full" : "rounded-lg"}`}>
+                            <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1"><path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" /></svg>
+                          </div>
+                        )}
+                        <div>
+                          <p className="text-[10px] text-muted uppercase tracking-wider">{modalDrilldown.type === "artist" ? "Top Tracks" : "Album"}</p>
+                          <h4 className="text-sm font-bold">{modalDrilldown.name}</h4>
+                        </div>
+                      </div>
+                      {modalDrilldownLoading ? (
+                        <div className="flex justify-center py-6">
+                          <div className="h-5 w-5 animate-spin rounded-full border-2 border-muted border-t-accent" />
+                        </div>
+                      ) : modalDrilldown.tracks.length === 0 ? (
+                        <p className="py-4 text-center text-sm text-muted">No tracks found</p>
+                      ) : (
+                        <div className="flex flex-col gap-0.5">
+                          {modalDrilldown.tracks.map((t) => {
+                            const alreadyAdded = tracks.some((existing) => existing.id === t.id);
+                            return (
+                              <div key={t.id} className="flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-surface-hover">
+                                {t.image ? (
+                                  <img src={t.image} alt="" className="h-10 w-10 rounded shrink-0" />
+                                ) : (
+                                  <div className="flex h-10 w-10 items-center justify-center rounded bg-surface text-muted shrink-0">
+                                    <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1"><path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" /></svg>
+                                  </div>
+                                )}
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate text-sm font-medium">{t.name}</p>
+                                  <p className="truncate text-xs text-muted">{t.artist} &middot; {t.album}</p>
+                                </div>
+                                <span className="shrink-0 text-xs text-muted mr-2">{formatDuration(t.duration_ms)}</span>
+                                {alreadyAdded ? (
+                                  <span className="shrink-0 rounded-full bg-accent/10 px-3 py-1 text-xs font-medium text-accent">Added</span>
+                                ) : (
+                                  <button onClick={() => handleAddTrack(t)} disabled={addingTrack === t.id} className="shrink-0 rounded-full border border-border px-3 py-1 text-xs font-medium text-muted transition-colors hover:bg-accent hover:text-white hover:border-accent disabled:opacity-50">
+                                    {addingTrack === t.id ? <div className="h-3 w-3 animate-spin rounded-full border border-muted border-t-foreground" /> : "Add"}
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                  <>
                   {/* Artists */}
                   {addArtists.length > 0 && (
                     <div>
                       <h4 className="text-xs font-semibold text-muted uppercase tracking-wider mb-2">Artists</h4>
                       <div className="flex gap-3 overflow-x-auto pb-1">
                         {addArtists.slice(0, 6).map((a) => (
-                          <a key={a.id} href={a.url} target="_blank" rel="noopener noreferrer" className="group flex flex-col items-center gap-1.5 shrink-0 w-20">
+                          <button
+                            key={a.id}
+                            onClick={() => {
+                              setModalDrilldown({ type: "artist", name: a.name, image: a.image, tracks: [] });
+                              setModalDrilldownLoading(true);
+                              fetch(`/api/spotify/artists/${a.id}/top-tracks`)
+                                .then((r) => r.json())
+                                .then((d) => setModalDrilldown({ type: "artist", name: a.name, image: a.image, tracks: d.tracks ?? [] }))
+                                .catch(() => setModalDrilldown({ type: "artist", name: a.name, image: a.image, tracks: [] }))
+                                .finally(() => setModalDrilldownLoading(false));
+                            }}
+                            className="group flex flex-col items-center gap-1.5 shrink-0 w-20"
+                          >
                             {a.image ? (
                               <img src={a.image} alt="" className="h-16 w-16 rounded-full object-cover shadow" />
                             ) : (
@@ -463,7 +537,7 @@ export default function PlaylistContent() {
                               </div>
                             )}
                             <p className="truncate text-xs font-medium text-center w-full group-hover:text-accent">{a.name}</p>
-                          </a>
+                          </button>
                         ))}
                       </div>
                     </div>
@@ -475,7 +549,19 @@ export default function PlaylistContent() {
                       <h4 className="text-xs font-semibold text-muted uppercase tracking-wider mb-2">Albums</h4>
                       <div className="flex gap-3 overflow-x-auto pb-1">
                         {addAlbums.slice(0, 6).map((a) => (
-                          <a key={a.id} href={a.url} target="_blank" rel="noopener noreferrer" className="group shrink-0 w-28">
+                          <button
+                            key={a.id}
+                            onClick={() => {
+                              setModalDrilldown({ type: "album", name: a.name, image: a.image, tracks: [] });
+                              setModalDrilldownLoading(true);
+                              fetch(`/api/spotify/albums/${a.id}/tracks`)
+                                .then((r) => r.json())
+                                .then((d) => setModalDrilldown({ type: "album", name: a.name, image: a.image ?? d.album?.image, tracks: d.tracks ?? [] }))
+                                .catch(() => setModalDrilldown({ type: "album", name: a.name, image: a.image, tracks: [] }))
+                                .finally(() => setModalDrilldownLoading(false));
+                            }}
+                            className="group shrink-0 w-28 text-left"
+                          >
                             <div className="aspect-square overflow-hidden rounded-lg bg-surface shadow">
                               {a.image ? (
                                 <img src={a.image} alt="" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105" />
@@ -487,7 +573,7 @@ export default function PlaylistContent() {
                             </div>
                             <p className="mt-1 truncate text-xs font-medium group-hover:text-accent">{a.name}</p>
                             <p className="truncate text-[10px] text-muted">{a.artist}</p>
-                          </a>
+                          </button>
                         ))}
                       </div>
                     </div>
@@ -526,6 +612,8 @@ export default function PlaylistContent() {
                         })}
                       </div>
                     </div>
+                  )}
+                  </>
                   )}
                 </div>
               )}
