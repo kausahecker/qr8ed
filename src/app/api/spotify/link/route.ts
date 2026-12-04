@@ -14,6 +14,7 @@ const SCOPES = [
   "playlist-read-collaborative",
   "playlist-modify-public",
   "playlist-modify-private",
+  "ugc-image-upload",
 ].join(" ");
 
 export async function GET() {

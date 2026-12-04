@@ -27,6 +27,16 @@ type Track = {
   added_at: string;
 };
 
+type SearchTrack = {
+  id: string;
+  name: string;
+  artist: string;
+  album: string;
+  image?: string;
+  duration_ms: number;
+  url?: string;
+};
+
 function formatDuration(ms: number) {
   const mins = Math.floor(ms / 60000);
   const secs = Math.floor((ms % 60000) / 1000);
@@ -44,6 +54,18 @@ export default function PlaylistContent() {
   const [error, setError] = useState<string | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
   const trackOffset = useRef(0);
+
+  // Image upload state
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Add tracks state
+  const [showAddTracks, setShowAddTracks] = useState(false);
+  const [addQuery, setAddQuery] = useState("");
+  const [addResults, setAddResults] = useState<SearchTrack[]>([]);
+  const [addSearching, setAddSearching] = useState(false);
+  const [addingTrack, setAddingTrack] = useState<string | null>(null);
+  const addTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const loadMore = useRef<() => void>(() => {});
   loadMore.current = () => {
@@ -91,6 +113,122 @@ export default function PlaylistContent() {
     observer.observe(el);
     return () => observer.disconnect();
   }, [tracks.length, trackTotal]);
+
+  // Search for tracks to add
+  useEffect(() => {
+    clearTimeout(addTimeout.current);
+    const q = addQuery.trim();
+    if (!q) {
+      setAddResults([]);
+      return;
+    }
+    setAddSearching(true);
+    addTimeout.current = setTimeout(() => {
+      fetch(`/api/spotify/search?q=${encodeURIComponent(q)}`)
+        .then((r) => r.json())
+        .then((d) => setAddResults(d.tracks ?? []))
+        .catch(() => setAddResults([]))
+        .finally(() => setAddSearching(false));
+    }, 300);
+    return () => clearTimeout(addTimeout.current);
+  }, [addQuery]);
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      alert("Please select an image file");
+      return;
+    }
+
+    setUploadingImage(true);
+    try {
+      // Convert to JPEG base64 via canvas
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = reject;
+        img.src = url;
+      });
+
+      const canvas = document.createElement("canvas");
+      const size = Math.min(img.width, img.height, 1000);
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d")!;
+
+      // Center crop to square
+      const sx = (img.width - size) / 2;
+      const sy = (img.height - size) / 2;
+      ctx.drawImage(img, sx, sy, size, size, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+
+      // Try progressively lower quality to stay under 256KB
+      let quality = 0.9;
+      let base64 = "";
+      while (quality > 0.1) {
+        base64 = canvas.toDataURL("image/jpeg", quality);
+        const byteLength = Math.ceil((base64.split(",")[1].length) * 3 / 4);
+        if (byteLength <= 256 * 1024) break;
+        quality -= 0.1;
+      }
+
+      const res = await fetch(`/api/spotify/playlists/${id}/image`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: base64 }),
+      });
+
+      if (res.ok) {
+        // Update the playlist image locally (Spotify may take a moment to reflect)
+        setPlaylist((prev) => prev ? { ...prev, image: base64 } : prev);
+      } else {
+        const err = await res.json().catch(() => ({ error: "Upload failed" }));
+        alert(err.error || "Failed to upload image");
+      }
+    } catch {
+      alert("Failed to process image");
+    }
+    setUploadingImage(false);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const handleAddTrack = async (track: SearchTrack) => {
+    setAddingTrack(track.id);
+    try {
+      const res = await fetch(`/api/spotify/playlists/${id}/tracks`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uris: [`spotify:track:${track.id}`] }),
+      });
+
+      if (res.ok) {
+        // Add track to local list
+        const newTrack: Track = {
+          id: track.id,
+          name: track.name,
+          artists: track.artist,
+          album: track.album,
+          image: track.image,
+          duration_ms: track.duration_ms,
+          url: track.url,
+          added_at: new Date().toISOString(),
+        };
+        setTracks((prev) => [...prev, newTrack]);
+        setTrackTotal((prev) => prev + 1);
+        // Remove from search results to indicate it's been added
+        setAddResults((prev) => prev.filter((t) => t.id !== track.id));
+      } else {
+        const err = await res.json().catch(() => ({ error: "Failed to add track" }));
+        alert(err.error || "Failed to add track");
+      }
+    } catch {
+      alert("Failed to add track");
+    }
+    setAddingTrack(null);
+  };
 
   if (status === "loading") {
     return (
@@ -142,13 +280,47 @@ export default function PlaylistContent() {
       <div className="flex-1 overflow-y-auto">
         {playlist && (
           <div className="flex items-end gap-5 p-4 sm:p-6 pb-4">
-            {playlist.image && (
-              <img
-                src={playlist.image}
-                alt=""
-                className="h-32 w-32 rounded-lg shadow-lg sm:h-48 sm:w-48"
+            {/* Playlist image with upload overlay */}
+            <div className="relative group shrink-0">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleImageUpload}
+                className="hidden"
               />
-            )}
+              {playlist.image ? (
+                <img
+                  src={playlist.image}
+                  alt=""
+                  className="h-32 w-32 rounded-lg shadow-lg sm:h-48 sm:w-48 object-cover"
+                />
+              ) : (
+                <div className="flex h-32 w-32 items-center justify-center rounded-lg bg-surface shadow-lg sm:h-48 sm:w-48">
+                  <svg className="h-12 w-12 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
+                  </svg>
+                </div>
+              )}
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploadingImage}
+                className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/0 opacity-0 transition-all group-hover:bg-black/50 group-hover:opacity-100"
+              >
+                {uploadingImage ? (
+                  <div className="h-6 w-6 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                ) : (
+                  <div className="flex flex-col items-center gap-1 text-white">
+                    <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z" />
+                    </svg>
+                    <span className="text-xs font-medium">Change image</span>
+                  </div>
+                )}
+              </button>
+            </div>
+
             <div className="min-w-0 flex-1 pb-1">
               <p className="text-xs text-muted uppercase tracking-wider mb-1">Playlist</p>
               <h2 className="text-2xl font-bold sm:text-4xl truncate">{playlist.name}</h2>
@@ -170,15 +342,129 @@ export default function PlaylistContent() {
                   </>
                 )}
               </div>
-              {playlist.url && (
-                <a
-                  href={playlist.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#1DB954] px-5 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+              <div className="mt-3 flex items-center gap-2">
+                {playlist.url && (
+                  <a
+                    href={playlist.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 rounded-full bg-[#1DB954] px-5 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+                  >
+                    Open in Spotify
+                  </a>
+                )}
+                <button
+                  onClick={() => setShowAddTracks(!showAddTracks)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${
+                    showAddTracks
+                      ? "border-accent bg-accent/10 text-accent"
+                      : "border-border text-muted hover:bg-surface-hover hover:text-foreground"
+                  }`}
                 >
-                  Open in Spotify
-                </a>
+                  <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                  </svg>
+                  Add tracks
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Add tracks panel */}
+        {showAddTracks && (
+          <div className="border-b border-border px-4 pb-4 sm:px-6">
+            <div className="rounded-xl border border-border bg-surface p-4">
+              <div className="relative mb-3">
+                <svg
+                  className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted pointer-events-none"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                </svg>
+                <input
+                  type="text"
+                  placeholder="Search for songs to add..."
+                  value={addQuery}
+                  onChange={(e) => setAddQuery(e.target.value)}
+                  autoFocus
+                  className="w-full rounded-lg border border-border bg-background py-2 pl-9 pr-9 text-sm text-foreground placeholder:text-muted outline-none transition-colors focus:border-accent"
+                />
+                {addQuery && (
+                  <button
+                    onClick={() => setAddQuery("")}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-foreground"
+                  >
+                    <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                )}
+              </div>
+
+              {addSearching && (
+                <div className="flex justify-center py-4">
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-muted border-t-accent" />
+                </div>
+              )}
+
+              {!addSearching && addQuery.trim() && addResults.length === 0 && (
+                <p className="py-4 text-center text-xs text-muted">No results</p>
+              )}
+
+              {addResults.length > 0 && (
+                <div className="flex flex-col gap-0.5 max-h-64 overflow-y-auto">
+                  {addResults.map((t) => {
+                    const alreadyAdded = tracks.some((existing) => existing.id === t.id);
+                    return (
+                      <div
+                        key={t.id}
+                        className="flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-surface-hover"
+                      >
+                        {t.image ? (
+                          <img src={t.image} alt="" className="h-10 w-10 rounded shrink-0" />
+                        ) : (
+                          <div className="flex h-10 w-10 items-center justify-center rounded bg-background text-muted shrink-0">
+                            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
+                            </svg>
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium">{t.name}</p>
+                          <p className="truncate text-xs text-muted">{t.artist} &middot; {t.album}</p>
+                        </div>
+                        <span className="shrink-0 text-xs text-muted mr-2">
+                          {formatDuration(t.duration_ms)}
+                        </span>
+                        {alreadyAdded ? (
+                          <span className="shrink-0 rounded-full bg-accent/10 px-3 py-1 text-xs font-medium text-accent">
+                            Added
+                          </span>
+                        ) : (
+                          <button
+                            onClick={() => handleAddTrack(t)}
+                            disabled={addingTrack === t.id}
+                            className="shrink-0 rounded-full border border-border px-3 py-1 text-xs font-medium text-muted transition-colors hover:bg-accent hover:text-white hover:border-accent disabled:opacity-50"
+                          >
+                            {addingTrack === t.id ? (
+                              <div className="h-3 w-3 animate-spin rounded-full border border-muted border-t-foreground" />
+                            ) : (
+                              "Add"
+                            )}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {!addQuery.trim() && (
+                <p className="py-4 text-center text-xs text-muted">Search for songs to add to this playlist</p>
               )}
             </div>
           </div>
