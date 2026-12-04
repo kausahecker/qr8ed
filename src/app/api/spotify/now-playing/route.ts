@@ -30,6 +30,45 @@ export async function GET() {
     return NextResponse.json({ playing: false });
   }
 
+  let context: { type: string; name?: string; id?: string; url?: string } | undefined;
+  if (data.context) {
+    const ctxUri: string = data.context.uri || "";
+    const ctxType: string = data.context.type || "";
+    const ctxId = ctxUri.split(":").pop() || "";
+
+    if (ctxType === "playlist" && ctxId) {
+      try {
+        const plRes = await fetch(`https://api.spotify.com/v1/playlists/${ctxId}?fields=name,external_urls`, {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        if (plRes.ok) {
+          const pl = await plRes.json() as { name: string; external_urls?: { spotify?: string } };
+          context = { type: "playlist", name: pl.name, id: ctxId, url: pl.external_urls?.spotify };
+        }
+      } catch {}
+    } else if (ctxType === "album" && ctxId) {
+      try {
+        const alRes = await fetch(`https://api.spotify.com/v1/albums/${ctxId}?fields=name,external_urls`, {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        if (alRes.ok) {
+          const al = await alRes.json() as { name: string; external_urls?: { spotify?: string } };
+          context = { type: "album", name: al.name, id: ctxId, url: al.external_urls?.spotify };
+        }
+      } catch {}
+    } else if (ctxType === "artist" && ctxId) {
+      try {
+        const arRes = await fetch(`https://api.spotify.com/v1/artists/${ctxId}?fields=name,external_urls`, {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        if (arRes.ok) {
+          const ar = await arRes.json() as { name: string; external_urls?: { spotify?: string } };
+          context = { type: "artist", name: ar.name, id: ctxId, url: ar.external_urls?.spotify };
+        }
+      } catch {}
+    }
+  }
+
   const response = NextResponse.json({
     playing: true,
     name: data.item.name,
@@ -39,6 +78,7 @@ export async function GET() {
     progress_ms: data.progress_ms,
     duration_ms: data.item.duration_ms,
     url: data.item.external_urls?.spotify,
+    ...(context && { context }),
   });
   if (token.refreshed) applyTokenCookies(response, token.refreshed);
   return response;

@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 type SpotifyStatus = { linked: false } | { linked: true; display_name: string; image?: string };
 type NowPlaying =
   | { playing: false }
-  | { playing: true; name: string; artist: string; album: string; image?: string; progress_ms: number; duration_ms: number; url?: string };
+  | { playing: true; name: string; artist: string; album: string; image?: string; progress_ms: number; duration_ms: number; url?: string; context?: { type: string; name?: string; id?: string; url?: string } };
 type Playlist = { id: string; name: string; image?: string; tracks: number; owner: string; url?: string };
 
 type Track = {
@@ -303,6 +303,16 @@ export default function Home() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-semibold">{nowPlaying.name}</p>
                   <p className="truncate text-xs text-muted">{nowPlaying.artist}</p>
+                  {nowPlaying.context?.name && (
+                    <p className="truncate text-xs text-muted/70">
+                      {"Playing from "}
+                      {nowPlaying.context.type === "playlist" && nowPlaying.context.id ? (
+                        <a href={`/playlist/${nowPlaying.context.id}`} onClick={(e) => e.stopPropagation()} className="text-accent hover:underline">{nowPlaying.context.name}</a>
+                      ) : (
+                        <span className="text-accent">{nowPlaying.context.name}</span>
+                      )}
+                    </p>
+                  )}
                   <div className="mt-1 h-0.5 w-full overflow-hidden rounded-full bg-border">
                     <div
                       className="h-full rounded-full bg-[#1DB954]"
