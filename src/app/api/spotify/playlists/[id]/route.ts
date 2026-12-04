@@ -80,6 +80,7 @@ export async function GET(
     const tracksObj = (p.tracks ?? p.items) as { total: number; items: Array<Record<string, unknown>> } | undefined;
     const trackItems = tracksObj?.items ?? [];
     const total = tracksObj?.total ?? 0;
+    const tracksAvailable = trackItems.length > 0;
 
     const result = {
       playlist: {
@@ -93,6 +94,7 @@ export async function GET(
       },
       tracks: extractTracks(trackItems),
       total,
+      tracksAvailable,
     };
 
     const response = NextResponse.json(result);
