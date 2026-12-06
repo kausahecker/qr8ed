@@ -21,7 +21,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab, nowPla
   const pathname = usePathname();
   const isPlaylistPage = pathname.startsWith("/playlist/");
 
-  const currentTab = activeTab ?? (pathname === "/discover" ? "discover" : pathname === "/connections" ? "connections" : isPlaylistPage ? "" : "library");
+  const currentTab = activeTab ?? (pathname === "/discover" ? "discover" : pathname === "/connections" ? "connections" : pathname === "/library" || isPlaylistPage ? "library" : pathname === "/" ? "home" : "");
 
   return (
     <>
@@ -39,6 +39,16 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab, nowPla
         `}
       >
         <nav className="flex flex-col gap-1 p-3">
+          <Link
+            href="/"
+            className={`flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors ${currentTab === "home" ? "bg-surface text-foreground" : "text-muted hover:bg-surface-hover hover:text-foreground"}`}
+          >
+            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
+            </svg>
+            Home
+          </Link>
+
           <div>
             <div className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-foreground">
               <svg className="h-4 w-4 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
@@ -48,7 +58,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab, nowPla
             </div>
             <div className="ml-4 flex flex-col gap-0.5">
               <Link
-                href="/"
+                href="/library"
                 className={`flex items-center gap-2.5 rounded-md px-3 py-1.5 text-sm transition-colors ${currentTab === "library" ? "bg-surface text-foreground" : "text-muted hover:bg-surface-hover hover:text-foreground"}`}
               >
                 <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
