@@ -62,7 +62,7 @@ export default function AppShell({ children }: { children: (props: { spotify: Sp
     redirect("/login");
   }
 
-  const activeTab = pathname === "/discover" ? "discover" : pathname === "/connections" ? "connections" : pathname === "/library" ? "library" : pathname === "/" ? "home" : "library";
+  const activeTab = pathname === "/discover" ? "discover" : pathname === "/connections" ? "connections" : pathname === "/friends" ? "friends" : pathname === "/library" ? "library" : pathname === "/" ? "home" : "library";
 
   return (
     <div className="flex flex-1 flex-col h-full">
