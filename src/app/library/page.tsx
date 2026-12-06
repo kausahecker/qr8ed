@@ -5,6 +5,8 @@ import Link from "next/link";
 import AppShell from "@/components/app-shell";
 
 type Playlist = { id: string; name: string; image?: string; tracks: number; owner: string; url?: string };
+type RecentContext = { type: string; id?: string; url?: string };
+type RecentTrack = { played_at: string; context?: RecentContext };
 
 export default function Home() {
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
@@ -17,6 +19,8 @@ export default function Home() {
   const [newPlaylistDesc, setNewPlaylistDesc] = useState("");
   const [newPlaylistPublic, setNewPlaylistPublic] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [playlistLastPlayed, setPlaylistLastPlayed] = useState<Map<string, string>>(new Map());
+  const [sortBy, setSortBy] = useState<"default" | "recent">("recent");
   const playlistSentinel = useRef<HTMLDivElement>(null);
   const loadingRef = useRef(false);
   const initialLoaded = useRef(false);
@@ -51,6 +55,18 @@ export default function Home() {
     if (initialLoaded.current) return;
     initialLoaded.current = true;
     loadMore.current();
+    fetch("/api/spotify/recently-played")
+      .then((r) => r.json())
+      .then((d) => {
+        const map = new Map<string, string>();
+        for (const t of (d.tracks ?? []) as RecentTrack[]) {
+          if (t.context?.type === "playlist" && t.context.id && !map.has(t.context.id)) {
+            map.set(t.context.id, t.played_at);
+          }
+        }
+        setPlaylistLastPlayed(map);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -66,12 +82,25 @@ export default function Home() {
     return () => observer.disconnect();
   }, [playlists.length, playlistTotal]);
 
-  const filteredPlaylists = searchQuery.trim()
-    ? playlists.filter((p) =>
-        p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.owner.toLowerCase().includes(searchQuery.toLowerCase())
-      )
-    : playlists;
+  const filteredPlaylists = (() => {
+    let list = searchQuery.trim()
+      ? playlists.filter((p) =>
+          p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          p.owner.toLowerCase().includes(searchQuery.toLowerCase())
+        )
+      : playlists;
+    if (sortBy === "recent" && playlistLastPlayed.size > 0) {
+      list = [...list].sort((a, b) => {
+        const aTime = playlistLastPlayed.get(a.id);
+        const bTime = playlistLastPlayed.get(b.id);
+        if (aTime && bTime) return new Date(bTime).getTime() - new Date(aTime).getTime();
+        if (aTime) return -1;
+        if (bTime) return 1;
+        return 0;
+      });
+    }
+    return list;
+  })();
 
   const handleCreatePlaylist = async () => {
     if (!newPlaylistName.trim() || creating) return;
@@ -113,6 +142,14 @@ export default function Home() {
                 )}
               </div>
               <div className="flex items-center gap-2">
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as "default" | "recent")}
+                  className="rounded-lg border border-border bg-surface px-2 py-1.5 text-sm text-foreground outline-none transition-colors focus:border-accent"
+                >
+                  <option value="recent">Recently played</option>
+                  <option value="default">Default</option>
+                </select>
                 <div className="relative flex-1 sm:flex-initial">
                   <svg
                     className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted pointer-events-none"

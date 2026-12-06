@@ -28,6 +28,7 @@ export async function GET() {
   const data = await res.json();
   const tracks = (data.items ?? []).map((item: {
     played_at: string;
+    context?: { type: string; uri: string; external_urls?: { spotify?: string } };
     track: {
       id: string;
       name: string;
@@ -45,6 +46,11 @@ export async function GET() {
     duration_ms: item.track.duration_ms,
     url: item.track.external_urls?.spotify,
     played_at: item.played_at,
+    context: item.context ? {
+      type: item.context.type,
+      id: item.context.uri?.split(":").pop(),
+      url: item.context.external_urls?.spotify,
+    } : undefined,
   }));
 
   const response = NextResponse.json({ tracks });
