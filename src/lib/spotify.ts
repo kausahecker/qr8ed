@@ -56,20 +56,32 @@ export async function getSpotifyToken(): Promise<TokenResult> {
 async function getSpotifyFromDb() {
   try {
     const session = await getServerSession(authOptions);
-    if (!session?.user?.email) return null;
+    if (!session?.user?.email) {
+      console.log("[spotify] getSpotifyFromDb: no session email");
+      return null;
+    }
 
     const dbUser = await prisma.user.findUnique({
       where: { email: session.user.email },
       include: { spotifyAccount: true },
     });
 
-    if (!dbUser?.spotifyAccount) return null;
+    if (!dbUser) {
+      console.log("[spotify] getSpotifyFromDb: no DB user for", session.user.email);
+      return null;
+    }
+
+    if (!dbUser.spotifyAccount) {
+      console.log("[spotify] getSpotifyFromDb: user found but no spotifyAccount for", session.user.email);
+      return null;
+    }
 
     return {
       ...dbUser.spotifyAccount,
       userId: dbUser.id,
     };
-  } catch {
+  } catch (e) {
+    console.error("[spotify] getSpotifyFromDb error:", e);
     return null;
   }
 }
