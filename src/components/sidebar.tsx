@@ -3,9 +3,11 @@
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 
+type LastPlayed = { name: string; artist: string; album?: string; image?: string; url?: string };
 type NowPlaying =
-  | { playing: false }
-  | { playing: true; name: string; artist: string; album: string; image?: string; progress_ms: number; duration_ms: number; url?: string; context?: { type: string; name?: string; id?: string; url?: string } };
+  | { playing: false; paused?: false; lastPlayed?: LastPlayed }
+  | { playing: true; paused?: false; name: string; artist: string; album: string; image?: string; progress_ms: number; duration_ms: number; url?: string; context?: { type: string; name?: string; id?: string; url?: string } }
+  | { playing: false; paused: true; name: string; artist: string; album: string; image?: string; progress_ms: number; duration_ms: number; url?: string; context?: { type: string; name?: string; id?: string; url?: string } };
 
 type SidebarProps = {
   sidebarOpen: boolean;
@@ -77,38 +79,81 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab, nowPla
           </Link>
         </nav>
 
-        {nowPlaying?.playing && (
+        {nowPlaying && (nowPlaying.playing || nowPlaying.paused || (!nowPlaying.playing && 'lastPlayed' in nowPlaying && nowPlaying.lastPlayed)) && (
           <div className="absolute bottom-0 left-0 right-0 border-t border-border p-3">
-            <a
-              href={nowPlaying.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-surface-hover"
-            >
-              {nowPlaying.image && (
-                <img src={nowPlaying.image} alt="" className="h-10 w-10 rounded" />
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold">{nowPlaying.name}</p>
-                <p className="truncate text-xs text-muted">{nowPlaying.artist}</p>
-                {nowPlaying.context?.name && (
-                  <p className="truncate text-xs text-muted/70">
-                    {"Playing from "}
-                    {nowPlaying.context.type === "playlist" && nowPlaying.context.id ? (
-                      <Link href={`/playlist/${nowPlaying.context.id}`} onClick={(e) => e.stopPropagation()} className="text-accent hover:underline">{nowPlaying.context.name}</Link>
-                    ) : (
-                      <span className="text-accent">{nowPlaying.context.name}</span>
-                    )}
-                  </p>
+            {(nowPlaying.playing || nowPlaying.paused) ? (
+              <a
+                href={nowPlaying.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-surface-hover ${nowPlaying.paused ? "opacity-60" : ""}`}
+              >
+                {nowPlaying.image ? (
+                  <img src={nowPlaying.image} alt="" className="h-10 w-10 rounded" />
+                ) : (
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-surface text-muted">
+                    <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
+                    </svg>
+                  </div>
                 )}
-                <div className="mt-1 h-0.5 w-full overflow-hidden rounded-full bg-border">
-                  <div
-                    className="h-full rounded-full bg-[#1DB954]"
-                    style={{ width: `${(nowPlaying.progress_ms / nowPlaying.duration_ms) * 100}%` }}
-                  />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    {nowPlaying.paused ? (
+                      <svg className="h-3 w-3 shrink-0 text-muted" fill="currentColor" viewBox="0 0 24 24">
+                        <rect x="6" y="4" width="4" height="16" rx="1" />
+                        <rect x="14" y="4" width="4" height="16" rx="1" />
+                      </svg>
+                    ) : (
+                      <span className="relative flex h-3 w-3 shrink-0">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#1DB954] opacity-40" />
+                        <span className="relative inline-flex h-3 w-3 rounded-full bg-[#1DB954]" />
+                      </span>
+                    )}
+                    <p className="truncate text-xs font-semibold">{nowPlaying.name}</p>
+                  </div>
+                  <p className="truncate text-xs text-muted">{nowPlaying.artist}</p>
+                  {nowPlaying.context?.name && (
+                    <p className="truncate text-xs text-muted/70">
+                      {nowPlaying.paused ? "Paused on " : "Playing from "}
+                      {nowPlaying.context.type === "playlist" && nowPlaying.context.id ? (
+                        <Link href={`/playlist/${nowPlaying.context.id}`} onClick={(e) => e.stopPropagation()} className="text-accent hover:underline">{nowPlaying.context.name}</Link>
+                      ) : (
+                        <span className="text-accent">{nowPlaying.context.name}</span>
+                      )}
+                    </p>
+                  )}
+                  <div className="mt-1 h-0.5 w-full overflow-hidden rounded-full bg-border">
+                    <div
+                      className={`h-full rounded-full ${nowPlaying.paused ? "bg-muted" : "bg-[#1DB954]"}`}
+                      style={{ width: `${(nowPlaying.progress_ms / nowPlaying.duration_ms) * 100}%` }}
+                    />
+                  </div>
                 </div>
-              </div>
-            </a>
+              </a>
+            ) : !nowPlaying.playing && 'lastPlayed' in nowPlaying && nowPlaying.lastPlayed ? (
+              <a
+                href={nowPlaying.lastPlayed.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-3 rounded-lg p-2 opacity-50 transition-colors hover:bg-surface-hover hover:opacity-70"
+              >
+                {nowPlaying.lastPlayed.image ? (
+                  <img src={nowPlaying.lastPlayed.image} alt="" className="h-10 w-10 rounded grayscale" />
+                ) : (
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-surface text-muted">
+                    <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
+                    </svg>
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs text-muted">Last played</p>
+                  <p className="truncate text-xs font-semibold">{nowPlaying.lastPlayed.name}</p>
+                  <p className="truncate text-xs text-muted">{nowPlaying.lastPlayed.artist}</p>
+                </div>
+              </a>
+            ) : null}
           </div>
         )}
       </aside>

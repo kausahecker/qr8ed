@@ -6,9 +6,11 @@ import { useEffect, useState } from "react";
 import Sidebar from "@/components/sidebar";
 
 type SpotifyStatus = { linked: false } | { linked: true; display_name: string; image?: string };
+type LastPlayed = { name: string; artist: string; album?: string; image?: string; url?: string };
 type NowPlaying =
-  | { playing: false }
-  | { playing: true; name: string; artist: string; album: string; image?: string; progress_ms: number; duration_ms: number; url?: string; context?: { type: string; name?: string; id?: string; url?: string } };
+  | { playing: false; paused?: false; lastPlayed?: LastPlayed }
+  | { playing: true; paused?: false; name: string; artist: string; album: string; image?: string; progress_ms: number; duration_ms: number; url?: string; context?: { type: string; name?: string; id?: string; url?: string } }
+  | { playing: false; paused: true; name: string; artist: string; album: string; image?: string; progress_ms: number; duration_ms: number; url?: string; context?: { type: string; name?: string; id?: string; url?: string } };
 
 type SpotifyLinked = Extract<SpotifyStatus, { linked: true }>;
 

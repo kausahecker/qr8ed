@@ -21,14 +21,22 @@ export async function GET() {
   );
 
   if (res.status === 204 || !res.ok) {
-    return NextResponse.json({ playing: false });
+    const lastPlayed = await getLastPlayed(accessToken);
+    const response = NextResponse.json({ playing: false, ...(lastPlayed && { lastPlayed }) });
+    if (token.refreshed) applyTokenCookies(response, token.refreshed);
+    return response;
   }
 
   const data = await res.json();
 
-  if (!data.is_playing || !data.item) {
-    return NextResponse.json({ playing: false });
+  if (!data.item) {
+    const lastPlayed = await getLastPlayed(accessToken);
+    const response = NextResponse.json({ playing: false, ...(lastPlayed && { lastPlayed }) });
+    if (token.refreshed) applyTokenCookies(response, token.refreshed);
+    return response;
   }
+
+  const paused = !data.is_playing;
 
   let context: { type: string; name?: string; id?: string; url?: string } | undefined;
   if (data.context) {
@@ -70,7 +78,8 @@ export async function GET() {
   }
 
   const response = NextResponse.json({
-    playing: true,
+    playing: !paused,
+    paused,
     name: data.item.name,
     artist: data.item.artists?.map((a: { name: string }) => a.name).join(", "),
     album: data.item.album?.name,
@@ -82,4 +91,26 @@ export async function GET() {
   });
   if (token.refreshed) applyTokenCookies(response, token.refreshed);
   return response;
+}
+
+async function getLastPlayed(accessToken: string) {
+  try {
+    const res = await fetch(
+      "https://api.spotify.com/v1/me/player/recently-played?limit=1",
+      { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const item = data.items?.[0]?.track;
+    if (!item) return null;
+    return {
+      name: item.name,
+      artist: item.artists?.map((a: { name: string }) => a.name).join(", "),
+      album: item.album?.name,
+      image: item.album?.images?.[0]?.url,
+      url: item.external_urls?.spotify,
+    };
+  } catch {
+    return null;
+  }
 }
