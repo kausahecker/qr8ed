@@ -114,6 +114,9 @@ export default function AppShell({ children }: { children: (props: { spotify: Sp
             </div>
           ) : !spotify.linked ? (
             <div className="flex flex-col items-center justify-center h-full gap-6">
+              {typeof window !== "undefined" && new URLSearchParams(window.location.search).get("spotify") === "error" && (
+                <p className="text-red-400 text-sm">Something went wrong linking Spotify. Please try again.</p>
+              )}
               <p className="text-muted text-sm">Connect your account to get started</p>
               <a
                 href="/api/spotify/link"

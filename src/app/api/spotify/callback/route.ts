@@ -33,7 +33,11 @@ export async function GET(request: NextRequest) {
   });
 
   if (!tokenRes.ok) {
-    return NextResponse.redirect(`${process.env.NEXTAUTH_URL}/?spotify=error`);
+    const errBody = await tokenRes.text().catch(() => "");
+    console.error("Spotify token exchange failed:", tokenRes.status, errBody, {
+      redirect_uri: `${process.env.NEXTAUTH_URL}/api/spotify/callback`,
+    });
+    return NextResponse.redirect(`${process.env.NEXTAUTH_URL}/?spotify=error&reason=token_exchange`);
   }
 
   const tokens = await tokenRes.json() as {
@@ -62,11 +66,18 @@ export async function GET(request: NextRequest) {
   });
 
   {
+    const spotifyId = profile?.id ?? `unknown-${dbUser.id}`;
     try {
+      // If this spotifyId belongs to a different user (e.g. from a failed "unknown" insert),
+      // delete the orphan first so the upsert can proceed
+      await prisma.spotifyAccount.deleteMany({
+        where: { spotifyId, userId: { not: dbUser.id } },
+      });
+
       await prisma.spotifyAccount.upsert({
         where: { userId: dbUser.id },
         update: {
-          spotifyId: profile?.id ?? "unknown",
+          spotifyId,
           displayName: profile?.display_name,
           email: profile?.email,
           accessToken: tokens.access_token,
@@ -75,7 +86,7 @@ export async function GET(request: NextRequest) {
         },
         create: {
           userId: dbUser.id,
-          spotifyId: profile?.id ?? "unknown",
+          spotifyId,
           displayName: profile?.display_name,
           email: profile?.email,
           accessToken: tokens.access_token,
@@ -84,7 +95,11 @@ export async function GET(request: NextRequest) {
         },
       });
     } catch (e) {
-      console.error("Failed to save Spotify account:", e);
+      console.error("Failed to save Spotify account:", e, {
+        userId: dbUser.id,
+        spotifyId,
+        profileOk: !!profile,
+      });
       return NextResponse.redirect(`${process.env.NEXTAUTH_URL}/?spotify=error`);
     }
   }
