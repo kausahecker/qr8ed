@@ -6,7 +6,7 @@ import AppShell from "@/components/app-shell";
 
 type Playlist = { id: string; name: string; image?: string; tracks: number; owner: string; url?: string };
 
-type SortOption = "recent" | "a-z" | "tracks";
+type SortOption = "default" | "a-z" | "tracks";
 
 export default function Home() {
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
@@ -19,7 +19,7 @@ export default function Home() {
   const [newPlaylistDesc, setNewPlaylistDesc] = useState("");
   const [newPlaylistPublic, setNewPlaylistPublic] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [sortBy, setSortBy] = useState<SortOption>("recent");
+  const [sortBy, setSortBy] = useState<SortOption>("default");
   const playlistSentinel = useRef<HTMLDivElement>(null);
   const loadingRef = useRef(false);
   const initialLoaded = useRef(false);
@@ -123,10 +123,10 @@ export default function Home() {
                   <span className="text-xs text-muted">{playlistTotal}</span>
                 )}
                 <div className="flex items-center gap-1 rounded-lg bg-surface p-0.5">
-                  {([["recent", "Recent"], ["a-z", "A–Z"], ["tracks", "Tracks"]] as const).map(([key, label]) => (
+                  {([["a-z", "A–Z"], ["tracks", "Tracks"]] as const).map(([key, label]) => (
                     <button
                       key={key}
-                      onClick={() => setSortBy(key)}
+                      onClick={() => setSortBy(sortBy === key ? "default" : key)}
                       className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                         sortBy === key
                           ? "bg-accent text-white"
