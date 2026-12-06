@@ -13,28 +13,37 @@ export async function getSpotifyToken(): Promise<TokenResult> {
   const accessToken = cookieStore.get("spotify_access_token")?.value;
   const refreshToken = cookieStore.get("spotify_refresh_token")?.value;
 
+  // Always resolve the DB user so refreshes update the DB
+  const dbResult = await getSpotifyFromDb();
+
   if (accessToken) {
     return { accessToken };
   }
 
-  // Try cookie refresh token first
+  // Try cookie refresh token, but always pass userId so DB stays in sync
   if (refreshToken) {
-    return refreshAccessToken(refreshToken);
+    return refreshAccessToken(refreshToken, dbResult?.userId);
   }
 
   // Fall back to database
-  const dbResult = await getSpotifyFromDb();
   if (!dbResult) {
     return { error: "not_linked" };
   }
 
-  // If DB token is still valid, use it
+  // If DB token is still valid, use it and set cookies
   if (dbResult.expiresAt > new Date()) {
     cookieStore.set("spotify_access_token", dbResult.accessToken, {
       httpOnly: true,
       secure: true,
       sameSite: "lax",
       maxAge: Math.floor((dbResult.expiresAt.getTime() - Date.now()) / 1000),
+      path: "/",
+    });
+    cookieStore.set("spotify_refresh_token", dbResult.refreshToken, {
+      httpOnly: true,
+      secure: true,
+      sameSite: "lax",
+      maxAge: 60 * 60 * 24 * 365,
       path: "/",
     });
     return { accessToken: dbResult.accessToken };

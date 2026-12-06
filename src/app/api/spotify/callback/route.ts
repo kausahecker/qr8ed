@@ -50,32 +50,43 @@ export async function GET(request: NextRequest) {
     ? (await profileRes.json() as { id: string; display_name?: string; email?: string })
     : null;
 
-  // Persist to database
-  const dbUser = await prisma.user.findUnique({
+  // Persist to database — upsert in case the user record hasn't synced yet
+  const dbUser = await prisma.user.upsert({
     where: { email: session.user.email },
+    update: {},
+    create: {
+      email: session.user.email,
+      name: session.user.name,
+      image: session.user.image,
+    },
   });
 
-  if (dbUser && profile) {
-    await prisma.spotifyAccount.upsert({
-      where: { userId: dbUser.id },
-      update: {
-        spotifyId: profile.id,
-        displayName: profile.display_name,
-        email: profile.email,
-        accessToken: tokens.access_token,
-        refreshToken: tokens.refresh_token,
-        expiresAt: new Date(Date.now() + tokens.expires_in * 1000),
-      },
-      create: {
-        userId: dbUser.id,
-        spotifyId: profile.id,
-        displayName: profile.display_name,
-        email: profile.email,
-        accessToken: tokens.access_token,
-        refreshToken: tokens.refresh_token,
-        expiresAt: new Date(Date.now() + tokens.expires_in * 1000),
-      },
-    });
+  {
+    try {
+      await prisma.spotifyAccount.upsert({
+        where: { userId: dbUser.id },
+        update: {
+          spotifyId: profile?.id ?? "unknown",
+          displayName: profile?.display_name,
+          email: profile?.email,
+          accessToken: tokens.access_token,
+          refreshToken: tokens.refresh_token,
+          expiresAt: new Date(Date.now() + tokens.expires_in * 1000),
+        },
+        create: {
+          userId: dbUser.id,
+          spotifyId: profile?.id ?? "unknown",
+          displayName: profile?.display_name,
+          email: profile?.email,
+          accessToken: tokens.access_token,
+          refreshToken: tokens.refresh_token,
+          expiresAt: new Date(Date.now() + tokens.expires_in * 1000),
+        },
+      });
+    } catch (e) {
+      console.error("Failed to save Spotify account:", e);
+      return NextResponse.redirect(`${process.env.NEXTAUTH_URL}/?spotify=error`);
+    }
   }
 
   // Also set cookies for backward compatibility / quick access
