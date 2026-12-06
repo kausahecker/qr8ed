@@ -13,7 +13,7 @@ export async function GET() {
   if (token.error) {
     return NextResponse.json({ playing: false });
   }
-  const accessToken = token.accessToken;
+  const accessToken = token.accessToken!;
 
   const res = await fetch(
     "https://api.spotify.com/v1/me/player/currently-playing",
