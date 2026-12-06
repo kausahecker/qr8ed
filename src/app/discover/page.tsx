@@ -18,28 +18,39 @@ type Album = {
   releaseDate: string; totalTracks: number; type: string; url?: string;
 };
 
+function formatTimeAgo(iso: string) {
+  const diff = Date.now() - new Date(iso).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  return `${days}d ago`;
+}
+
 export default function DiscoverPage() {
   const [discoverQuery, setDiscoverQuery] = useState("");
   const [searchResults, setSearchResults] = useState<Track[]>([]);
   const [searchArtists, setSearchArtists] = useState<Artist[]>([]);
   const [searchAlbums, setSearchAlbums] = useState<Album[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
-  const [recommendations, setRecommendations] = useState<Track[]>([]);
-  const [recsLoading, setRecsLoading] = useState(false);
+  const [history, setHistory] = useState<(Track & { played_at?: string })[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const searchTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [drilldown, setDrilldown] = useState<{ type: "artist" | "album"; name: string; image?: string; tracks: Track[] } | null>(null);
   const [drilldownLoading, setDrilldownLoading] = useState(false);
-  const recsLoaded = useRef(false);
+  const historyLoaded = useRef(false);
 
   useEffect(() => {
-    if (recsLoaded.current) return;
-    recsLoaded.current = true;
-    setRecsLoading(true);
-    fetch("/api/spotify/recommendations")
+    if (historyLoaded.current) return;
+    historyLoaded.current = true;
+    setHistoryLoading(true);
+    fetch("/api/spotify/recently-played")
       .then((r) => r.json())
-      .then((d) => setRecommendations(d.tracks ?? []))
+      .then((d) => setHistory(d.tracks ?? []))
       .catch(() => {})
-      .finally(() => setRecsLoading(false));
+      .finally(() => setHistoryLoading(false));
   }, []);
 
   useEffect(() => {
@@ -287,38 +298,24 @@ export default function DiscoverPage() {
               )}
             </div>
           ) : (
-            /* Recommendations */
+            /* History */
             <div>
               <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-lg font-semibold">Recommended for you</h2>
-                <button
-                  onClick={() => {
-                    setRecommendations([]);
-                    setRecsLoading(true);
-                    fetch("/api/spotify/recommendations")
-                      .then((r) => r.json())
-                      .then((d) => setRecommendations(d.tracks ?? []))
-                      .catch(() => {})
-                      .finally(() => setRecsLoading(false));
-                  }}
-                  className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
-                >
-                  Refresh
-                </button>
+                <h2 className="text-lg font-semibold">Recently played</h2>
               </div>
-              {recsLoading ? (
+              {historyLoading ? (
                 <div className="flex justify-center py-8">
                   <div className="h-5 w-5 animate-spin rounded-full border-2 border-muted border-t-accent" />
                 </div>
-              ) : recommendations.length === 0 ? (
+              ) : history.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-12 text-muted">
-                  <p className="text-sm">Listen to more music so we can recommend tracks</p>
+                  <p className="text-sm">No recently played tracks</p>
                 </div>
               ) : (
-                <div className="flex flex-col gap-1">
-                  {recommendations.map((t) => (
+                <div className="flex flex-col gap-0.5">
+                  {history.map((t, i) => (
                     <a
-                      key={t.id}
+                      key={`${t.id}-${t.played_at ?? i}`}
                       href={t.url}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -337,9 +334,16 @@ export default function DiscoverPage() {
                         <p className="truncate text-sm font-medium group-hover:text-accent">{t.name}</p>
                         <p className="truncate text-xs text-muted">{t.artist} &middot; {t.album}</p>
                       </div>
-                      <span className="shrink-0 text-xs text-muted">
-                        {Math.floor(t.duration_ms / 60000)}:{String(Math.floor((t.duration_ms % 60000) / 1000)).padStart(2, "0")}
-                      </span>
+                      <div className="shrink-0 text-right">
+                        <span className="text-xs text-muted">
+                          {Math.floor(t.duration_ms / 60000)}:{String(Math.floor((t.duration_ms % 60000) / 1000)).padStart(2, "0")}
+                        </span>
+                        {t.played_at && (
+                          <p className="text-[10px] text-muted/60">
+                            {formatTimeAgo(t.played_at)}
+                          </p>
+                        )}
+                      </div>
                     </a>
                   ))}
                 </div>
