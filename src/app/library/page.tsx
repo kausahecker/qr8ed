@@ -5,8 +5,8 @@ import Link from "next/link";
 import AppShell from "@/components/app-shell";
 
 type Playlist = { id: string; name: string; image?: string; tracks: number; owner: string; url?: string };
-type RecentContext = { type: string; id?: string; url?: string };
-type RecentTrack = { played_at: string; context?: RecentContext };
+
+type SortOption = "recent" | "a-z" | "tracks";
 
 export default function Home() {
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
@@ -19,8 +19,7 @@ export default function Home() {
   const [newPlaylistDesc, setNewPlaylistDesc] = useState("");
   const [newPlaylistPublic, setNewPlaylistPublic] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [playlistLastPlayed, setPlaylistLastPlayed] = useState<Map<string, string>>(new Map());
-  const [sortBy, setSortBy] = useState<"default" | "recent">("recent");
+  const [sortBy, setSortBy] = useState<SortOption>("recent");
   const playlistSentinel = useRef<HTMLDivElement>(null);
   const loadingRef = useRef(false);
   const initialLoaded = useRef(false);
@@ -55,18 +54,6 @@ export default function Home() {
     if (initialLoaded.current) return;
     initialLoaded.current = true;
     loadMore.current();
-    fetch("/api/spotify/recently-played")
-      .then((r) => r.json())
-      .then((d) => {
-        const map = new Map<string, string>();
-        for (const t of (d.tracks ?? []) as RecentTrack[]) {
-          if (t.context?.type === "playlist" && t.context.id && !map.has(t.context.id)) {
-            map.set(t.context.id, t.played_at);
-          }
-        }
-        setPlaylistLastPlayed(map);
-      })
-      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -89,15 +76,10 @@ export default function Home() {
           p.owner.toLowerCase().includes(searchQuery.toLowerCase())
         )
       : playlists;
-    if (sortBy === "recent" && playlistLastPlayed.size > 0) {
-      list = [...list].sort((a, b) => {
-        const aTime = playlistLastPlayed.get(a.id);
-        const bTime = playlistLastPlayed.get(b.id);
-        if (aTime && bTime) return new Date(bTime).getTime() - new Date(aTime).getTime();
-        if (aTime) return -1;
-        if (bTime) return 1;
-        return 0;
-      });
+    if (sortBy === "a-z") {
+      list = [...list].sort((a, b) => a.name.localeCompare(b.name));
+    } else if (sortBy === "tracks") {
+      list = [...list].sort((a, b) => b.tracks - a.tracks);
     }
     return list;
   })();
@@ -135,21 +117,28 @@ export default function Home() {
           <div className="p-4 sm:p-6">
             {/* Playlists header with search and create */}
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-baseline gap-2">
+              <div className="flex items-center gap-3">
                 <h2 className="text-lg font-semibold">Playlists</h2>
                 {playlistTotal > 0 && (
-                  <span className="text-xs text-muted">{playlistTotal} total</span>
+                  <span className="text-xs text-muted">{playlistTotal}</span>
                 )}
+                <div className="flex items-center gap-1 rounded-lg bg-surface p-0.5">
+                  {([["recent", "Recent"], ["a-z", "A–Z"], ["tracks", "Tracks"]] as const).map(([key, label]) => (
+                    <button
+                      key={key}
+                      onClick={() => setSortBy(key)}
+                      className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                        sortBy === key
+                          ? "bg-accent text-white"
+                          : "text-muted hover:text-foreground"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="flex items-center gap-2">
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as "default" | "recent")}
-                  className="rounded-lg border border-border bg-surface px-2 py-1.5 text-sm text-foreground outline-none transition-colors focus:border-accent"
-                >
-                  <option value="recent">Recently played</option>
-                  <option value="default">Default</option>
-                </select>
                 <div className="relative flex-1 sm:flex-initial">
                   <svg
                     className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted pointer-events-none"
