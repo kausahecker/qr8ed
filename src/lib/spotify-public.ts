@@ -58,41 +58,27 @@ export async function getUserProfile(userId: string) {
 }
 
 export async function getUserPublicPlaylists(userId: string) {
-  const html = await fetch(`https://open.spotify.com/user/${encodeURIComponent(userId)}`, {
-    headers: {
-      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-      Accept: "text/html",
-    },
-  }).then((r) => (r.ok ? r.text() : null));
-
-  if (!html) return null;
-
-  const playlistIds = new Set<string>();
-  const regex = /open\.spotify\.com\/playlist\/([a-zA-Z0-9]+)/g;
-  let match;
-  while ((match = regex.exec(html)) !== null) {
-    playlistIds.add(match[1]);
-  }
-
-  const uriRegex = /spotify:playlist:([a-zA-Z0-9]+)/g;
-  while ((match = uriRegex.exec(html)) !== null) {
-    playlistIds.add(match[1]);
-  }
-
-  if (playlistIds.size === 0) return [];
-
   const token = await getClientToken();
-  const results: any[] = [];
-  for (const id of playlistIds) {
-    const res = await fetch(`https://api.spotify.com/v1/playlists/${id}?fields=id,name,images,tracks(total),owner,external_urls`, {
+  const all: any[] = [];
+  let offset = 0;
+  const limit = 50;
+
+  while (true) {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+    const res = await fetch(`https://api.spotify.com/v1/users/${encodeURIComponent(userId)}/playlists?${params}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    if (res.ok) {
-      results.push(await res.json());
+    if (!res.ok) {
+      console.error(`Spotify user playlists ${userId}: ${res.status} ${await res.text()}`);
+      return null;
     }
+    const data = await res.json();
+    all.push(...(data.items ?? []));
+    if (!data.next) break;
+    offset += limit;
   }
 
-  return results;
+  return all;
 }
 
 export async function getTrackInfo(trackId: string) {
