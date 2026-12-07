@@ -7,7 +7,7 @@ type ApiKeyInfo = { id: string; name: string | null; createdAt: string; hint: st
 
 function extractUserId(input: string): string | null {
   const trimmed = input.trim();
-  const urlMatch = trimmed.match(/open\.spotify\.com\/user\/([a-zA-Z0-9._-]+)/);
+  const urlMatch = trimmed.match(/open\.spotify\.com\/user\/([^\s?&#/]+)/);
   if (urlMatch) return urlMatch[1];
   if (/^[a-zA-Z0-9._-]{1,60}$/.test(trimmed)) return trimmed;
   return null;
@@ -76,16 +76,16 @@ export default function ConnectionsPage() {
     }
     setSpotifyLoading(true);
     try {
-      const res = await fetch(`/api/spotify/users/${encodeURIComponent(userId)}`);
-      if (!res.ok) {
-        setSpotifyError("Could not find that user. Check the username.");
-        return;
-      }
-      await fetch("/api/spotify/username", {
+      const saveRes = await fetch("/api/spotify/username", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ spotifyUsername: userId }),
       });
+      if (!saveRes.ok) {
+        const err = await saveRes.json().catch(() => ({}));
+        setSpotifyError(err.error ?? "Failed to save. Are you signed in?");
+        return;
+      }
       setSpotifyUsername(userId);
     } catch {
       setSpotifyError("Something went wrong. Try again.");
@@ -139,7 +139,7 @@ export default function ConnectionsPage() {
               <div className="flex items-center gap-2">
                 <input
                   type="text"
-                  placeholder="Spotify username or profile URL"
+                  placeholder="Spotify profile URL or user ID"
                   value={spotifyInput}
                   onChange={(e) => { setSpotifyInput(e.target.value); setSpotifyError(null); }}
                   onKeyDown={(e) => { if (e.key === "Enter") handleLinkSpotify(); }}
