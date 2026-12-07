@@ -16,7 +16,11 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab }: Side
   const [isDesktop, setIsDesktop] = useState(false);
 
   useEffect(() => {
-    setIsDesktop(!!window.deviceConnector);
+    const check = () => setIsDesktop(!!window.deviceConnector);
+    check();
+    const t = setTimeout(check, 500);
+    const t2 = setTimeout(check, 2000);
+    return () => { clearTimeout(t); clearTimeout(t2); };
   }, []);
   const isPlaylistPage = pathname.startsWith("/playlist/");
 
