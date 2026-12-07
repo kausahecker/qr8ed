@@ -101,7 +101,7 @@ export default function Home() {
                       </p>
                       <p className="text-xs text-muted truncate">
                         {h.artist}
-                        {h.album && ` — ${h.album}`}
+                        {h.album && h.album.toLowerCase() !== h.track.toLowerCase() && ` — ${h.album}`}
                       </p>
                     </div>
                     <div className="ml-4 shrink-0 text-right">
