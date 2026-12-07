@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getUserPublicPlaylists } from "@/lib/spotify-public";
+import { getClientToken } from "@/lib/spotify-public";
 
 export async function GET(
   _req: NextRequest,
@@ -11,11 +11,28 @@ export async function GET(
     return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
   }
 
-  const playlists = await getUserPublicPlaylists(userId);
+  const token = await getClientToken();
+  const all: any[] = [];
+  let offset = 0;
+  const limit = 50;
 
-  if (playlists === null) {
-    return NextResponse.json({ error: "User not found or has no public playlists" }, { status: 404 });
+  while (true) {
+    const url = `https://api.spotify.com/v1/users/${encodeURIComponent(userId)}/playlists?limit=${limit}&offset=${offset}`;
+    const res = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) {
+      const body = await res.text();
+      console.error(`Spotify playlists error for ${userId}: ${res.status} ${body}`);
+      return NextResponse.json({ error: "User not found or has no public playlists", status: res.status, detail: body }, { status: res.status });
+    }
+    const data = await res.json();
+    all.push(...(data.items ?? []));
+    if (!data.next) break;
+    offset += limit;
   }
+
+  const playlists = all;
 
   const items = playlists.map((p: any) => ({
     id: p.id,
