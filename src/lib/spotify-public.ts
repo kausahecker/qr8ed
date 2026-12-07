@@ -62,23 +62,35 @@ export async function getTracksInfo(trackIds: string[]): Promise<Map<string, { a
   if (trackIds.length === 0) return result;
 
   const token = await getClientToken();
+  const chunks: string[][] = [];
+  for (let i = 0; i < trackIds.length; i += 50) {
+    chunks.push(trackIds.slice(i, i + 50));
+  }
+
   await Promise.all(
-    trackIds.map(async (id) => {
+    chunks.map(async (ids) => {
       try {
-        const res = await fetch(`https://api.spotify.com/v1/tracks/${id}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        const res = await fetch(
+          `https://api.spotify.com/v1/tracks?ids=${ids.join(",")}`,
+          { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }
+        );
         if (!res.ok) return;
-        const t = (await res.json()) as {
-          album?: { name: string; images?: Array<{ url: string }> };
+        const data = (await res.json()) as {
+          tracks: Array<{
+            id: string;
+            album?: { name: string; images?: Array<{ url: string }> };
+          }>;
         };
-        const images = t.album?.images;
-        result.set(id, {
-          album: t.album?.name ?? "",
-          image: images?.[images.length > 1 ? 1 : 0]?.url,
-        });
+        for (const t of data.tracks) {
+          if (!t) continue;
+          const images = t.album?.images;
+          result.set(t.id, {
+            album: t.album?.name ?? "",
+            image: images?.[images.length > 1 ? 1 : 0]?.url,
+          });
+        }
       } catch {
-        // skip failed tracks
+        // skip failed batch
       }
     })
   );
