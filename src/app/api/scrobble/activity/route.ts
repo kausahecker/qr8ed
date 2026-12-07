@@ -5,12 +5,15 @@ import { searchPublic } from "@/lib/spotify-public";
 
 async function fetchAlbumArt(track: string, artist: string): Promise<string | null> {
   try {
-    const result = await searchPublic(`track:${track} artist:${artist}`, "track");
+    const cleanTrack = track.replace(/\s*\(.*?\)\s*/g, "").trim();
+    const query = `${cleanTrack} ${artist}`;
+    const result = await searchPublic(query, "track");
     const item = result?.tracks?.items?.[0];
     const images = item?.album?.images;
     if (!images?.length) return null;
     return images[images.length > 1 ? 1 : 0]?.url ?? null;
-  } catch {
+  } catch (e) {
+    console.error("fetchAlbumArt error:", e);
     return null;
   }
 }
@@ -29,10 +32,10 @@ export async function GET() {
     take: 30,
   });
 
-  // Backfill missing images
-  const needsImage = recentScrobbles.filter((s) => !s.image);
+  // Backfill missing images (limit to 5 per request to avoid slow responses)
+  const needsImage = recentScrobbles.filter((s) => !s.image).slice(0, 5);
   if (needsImage.length > 0) {
-    const updates = await Promise.all(
+    await Promise.all(
       needsImage.map(async (s) => {
         const image = await fetchAlbumArt(s.track, s.artist);
         if (image) {
@@ -42,7 +45,6 @@ export async function GET() {
           });
           s.image = image;
         }
-        return s;
       })
     );
   }

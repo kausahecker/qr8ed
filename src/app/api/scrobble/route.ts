@@ -5,12 +5,15 @@ import { searchPublic } from "@/lib/spotify-public";
 
 async function fetchAlbumArt(track: string, artist: string): Promise<string | null> {
   try {
-    const result = await searchPublic(`track:${track} artist:${artist}`, "track");
+    const cleanTrack = track.replace(/\s*\(.*?\)\s*/g, "").trim();
+    const query = `${cleanTrack} ${artist}`;
+    const result = await searchPublic(query, "track");
     const item = result?.tracks?.items?.[0];
     const images = item?.album?.images;
     if (!images?.length) return null;
     return images[images.length > 1 ? 1 : 0]?.url ?? null;
-  } catch {
+  } catch (e) {
+    console.error("fetchAlbumArt error:", e);
     return null;
   }
 }
