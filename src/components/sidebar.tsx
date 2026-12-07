@@ -27,7 +27,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab }: Side
 
       <aside
         className={`
-          fixed inset-y-0 left-0 z-30 w-56 border-r border-border bg-background pt-14 transition-transform sm:static sm:z-auto sm:pt-0 sm:translate-x-0 flex flex-col
+          fixed inset-y-0 left-0 z-30 w-56 border-r border-border bg-background pt-14 transition-transform sm:static sm:z-auto sm:pt-0 sm:translate-x-0 flex flex-col shrink-0 overflow-hidden
           ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
         `}
       >
