@@ -49,7 +49,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ status: "duplicate_skipped" }, { status: 200 });
   }
 
-  const image = await fetchAlbumArt(body.track, body.artist);
+  const existing = await prisma.scrobble.findFirst({
+    where: { userId: user.id, track: body.track, artist: body.artist, image: { not: null } },
+    select: { image: true },
+    orderBy: { timestamp: "desc" },
+  });
+  const image = existing?.image ?? await fetchAlbumArt(body.track, body.artist);
 
   const scrobble = await prisma.scrobble.create({
     data: {
