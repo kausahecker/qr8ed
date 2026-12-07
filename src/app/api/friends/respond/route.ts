@@ -1,11 +1,10 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { getAuthUser } from "@/lib/auth-helpers";
 
 export async function POST(req: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.email) {
+  const me = await getAuthUser();
+  if (!me) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -13,9 +12,6 @@ export async function POST(req: Request) {
   if (!friendshipId || !["accept", "reject"].includes(action)) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
-
-  const me = await prisma.user.findUnique({ where: { email: session.user.email } });
-  if (!me) return NextResponse.json({ error: "User not found" }, { status: 404 });
 
   const friendship = await prisma.friendship.findUnique({ where: { id: friendshipId } });
   if (!friendship || friendship.receiverId !== me.id) {

@@ -1,7 +1,6 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { getAuthUser } from "@/lib/auth-helpers";
 
 async function resolveUserId(request: NextRequest): Promise<string | null> {
   const authHeader = request.headers.get("authorization");
@@ -14,13 +13,7 @@ async function resolveUserId(request: NextRequest): Promise<string | null> {
     if (apiKey) return apiKey.userId;
   }
 
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.email) return null;
-
-  const user = await prisma.user.findUnique({
-    where: { email: session.user.email },
-    select: { id: true },
-  });
+  const user = await getAuthUser();
   return user?.id ?? null;
 }
 
