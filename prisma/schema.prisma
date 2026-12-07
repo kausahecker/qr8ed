@@ -13,7 +13,7 @@ model User {
   image            String?
   createdAt        DateTime     @default(now())
   updatedAt        DateTime     @updatedAt
-  apiKeys          ApiKey[]
+
   receivedRequests Friendship[] @relation("FriendshipReceiver")
   sentRequests     Friendship[] @relation("FriendshipSender")
   playlists        Playlist[]
@@ -83,11 +83,3 @@ model Scrobble {
   @@index([userId, timestamp])
 }
 
-model ApiKey {
-  id        String   @id @default(cuid())
-  userId    String
-  key       String   @unique
-  name      String   @default("Scrobbler")
-  createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-}

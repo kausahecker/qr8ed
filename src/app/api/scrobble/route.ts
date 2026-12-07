@@ -2,24 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-helpers";
 
-async function resolveUserId(request: NextRequest): Promise<string | null> {
-  const authHeader = request.headers.get("authorization");
-  if (authHeader?.startsWith("Bearer ")) {
-    const key = authHeader.slice(7);
-    const apiKey = await prisma.apiKey.findUnique({
-      where: { key },
-      select: { userId: true },
-    });
-    if (apiKey) return apiKey.userId;
-  }
-
-  const user = await getAuthUser();
-  return user?.id ?? null;
-}
-
 export async function POST(request: NextRequest) {
-  const userId = await resolveUserId(request);
-  if (!userId) {
+  const user = await getAuthUser();
+  if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -36,7 +21,7 @@ export async function POST(request: NextRequest) {
   const thirtySecondsAgo = new Date(timestamp.getTime() - 30_000);
   const duplicate = await prisma.scrobble.findFirst({
     where: {
-      userId,
+      userId: user.id,
       track: body.track,
       artist: body.artist,
       timestamp: { gte: thirtySecondsAgo },
@@ -49,7 +34,7 @@ export async function POST(request: NextRequest) {
 
   const scrobble = await prisma.scrobble.create({
     data: {
-      userId,
+      userId: user.id,
       track: body.track,
       artist: body.artist,
       album: body.album ?? null,

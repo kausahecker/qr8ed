@@ -38,14 +38,14 @@ Each entry notes which clients it applies to: **Web** (qr8ed.com) and/or **Windo
   - Artist/album drill-down with track listings
 - **Connections page** — *Web*
   - Spotify username linking
-  - Scrobbler API key management
+  - Windows app download link
 - **Friends system** — *Web*
   - Friend requests (send/accept/decline)
   - Activity feed
   - User search
-- **Scrobbling system** — *Windows*
-  - Scrobble API and API key auth
-  - Scrobbler API key management on Connections page (*Web*)
+- **Scrobbling** — *Windows*
+  - Auto-detects playing media and scrobbles on launch
+  - Bundled into Device Connector (no separate setup)
 - **Device Connector** — *Windows*
   - Electron desktop app with built-in scrobbler
   - System tray integration
@@ -62,3 +62,4 @@ Each entry notes which clients it applies to: **Web** (qr8ed.com) and/or **Windo
 - Steam connection
 - Trakt integration
 - Recommendation engine (replaced by recently played)
+- Scrobbler API keys (Device Connector uses session auth directly)
