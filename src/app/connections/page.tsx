@@ -76,7 +76,7 @@ export default function ConnectionsPage() {
     }
     setSpotifyLoading(true);
     try {
-      const res = await fetch(`/api/spotify/users/${encodeURIComponent(userId)}/playlists`);
+      const res = await fetch(`/api/spotify/users/${encodeURIComponent(userId)}`);
       if (!res.ok) {
         setSpotifyError("Could not find that user. Check the username.");
         return;

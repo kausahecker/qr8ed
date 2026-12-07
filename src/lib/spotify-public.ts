@@ -48,6 +48,15 @@ export async function getPublicPlaylist(playlistId: string) {
   return res.json();
 }
 
+export async function getUserProfile(userId: string) {
+  const token = await getClientToken();
+  const res = await fetch(`https://api.spotify.com/v1/users/${encodeURIComponent(userId)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) return null;
+  return res.json();
+}
+
 export async function getUserPublicPlaylists(userId: string) {
   const token = await getClientToken();
   const all: any[] = [];
