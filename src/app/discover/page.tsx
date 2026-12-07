@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import AppShell from "@/components/app-shell";
 
@@ -20,6 +20,14 @@ type Album = {
 };
 
 export default function DiscoverPage() {
+  return (
+    <Suspense>
+      <DiscoverContent />
+    </Suspense>
+  );
+}
+
+function DiscoverContent() {
   const searchParams = useSearchParams();
   const [discoverQuery, setDiscoverQuery] = useState(searchParams.get("q") ?? "");
   const [searchResults, setSearchResults] = useState<Track[]>([]);
