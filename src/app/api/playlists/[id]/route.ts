@@ -1,23 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-helpers";
-import { getPlaylistFromEmbed } from "@/lib/spotify-public";
-
-async function fetchAlbumArt(track: string, artist: string): Promise<string | null> {
-  try {
-    const cleanTrack = track.replace(/\s*\(.*?\)\s*/g, "").trim();
-    const query = `${cleanTrack} ${artist}`;
-    const params = new URLSearchParams({ term: query, media: "music", entity: "song", limit: "1" });
-    const res = await fetch(`https://itunes.apple.com/search?${params}`);
-    if (!res.ok) return null;
-    const data = (await res.json()) as { results: { artworkUrl100?: string }[] };
-    const art = data.results?.[0]?.artworkUrl100;
-    if (!art) return null;
-    return art.replace("100x100", "300x300");
-  } catch {
-    return null;
-  }
-}
+import { getPlaylistFromEmbed, fetchItunesArt } from "@/lib/spotify-public";
 
 export async function GET(
   _request: Request,
@@ -58,7 +42,7 @@ export async function GET(
       const embedData = await getPlaylistFromEmbed(playlist.spotifyId);
       if (embedData && embedData.tracks.length > 0) {
         const arts = await Promise.all(
-          embedData.tracks.map((t) => fetchAlbumArt(t.name, t.artists))
+          embedData.tracks.map((t) => fetchItunesArt(t.name, t.artists))
         );
 
         tracks = embedData.tracks.map((t, i) => ({

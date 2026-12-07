@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getClientToken, getPlaylistFromEmbed, getTracksInfo } from "@/lib/spotify-public";
+import { getClientToken, getPlaylistFromEmbed, getTracksInfo, fetchItunesArt } from "@/lib/spotify-public";
 
 type Track = {
   id: string;
@@ -33,72 +33,18 @@ function extractTracks(items: Array<Record<string, unknown>>): Track[] {
     });
 }
 
-async function fetchItunesArt(track: string, artist: string): Promise<string | null> {
-  try {
-    const cleanTrack = track.replace(/\s*\(.*?\)\s*/g, "").trim();
-    const query = `${cleanTrack} ${artist}`;
-    const params = new URLSearchParams({ term: query, media: "music", entity: "song", limit: "1" });
-    const res = await fetch(`https://itunes.apple.com/search?${params}`);
-    if (!res.ok) return null;
-    const data = (await res.json()) as { results: { artworkUrl100?: string }[] };
-    const art = data.results?.[0]?.artworkUrl100;
-    if (!art) return null;
-    return art.replace("100x100", "300x300");
-  } catch {
-    return null;
-  }
-}
-
 async function backfillMissingArt(tracks: Track[]): Promise<Track[]> {
   const missing = tracks.filter((t) => !t.image);
   if (missing.length === 0) return tracks;
 
+  const results = await Promise.all(
+    missing.map((t) => fetchItunesArt(t.name, t.artists))
+  );
+
   const imageMap = new Map<string, string>();
-
-  // Try Spotify batch endpoint first
-  const withId = missing.filter((t) => t.id);
-  if (withId.length > 0) {
-    try {
-      const token = await getClientToken();
-      const chunks: string[][] = [];
-      for (let i = 0; i < withId.length; i += 50) {
-        chunks.push(withId.slice(i, i + 50).map((t) => t.id));
-      }
-      await Promise.all(
-        chunks.map(async (ids) => {
-          try {
-            const res = await fetch(
-              `https://api.spotify.com/v1/tracks?ids=${ids.join(",")}`,
-              { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }
-            );
-            if (!res.ok) return;
-            const data = (await res.json()) as {
-              tracks: Array<{
-                id: string;
-                album?: { images?: Array<{ url: string }> };
-              }>;
-            };
-            for (const t of data.tracks) {
-              if (!t?.album?.images?.length) continue;
-              const imgs = t.album.images;
-              imageMap.set(t.id, imgs[imgs.length > 1 ? 1 : 0].url);
-            }
-          } catch { /* skip */ }
-        })
-      );
-    } catch { /* token or fetch failed */ }
-  }
-
-  // Fall back to iTunes for any still missing
-  const stillMissing = missing.filter((t) => !imageMap.has(t.id));
-  if (stillMissing.length > 0) {
-    const results = await Promise.all(
-      stillMissing.map((t) => fetchItunesArt(t.name, t.artists))
-    );
-    stillMissing.forEach((t, i) => {
-      if (results[i]) imageMap.set(t.id, results[i]!);
-    });
-  }
+  missing.forEach((t, i) => {
+    if (results[i]) imageMap.set(t.id, results[i]!);
+  });
 
   if (imageMap.size === 0) return tracks;
   return tracks.map((t) => (t.image ? t : { ...t, image: imageMap.get(t.id) }));
@@ -144,8 +90,11 @@ export async function GET(
       // Try embed scraping as fallback for any non-403 error
       const embedData = await getPlaylistFromEmbed(id);
       if (embedData) {
-        const trackMeta = await getTracksInfo(embedData.tracks.map((t) => t.id));
-        const embedTrkList: Track[] = embedData.tracks.map((t) => {
+        const trackMeta = await getTracksInfo(
+          embedData.tracks.map((t) => t.id),
+          embedData.tracks.map((t) => ({ name: t.name, artists: t.artists }))
+        );
+        const filled: Track[] = embedData.tracks.map((t) => {
           const meta = trackMeta.get(t.id);
           return {
             id: t.id,
@@ -158,7 +107,6 @@ export async function GET(
             added_at: "",
           };
         });
-        const filled = await backfillMissingArt(embedTrkList);
         return NextResponse.json({
           playlist: {
             id,
@@ -186,8 +134,11 @@ export async function GET(
     if (!tracksAvailable) {
       const embedData = await getPlaylistFromEmbed(id);
       if (embedData && embedData.tracks.length > 0) {
-        const trackMeta = await getTracksInfo(embedData.tracks.map((t) => t.id));
-        const embedTracks = await backfillMissingArt(embedData.tracks.map((t) => {
+        const trackMeta = await getTracksInfo(
+          embedData.tracks.map((t) => t.id),
+          embedData.tracks.map((t) => ({ name: t.name, artists: t.artists }))
+        );
+        const embedTracks = embedData.tracks.map((t) => {
           const meta = trackMeta.get(t.id);
           return {
             id: t.id,
@@ -199,7 +150,7 @@ export async function GET(
             url: t.url,
             added_at: "",
           };
-        }));
+        });
 
         const images = p?.images as Array<{ url: string }> | undefined;
         const owner = p?.owner as { display_name: string } | undefined;
