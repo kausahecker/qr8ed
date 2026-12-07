@@ -1,6 +1,19 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-helpers";
+import { searchPublic } from "@/lib/spotify-public";
+
+async function fetchAlbumArt(track: string, artist: string): Promise<string | null> {
+  try {
+    const result = await searchPublic(`track:${track} artist:${artist}`, "track");
+    const item = result?.tracks?.items?.[0];
+    const images = item?.album?.images;
+    if (!images?.length) return null;
+    return images[images.length > 1 ? 1 : 0]?.url ?? null;
+  } catch {
+    return null;
+  }
+}
 
 export async function GET() {
   const user = await getAuthUser();
@@ -15,6 +28,24 @@ export async function GET() {
     orderBy: { timestamp: "desc" },
     take: 30,
   });
+
+  // Backfill missing images
+  const needsImage = recentScrobbles.filter((s) => !s.image);
+  if (needsImage.length > 0) {
+    const updates = await Promise.all(
+      needsImage.map(async (s) => {
+        const image = await fetchAlbumArt(s.track, s.artist);
+        if (image) {
+          await prisma.scrobble.update({
+            where: { id: s.id },
+            data: { image },
+          });
+          s.image = image;
+        }
+        return s;
+      })
+    );
+  }
 
   const nowPlaying = recentScrobbles.filter(
     (s) => s.timestamp > fiveMinutesAgo
