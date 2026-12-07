@@ -25,7 +25,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const activeTab = pathname === "/discover" ? "discover" : pathname === "/connections" ? "connections" : pathname === "/friends" ? "friends" : pathname === "/download" ? "download" : pathname === "/library" ? "library" : pathname === "/" ? "home" : "library";
 
   return (
-    <div className="flex flex-1 flex-col h-full">
+    <div className="flex flex-col h-screen overflow-hidden">
       <header className="flex items-center justify-between border-b border-border px-4 py-3 sm:px-6 shrink-0">
         <div className="flex items-center gap-3">
           <button
