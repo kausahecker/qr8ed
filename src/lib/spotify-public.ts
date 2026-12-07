@@ -61,17 +61,22 @@ export async function getTracksInfo(trackIds: string[]): Promise<Map<string, { a
   const result = new Map<string, { album: string; image?: string }>();
   if (trackIds.length === 0) return result;
 
+  const token = await getClientToken();
   await Promise.all(
     trackIds.map(async (id) => {
       try {
-        const res = await fetch(
-          `https://open.spotify.com/oembed?url=https://open.spotify.com/track/${id}`
-        );
+        const res = await fetch(`https://api.spotify.com/v1/tracks/${id}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
         if (!res.ok) return;
-        const data = (await res.json()) as { thumbnail_url?: string };
-        if (data.thumbnail_url) {
-          result.set(id, { album: "", image: data.thumbnail_url });
-        }
+        const t = (await res.json()) as {
+          album?: { name: string; images?: Array<{ url: string }> };
+        };
+        const images = t.album?.images;
+        result.set(id, {
+          album: t.album?.name ?? "",
+          image: images?.[images.length > 1 ? 1 : 0]?.url,
+        });
       } catch {
         // skip failed tracks
       }
