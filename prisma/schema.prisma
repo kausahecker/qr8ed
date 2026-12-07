@@ -16,6 +16,8 @@ model User {
   spotifyAccount SpotifyAccount?
   sentRequests     Friendship[] @relation("FriendshipSender")
   receivedRequests Friendship[] @relation("FriendshipReceiver")
+  scrobbles     Scrobble[]
+  apiKeys       ApiKey[]
 }
 
 model Friendship {
@@ -29,6 +31,28 @@ model Friendship {
   updatedAt  DateTime @updatedAt
 
   @@unique([senderId, receiverId])
+}
+
+model Scrobble {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track     String
+  artist    String
+  album     String?
+  timestamp DateTime @default(now())
+  source    String   @default("scrobbler")
+
+  @@index([userId, timestamp])
+}
+
+model ApiKey {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key       String   @unique
+  name      String   @default("Scrobbler")
+  createdAt DateTime @default(now())
 }
 
 model SpotifyAccount {
