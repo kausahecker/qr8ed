@@ -60,7 +60,7 @@ export default function PlaylistContent() {
   const [searchResults, setSearchResults] = useState<Track[]>([]);
   const [searching, setSearching] = useState(false);
   const [addingTrack, setAddingTrack] = useState<string | null>(null);
-  const searchTimeout = useRef<ReturnType<typeof setTimeout>>();
+  const searchTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const loadCustomPlaylist = useCallback(async () => {
     setLoading(true);
