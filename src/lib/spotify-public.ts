@@ -48,6 +48,27 @@ export async function getPublicPlaylist(playlistId: string) {
   return res.json();
 }
 
+export async function getUserPublicPlaylists(userId: string) {
+  const token = await getClientToken();
+  const all: any[] = [];
+  let offset = 0;
+  const limit = 50;
+
+  while (true) {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+    const res = await fetch(`https://api.spotify.com/v1/users/${encodeURIComponent(userId)}/playlists?${params}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    all.push(...(data.items ?? []));
+    if (!data.next) break;
+    offset += limit;
+  }
+
+  return all;
+}
+
 export async function getTrackInfo(trackId: string) {
   const token = await getClientToken();
   const res = await fetch(`https://api.spotify.com/v1/tracks/${trackId}`, {
