@@ -1,14 +1,7 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { getClientToken } from "@/lib/spotify-public";
 
 export async function GET(request: NextRequest) {
-  const session = await getServerSession(authOptions);
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
   const q = request.nextUrl.searchParams.get("q")?.trim();
   if (!q) {
     return NextResponse.json({ tracks: [], artists: [], albums: [] });
