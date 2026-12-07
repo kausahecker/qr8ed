@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import Link from "next/link";
+import NowPlayingSidebar from "@/components/now-playing-bar";
 
 type SidebarProps = {
   sidebarOpen: boolean;
@@ -26,11 +27,11 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab }: Side
 
       <aside
         className={`
-          fixed inset-y-0 left-0 z-30 w-56 border-r border-border bg-background pt-14 transition-transform sm:static sm:z-auto sm:pt-0 sm:translate-x-0
+          fixed inset-y-0 left-0 z-30 w-56 border-r border-border bg-background pt-14 transition-transform sm:static sm:z-auto sm:pt-0 sm:translate-x-0 flex flex-col
           ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
         `}
       >
-        <nav className="flex flex-col gap-1 p-3">
+        <nav className="flex flex-col gap-1 p-3 flex-1">
           <Link
             href="/"
             className={`flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors ${currentTab === "home" ? "bg-surface text-foreground" : "text-muted hover:bg-surface-hover hover:text-foreground"}`}
@@ -100,6 +101,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab }: Side
             Get the App
           </Link>
         </nav>
+        <NowPlayingSidebar />
       </aside>
     </>
   );

@@ -4,7 +4,6 @@ import { useSession, signOut } from "next-auth/react";
 import { redirect, usePathname } from "next/navigation";
 import { useState, useEffect, useCallback } from "react";
 import Sidebar from "@/components/sidebar";
-import NowPlayingBar from "@/components/now-playing-bar";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const { data: session, status } = useSession();
@@ -72,7 +71,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      <NowPlayingBar />
     </div>
   );
 }
