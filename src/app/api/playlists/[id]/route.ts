@@ -65,6 +65,7 @@ export async function GET(
     playlist: {
       id: playlist.id,
       name: playlist.name,
+      description: playlist.description,
       source: playlist.source,
       spotifyId: playlist.spotifyId,
       image: playlist.image,
@@ -96,6 +97,7 @@ export async function PATCH(
     where: { id },
     data: {
       ...(body.name !== undefined && { name: body.name }),
+      ...(body.description !== undefined && { description: body.description }),
       ...(body.image !== undefined && { image: body.image }),
     },
   });

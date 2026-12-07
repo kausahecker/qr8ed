@@ -65,6 +65,52 @@ export default function PlaylistContent() {
   const [resolvedSource, setResolvedSource] = useState(source);
   const isCustomResolved = resolvedSource !== "spotify";
 
+  const [editingName, setEditingName] = useState(false);
+  const [editingDesc, setEditingDesc] = useState(false);
+  const [draftName, setDraftName] = useState("");
+  const [draftDesc, setDraftDesc] = useState("");
+  const imageInputRef = useRef<HTMLInputElement>(null);
+
+  const saveField = async (field: string, value: string) => {
+    await fetch(`/api/playlists/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ [field]: value }),
+    });
+  };
+
+  const handleNameSave = () => {
+    const trimmed = draftName.trim();
+    if (trimmed && trimmed !== playlist?.name) {
+      setPlaylist((p) => p ? { ...p, name: trimmed } : p);
+      saveField("name", trimmed);
+    }
+    setEditingName(false);
+  };
+
+  const handleDescSave = () => {
+    const trimmed = draftDesc.trim();
+    if (trimmed !== (playlist?.description ?? "")) {
+      setPlaylist((p) => p ? { ...p, description: trimmed || undefined } : p);
+      saveField("description", trimmed);
+    }
+    setEditingDesc(false);
+  };
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = reader.result as string;
+      setPlaylist((p) => p ? { ...p, image: dataUrl } : p);
+      saveField("image", dataUrl);
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
   const loadCustomPlaylist = useCallback(async () => {
     setLoading(true);
     try {
@@ -255,7 +301,7 @@ export default function PlaylistContent() {
         <main className="flex-1 overflow-y-auto">
           {playlist && (
             <div className="flex items-end gap-5 p-4 sm:p-6 pb-4">
-              <div className="shrink-0">
+              <div className="shrink-0 relative group/img">
                 {playlist.image ? (
                   <img src={playlist.image} alt="" className="h-32 w-32 rounded-lg shadow-lg sm:h-48 sm:w-48 object-cover" />
                 ) : (
@@ -263,12 +309,61 @@ export default function PlaylistContent() {
                     <svg className="h-12 w-12 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1"><path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" /></svg>
                   </div>
                 )}
+                {isCustomResolved && (
+                  <>
+                    <button
+                      onClick={() => imageInputRef.current?.click()}
+                      className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/50 opacity-0 group-hover/img:opacity-100 transition-opacity cursor-pointer"
+                    >
+                      <div className="flex flex-col items-center gap-1 text-white">
+                        <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" /><path strokeLinecap="round" strokeLinejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z" /></svg>
+                        <span className="text-xs font-medium">Change image</span>
+                      </div>
+                    </button>
+                    <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
+                  </>
+                )}
               </div>
 
               <div className="min-w-0 flex-1 pb-1">
                 <p className="text-xs text-muted uppercase tracking-wider mb-1">Playlist</p>
-                <h2 className="text-2xl font-bold sm:text-4xl truncate">{playlist.name}</h2>
-                {playlist.description && <p className="mt-1 text-sm text-muted line-clamp-2">{playlist.description}</p>}
+                {isCustomResolved && editingName ? (
+                  <input
+                    type="text"
+                    value={draftName}
+                    onChange={(e) => setDraftName(e.target.value)}
+                    onBlur={handleNameSave}
+                    onKeyDown={(e) => { if (e.key === "Enter") handleNameSave(); if (e.key === "Escape") setEditingName(false); }}
+                    autoFocus
+                    className="text-2xl font-bold sm:text-4xl bg-transparent border-b border-accent outline-none w-full text-foreground"
+                  />
+                ) : (
+                  <h2
+                    className={`text-2xl font-bold sm:text-4xl truncate ${isCustomResolved ? "cursor-pointer hover:opacity-70 transition-opacity" : ""}`}
+                    onClick={() => { if (isCustomResolved) { setDraftName(playlist.name); setEditingName(true); } }}
+                  >
+                    {playlist.name}
+                  </h2>
+                )}
+                {isCustomResolved && editingDesc ? (
+                  <textarea
+                    value={draftDesc}
+                    onChange={(e) => setDraftDesc(e.target.value)}
+                    onBlur={handleDescSave}
+                    onKeyDown={(e) => { if (e.key === "Escape") setEditingDesc(false); }}
+                    autoFocus
+                    rows={2}
+                    className="mt-1 w-full text-sm bg-transparent border-b border-accent outline-none text-muted resize-none"
+                    placeholder="Add a description..."
+                  />
+                ) : (
+                  <p
+                    className={`mt-1 text-sm text-muted line-clamp-2 ${isCustomResolved ? "cursor-pointer hover:opacity-70 transition-opacity" : ""}`}
+                    onClick={() => { if (isCustomResolved) { setDraftDesc(playlist.description ?? ""); setEditingDesc(true); } }}
+                  >
+                    {playlist.description || (isCustomResolved ? "Add a description..." : "")}
+                  </p>
+                )}
                 <div className="mt-2 flex items-center gap-2 text-xs text-muted">
                   {playlist.owner && <span>{playlist.owner}</span>}
                   {trackTotal > 0 && (<><span>·</span><span>{trackTotal} song{trackTotal !== 1 && "s"}</span></>)}

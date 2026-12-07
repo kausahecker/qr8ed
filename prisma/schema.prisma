@@ -25,9 +25,10 @@ model Playlist {
   userId    String
   spotifyId String?
   source    String          @default("custom")
-  name      String
-  image     String?
-  tracks    Int             @default(0)
+  name        String
+  description String?
+  image       String?
+  tracks      Int             @default(0)
   owner     String          @default("")
   createdAt DateTime        @default(now())
   user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
