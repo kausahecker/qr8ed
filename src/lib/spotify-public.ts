@@ -57,6 +57,43 @@ export async function getTrackInfo(trackId: string) {
   return res.json();
 }
 
+export async function getTracksInfo(trackIds: string[]): Promise<Map<string, { album: string; image?: string }>> {
+  const result = new Map<string, { album: string; image?: string }>();
+  if (trackIds.length === 0) return result;
+
+  const token = await getClientToken();
+  const chunks: string[][] = [];
+  for (let i = 0; i < trackIds.length; i += 50) {
+    chunks.push(trackIds.slice(i, i + 50));
+  }
+
+  await Promise.all(
+    chunks.map(async (chunk) => {
+      const res = await fetch(
+        `https://api.spotify.com/v1/tracks?ids=${chunk.join(",")}`,
+        { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }
+      );
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        tracks: Array<{
+          id: string;
+          album?: { name: string; images?: Array<{ url: string }> };
+        } | null>;
+      };
+      for (const t of data.tracks) {
+        if (!t) continue;
+        const images = t.album?.images;
+        result.set(t.id, {
+          album: t.album?.name ?? "",
+          image: images?.[images.length > 1 ? 1 : 0]?.url,
+        });
+      }
+    })
+  );
+
+  return result;
+}
+
 export type EmbedTrack = {
   id: string;
   name: string;

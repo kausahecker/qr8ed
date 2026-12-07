@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-helpers";
-import { getPlaylistFromEmbed } from "@/lib/spotify-public";
+import { getPlaylistFromEmbed, getTracksInfo } from "@/lib/spotify-public";
 
 export async function GET(
   _request: Request,
@@ -41,16 +41,20 @@ export async function GET(
     try {
       const embedData = await getPlaylistFromEmbed(playlist.spotifyId);
       if (embedData && embedData.tracks.length > 0) {
-        tracks = embedData.tracks.map((t) => ({
-          id: t.id,
-          name: t.name,
-          artists: t.artists,
-          album: "",
-          image: null as string | null,
-          duration_ms: t.duration_ms,
-          url: t.url,
-          spotifyId: t.id,
-        }));
+        const trackMeta = await getTracksInfo(embedData.tracks.map((t) => t.id));
+        tracks = embedData.tracks.map((t) => {
+          const meta = trackMeta.get(t.id);
+          return {
+            id: t.id,
+            name: t.name,
+            artists: t.artists,
+            album: meta?.album ?? "",
+            image: meta?.image ?? null,
+            duration_ms: t.duration_ms,
+            url: t.url,
+            spotifyId: t.id,
+          };
+        });
       }
     } catch {
       // Fall through with empty tracks

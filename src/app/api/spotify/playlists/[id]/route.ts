@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getClientToken, getPlaylistFromEmbed } from "@/lib/spotify-public";
+import { getClientToken, getPlaylistFromEmbed, getTracksInfo } from "@/lib/spotify-public";
 
 type Track = {
   id: string;
@@ -73,6 +73,7 @@ export async function GET(
       // Try embed scraping as fallback for any non-403 error
       const embedData = await getPlaylistFromEmbed(id);
       if (embedData) {
+        const trackMeta = await getTracksInfo(embedData.tracks.map((t) => t.id));
         return NextResponse.json({
           playlist: {
             id,
@@ -83,14 +84,18 @@ export async function GET(
             url: `https://open.spotify.com/playlist/${id}`,
             followers: 0,
           },
-          tracks: embedData.tracks.map((t) => ({
-            id: t.id,
-            name: t.name,
-            artists: t.artists,
-            album: "",
-            duration_ms: t.duration_ms,
-            url: t.url,
-          })),
+          tracks: embedData.tracks.map((t) => {
+            const meta = trackMeta.get(t.id);
+            return {
+              id: t.id,
+              name: t.name,
+              artists: t.artists,
+              album: meta?.album ?? "",
+              image: meta?.image,
+              duration_ms: t.duration_ms,
+              url: t.url,
+            };
+          }),
           total: embedData.tracks.length,
           tracksAvailable: embedData.tracks.length > 0,
         });
@@ -107,14 +112,19 @@ export async function GET(
     if (!tracksAvailable) {
       const embedData = await getPlaylistFromEmbed(id);
       if (embedData && embedData.tracks.length > 0) {
-        const embedTracks = embedData.tracks.map((t) => ({
-          id: t.id,
-          name: t.name,
-          artists: t.artists,
-          album: "",
-          duration_ms: t.duration_ms,
-          url: t.url,
-        }));
+        const trackMeta = await getTracksInfo(embedData.tracks.map((t) => t.id));
+        const embedTracks = embedData.tracks.map((t) => {
+          const meta = trackMeta.get(t.id);
+          return {
+            id: t.id,
+            name: t.name,
+            artists: t.artists,
+            album: meta?.album ?? "",
+            image: meta?.image,
+            duration_ms: t.duration_ms,
+            url: t.url,
+          };
+        });
 
         const images = p?.images as Array<{ url: string }> | undefined;
         const owner = p?.owner as { display_name: string } | undefined;
