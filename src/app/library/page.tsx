@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import AppShell from "@/components/app-shell";
 
-type SavedPlaylist = { id: string; name: string; image?: string; tracks: number; owner: string };
+type SavedPlaylist = { id: string; spotifyId?: string; source?: string; name: string; image?: string; tracks: number; owner: string };
 
 function extractPlaylistId(input: string): string | null {
   const trimmed = input.trim();
@@ -112,12 +112,12 @@ export default function LibraryPage() {
     }
   };
 
-  const handleRemove = async (spotifyId: string) => {
-    setPlaylists(playlists.filter((p) => p.id !== spotifyId));
+  const handleRemove = async (id: string) => {
+    setPlaylists(playlists.filter((p) => p.id !== id));
     await fetch("/api/library", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ spotifyId }),
+      body: JSON.stringify({ id }),
     });
   };
 
@@ -153,7 +153,7 @@ export default function LibraryPage() {
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
             {playlists.map((p) => (
               <div key={p.id} className="group relative">
-                <Link href={`/playlist/${p.id}`}>
+                <Link href={`/playlist/${p.spotifyId || p.id}`}>
                   <div className="aspect-square overflow-hidden rounded-lg bg-surface">
                     {p.image ? (
                       <img
