@@ -73,16 +73,23 @@ export default function NowPlayingSidebar() {
     (s) => !desktopKeys.has(`${s.track}|${s.artist}|${s.app ?? ""}`)
   );
 
+  const serverByKey = new Map(
+    playing.map((s) => [`${s.track}|${s.artist}`, s])
+  );
+
   const allSessions = [
-    ...desktopSessions.map((s) => ({
-      track: s.track,
-      artist: s.artist,
-      album: s.album,
-      image: null as string | null,
-      app: s.app,
-      device: "This device" as string | null,
-      source: undefined as string | undefined,
-    })),
+    ...desktopSessions.map((s) => {
+      const server = serverByKey.get(`${s.track}|${s.artist}`);
+      return {
+        track: s.track,
+        artist: s.artist,
+        album: s.album,
+        image: server?.image ?? null,
+        app: s.app,
+        device: "This device" as string | null,
+        source: undefined as string | undefined,
+      };
+    }),
     ...serverOnly.map((s) => ({
       track: s.track,
       artist: s.artist,
