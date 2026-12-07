@@ -73,6 +73,7 @@ export async function POST(req: NextRequest) {
           image: p.image ?? null,
           tracks: p.tracks,
           owner: p.owner,
+          source: "spotify",
         },
       })
     )
