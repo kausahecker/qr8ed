@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import Link from "next/link";
+import { useState, useEffect } from "react";
 import NowPlayingSidebar from "@/components/now-playing-bar";
 
 type SidebarProps = {
@@ -12,6 +13,11 @@ type SidebarProps = {
 
 export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab }: SidebarProps) {
   const pathname = usePathname();
+  const [isDesktop, setIsDesktop] = useState(false);
+
+  useEffect(() => {
+    setIsDesktop(!!window.deviceConnector);
+  }, []);
   const isPlaylistPage = pathname.startsWith("/playlist/");
 
   const currentTab = activeTab ?? (pathname === "/discover" ? "discover" : pathname === "/connections" ? "connections" : pathname === "/friends" ? "friends" : pathname === "/download" ? "download" : pathname === "/library" || isPlaylistPage ? "library" : pathname === "/" ? "home" : "");
@@ -91,15 +97,27 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab }: Side
             Connections
           </Link>
 
-          <Link
-            href="/download"
-            className={`flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors ${currentTab === "download" ? "bg-surface text-foreground" : "text-muted hover:bg-surface-hover hover:text-foreground"}`}
-          >
-            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-            </svg>
-            Get the App
-          </Link>
+          {isDesktop ? (
+            <button
+              onClick={() => window.open(window.location.href, "_blank")}
+              className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors text-muted hover:bg-surface-hover hover:text-foreground w-full text-left"
+            >
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+              </svg>
+              Open in Browser
+            </button>
+          ) : (
+            <Link
+              href="/download"
+              className={`flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors ${currentTab === "download" ? "bg-surface text-foreground" : "text-muted hover:bg-surface-hover hover:text-foreground"}`}
+            >
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+              </svg>
+              Get the App
+            </Link>
+          )}
         </nav>
         <NowPlayingSidebar />
       </aside>
