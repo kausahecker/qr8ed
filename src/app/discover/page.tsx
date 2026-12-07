@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import AppShell from "@/components/app-shell";
 
 type Track = {
@@ -19,7 +20,8 @@ type Album = {
 };
 
 export default function DiscoverPage() {
-  const [discoverQuery, setDiscoverQuery] = useState("");
+  const searchParams = useSearchParams();
+  const [discoverQuery, setDiscoverQuery] = useState(searchParams.get("q") ?? "");
   const [searchResults, setSearchResults] = useState<Track[]>([]);
   const [searchArtists, setSearchArtists] = useState<Artist[]>([]);
   const [searchAlbums, setSearchAlbums] = useState<Album[]>([]);

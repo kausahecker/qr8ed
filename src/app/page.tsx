@@ -82,26 +82,48 @@ export default function Home() {
                     key={h.id}
                     className="flex items-center gap-3 px-4 py-3"
                   >
-                    {h.image ? (
-                      <img
-                        src={h.image}
-                        alt=""
-                        className="h-9 w-9 rounded object-cover shrink-0"
-                      />
-                    ) : (
-                      <div className="flex h-9 w-9 items-center justify-center rounded bg-accent/10 shrink-0">
-                        <svg className="h-4 w-4 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
-                        </svg>
-                      </div>
-                    )}
+                    <Link href={`/discover?q=${encodeURIComponent(h.track + " " + h.artist)}`} className="shrink-0">
+                      {h.image ? (
+                        <img
+                          src={h.image}
+                          alt=""
+                          className="h-9 w-9 rounded object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-9 w-9 items-center justify-center rounded bg-accent/10">
+                          <svg className="h-4 w-4 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
+                          </svg>
+                        </div>
+                      )}
+                    </Link>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium truncate">
-                        {h.track}
+                        <Link
+                          href={`/discover?q=${encodeURIComponent(h.track + " " + h.artist)}`}
+                          className="hover:text-accent transition-colors"
+                        >
+                          {h.track}
+                        </Link>
                       </p>
                       <p className="text-xs text-muted truncate">
-                        {h.artist}
-                        {h.album && h.album.toLowerCase() !== h.track.toLowerCase() && ` — ${h.album}`}
+                        <Link
+                          href={`/discover?q=${encodeURIComponent(h.artist)}`}
+                          className="hover:text-accent transition-colors"
+                        >
+                          {h.artist}
+                        </Link>
+                        {h.album && h.album.toLowerCase() !== h.track.toLowerCase() && (
+                          <>
+                            {" — "}
+                            <Link
+                              href={`/discover?q=${encodeURIComponent(h.album + " " + h.artist)}`}
+                              className="hover:text-accent transition-colors"
+                            >
+                              {h.album}
+                            </Link>
+                          </>
+                        )}
                       </p>
                     </div>
                     <div className="ml-4 shrink-0 text-right">
