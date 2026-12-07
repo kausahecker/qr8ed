@@ -153,7 +153,7 @@ export default function LibraryPage() {
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
             {playlists.map((p) => (
               <div key={p.id} className="group relative">
-                <Link href={p.source === "spotify" && p.spotifyId ? `/playlist/${p.spotifyId}` : `/playlist/${p.id}?source=${p.source || "custom"}`}>
+                <Link href={p.spotifyId && !p.spotifyId.startsWith("local_") ? `/playlist/${p.spotifyId}` : `/playlist/${p.id}?source=${p.source || "custom"}`}>
                   <div className="aspect-square overflow-hidden rounded-lg bg-surface">
                     {p.image ? (
                       <img

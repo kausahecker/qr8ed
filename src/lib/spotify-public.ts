@@ -56,3 +56,77 @@ export async function getTrackInfo(trackId: string) {
   if (!res.ok) return null;
   return res.json();
 }
+
+export type EmbedTrack = {
+  id: string;
+  name: string;
+  artists: string;
+  duration_ms: number;
+  uri: string;
+  url: string;
+};
+
+export type EmbedPlaylistData = {
+  name: string;
+  description: string;
+  image?: string;
+  owner: string;
+  tracks: EmbedTrack[];
+  uri: string;
+};
+
+export async function getPlaylistFromEmbed(playlistId: string): Promise<EmbedPlaylistData | null> {
+  const res = await fetch(`https://open.spotify.com/embed/playlist/${playlistId}`, {
+    headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
+    cache: "no-store",
+  });
+  if (!res.ok) return null;
+
+  const html = await res.text();
+  const match = html.match(/__NEXT_DATA__[^>]*>(\{.+?\})\s*<\/script>/);
+  if (!match) return null;
+
+  const data = JSON.parse(match[1]) as {
+    props: {
+      pageProps: {
+        state: {
+          data: {
+            entity: {
+              name: string;
+              subtitle: string;
+              coverArt?: { sources: { url: string }[] };
+              trackList: {
+                uri: string;
+                title: string;
+                subtitle: string;
+                duration: number;
+              }[];
+            };
+          };
+        };
+      };
+    };
+  };
+
+  const entity = data.props?.pageProps?.state?.data?.entity;
+  if (!entity) return null;
+
+  return {
+    name: entity.name,
+    description: "",
+    image: entity.coverArt?.sources?.[0]?.url,
+    owner: entity.subtitle ?? "",
+    uri: `spotify:playlist:${playlistId}`,
+    tracks: (entity.trackList ?? []).map((t) => {
+      const trackId = t.uri.split(":").pop() ?? "";
+      return {
+        id: trackId,
+        name: t.title,
+        artists: t.subtitle.replace(/ /g, " "),
+        duration_ms: t.duration,
+        uri: t.uri,
+        url: `https://open.spotify.com/track/${trackId}`,
+      };
+    }),
+  };
+}

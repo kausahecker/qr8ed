@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-helpers";
+import { getPlaylistFromEmbed } from "@/lib/spotify-public";
 
 export async function GET(
   _request: Request,
@@ -25,6 +26,37 @@ export async function GET(
     return NextResponse.json({ error: "Playlist not found" }, { status: 404 });
   }
 
+  let tracks = playlist.items.map((t) => ({
+    id: t.id,
+    name: t.trackName,
+    artists: t.artist,
+    album: t.album ?? "",
+    image: t.image,
+    duration_ms: t.duration,
+    url: t.url,
+    spotifyId: t.spotifyId,
+  }));
+
+  if (tracks.length === 0 && playlist.spotifyId && !playlist.spotifyId.startsWith("local_")) {
+    try {
+      const embedData = await getPlaylistFromEmbed(playlist.spotifyId);
+      if (embedData && embedData.tracks.length > 0) {
+        tracks = embedData.tracks.map((t) => ({
+          id: t.id,
+          name: t.name,
+          artists: t.artists,
+          album: "",
+          image: null as string | null,
+          duration_ms: t.duration_ms,
+          url: t.url,
+          spotifyId: t.id,
+        }));
+      }
+    } catch {
+      // Fall through with empty tracks
+    }
+  }
+
   return NextResponse.json({
     playlist: {
       id: playlist.id,
@@ -35,17 +67,8 @@ export async function GET(
       owner: playlist.user.name ?? "",
       tracks: playlist.tracks,
     },
-    tracks: playlist.items.map((t) => ({
-      id: t.id,
-      name: t.trackName,
-      artists: t.artist,
-      album: t.album ?? "",
-      image: t.image,
-      duration_ms: t.duration,
-      url: t.url,
-      spotifyId: t.spotifyId,
-    })),
-    total: playlist.items.length,
+    tracks,
+    total: tracks.length,
   });
 }
 

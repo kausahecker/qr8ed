@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getClientToken } from "@/lib/spotify-public";
+import { getClientToken, getPlaylistFromEmbed } from "@/lib/spotify-public";
 
 type Track = {
   id: string;
@@ -66,17 +66,85 @@ export async function GET(
   }
 
   const extracted = extractTracks(trackItems);
-  const tracksAvailable = extracted.length > 0;
+  let tracksAvailable = extracted.length > 0;
 
   if (offset === 0 && playlistRes) {
-    if (!playlistRes.ok) {
+    if (!playlistRes.ok && playlistRes.status !== 403) {
+      // Try embed scraping as fallback for any non-403 error
+      const embedData = await getPlaylistFromEmbed(id);
+      if (embedData) {
+        return NextResponse.json({
+          playlist: {
+            id,
+            name: embedData.name,
+            description: embedData.description,
+            image: embedData.image,
+            owner: embedData.owner,
+            url: `https://open.spotify.com/playlist/${id}`,
+            followers: 0,
+          },
+          tracks: embedData.tracks.map((t) => ({
+            id: t.id,
+            name: t.name,
+            artists: t.artists,
+            album: "",
+            duration_ms: t.duration_ms,
+            url: t.url,
+          })),
+          total: embedData.tracks.length,
+          tracksAvailable: embedData.tracks.length > 0,
+        });
+      }
       return NextResponse.json(
         { error: "Failed to fetch playlist", status: playlistRes.status },
         { status: playlistRes.status }
       );
     }
 
-    const p = await playlistRes.json() as Record<string, unknown>;
+    const p = playlistRes.ok ? await playlistRes.json() as Record<string, unknown> : null;
+
+    // If API returned data but no tracks (403 on tracks endpoint), use embed scraping
+    if (!tracksAvailable) {
+      const embedData = await getPlaylistFromEmbed(id);
+      if (embedData && embedData.tracks.length > 0) {
+        const embedTracks = embedData.tracks.map((t) => ({
+          id: t.id,
+          name: t.name,
+          artists: t.artists,
+          album: "",
+          duration_ms: t.duration_ms,
+          url: t.url,
+        }));
+
+        const images = p?.images as Array<{ url: string }> | undefined;
+        const owner = p?.owner as { display_name: string } | undefined;
+        const urls = p?.external_urls as { spotify: string } | undefined;
+        const followers = p?.followers as { total: number } | undefined;
+
+        return NextResponse.json({
+          playlist: {
+            id: p?.id ?? id,
+            name: p?.name ?? embedData.name,
+            description: p?.description ?? embedData.description,
+            image: images?.[0]?.url ?? embedData.image,
+            owner: owner?.display_name ?? embedData.owner,
+            url: urls?.spotify ?? `https://open.spotify.com/playlist/${id}`,
+            followers: followers?.total ?? 0,
+          },
+          tracks: embedTracks,
+          total: embedTracks.length,
+          tracksAvailable: true,
+        });
+      }
+    }
+
+    if (!p) {
+      return NextResponse.json(
+        { error: "Failed to fetch playlist" },
+        { status: 404 }
+      );
+    }
+
     const images = p.images as Array<{ url: string }> | undefined;
     const owner = p.owner as { display_name: string } | undefined;
     const urls = p.external_urls as { spotify: string } | undefined;
@@ -98,5 +166,7 @@ export async function GET(
     });
   }
 
+  // For paginated requests (offset > 0), embed doesn't support pagination
+  // but all tracks come in one shot from embed, so this case is rare
   return NextResponse.json({ tracks: extracted, total });
 }
