@@ -294,54 +294,65 @@ export default function PlaylistContent() {
             </div>
           )}
 
-          {/* Add track search panel */}
+          {/* Add track modal */}
           {showAddTrack && isCustomResolved && (
-            <div className="mx-4 sm:mx-6 mb-4 rounded-xl border border-border bg-surface p-4">
-              <div className="flex items-center gap-2 mb-3">
-                <input
-                  type="text"
-                  placeholder="Search for songs to add..."
-                  value={searchQuery}
-                  onChange={(e) => handleSearch(e.target.value)}
-                  autoFocus
-                  className="flex-1 rounded-lg border border-border bg-background py-2 px-3 text-sm text-foreground placeholder:text-muted outline-none transition-colors focus:border-accent"
-                />
-                <button onClick={() => { setShowAddTrack(false); setSearchQuery(""); setSearchResults([]); }} className="text-muted hover:text-foreground transition-colors p-2">
-                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
-                </button>
-              </div>
-              {searching && (
-                <div className="flex justify-center py-4">
-                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-muted border-t-accent" />
+            <div className="fixed inset-0 z-50 flex items-center justify-center">
+              <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => { setShowAddTrack(false); setSearchQuery(""); setSearchResults([]); }} />
+              <div className="relative z-10 w-full max-w-lg mx-4 rounded-xl border border-border bg-surface shadow-2xl">
+                <div className="flex items-center justify-between p-4 border-b border-border">
+                  <h3 className="text-sm font-semibold">Add Tracks</h3>
+                  <button onClick={() => { setShowAddTrack(false); setSearchQuery(""); setSearchResults([]); }} className="text-muted hover:text-foreground transition-colors p-1 rounded-md hover:bg-surface-hover">
+                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                  </button>
                 </div>
-              )}
-              {searchResults.length > 0 && (
-                <div className="max-h-64 overflow-y-auto space-y-1">
-                  {searchResults.map((t) => (
-                    <div key={t.id} className="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-background transition-colors">
-                      {t.image && <img src={t.image} alt="" className="h-10 w-10 rounded shrink-0" />}
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">{t.name}</p>
-                        <p className="truncate text-xs text-muted">{t.artists}</p>
-                      </div>
-                      <button
-                        onClick={() => handleAddTrack(t)}
-                        disabled={addingTrack === t.id || tracks.some((existing) => existing.spotifyId === t.spotifyId)}
-                        className="shrink-0 rounded-full border border-accent/30 p-1.5 text-accent transition-colors hover:bg-accent/10 disabled:opacity-30"
-                      >
-                        {tracks.some((existing) => existing.spotifyId === t.spotifyId) ? (
-                          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
-                        ) : (
-                          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
-                        )}
-                      </button>
+                <div className="p-4">
+                  <input
+                    type="text"
+                    placeholder="Search for songs to add..."
+                    value={searchQuery}
+                    onChange={(e) => handleSearch(e.target.value)}
+                    autoFocus
+                    className="w-full rounded-lg border border-border bg-background py-2.5 px-3 text-sm text-foreground placeholder:text-muted outline-none transition-colors focus:border-accent"
+                  />
+                </div>
+                <div className="px-4 pb-4">
+                  {searching && (
+                    <div className="flex justify-center py-8">
+                      <div className="h-5 w-5 animate-spin rounded-full border-2 border-muted border-t-accent" />
                     </div>
-                  ))}
+                  )}
+                  {searchResults.length > 0 && (
+                    <div className="max-h-80 overflow-y-auto space-y-0.5">
+                      {searchResults.map((t) => (
+                        <div key={t.id} className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-background transition-colors">
+                          {t.image && <img src={t.image} alt="" className="h-10 w-10 rounded shrink-0" />}
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium">{t.name}</p>
+                            <p className="truncate text-xs text-muted">{t.artists}</p>
+                          </div>
+                          <button
+                            onClick={() => handleAddTrack(t)}
+                            disabled={addingTrack === t.id || tracks.some((existing) => existing.spotifyId === t.spotifyId)}
+                            className="shrink-0 rounded-full border border-accent/30 p-1.5 text-accent transition-colors hover:bg-accent/10 disabled:opacity-30"
+                          >
+                            {tracks.some((existing) => existing.spotifyId === t.spotifyId) ? (
+                              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
+                            ) : (
+                              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                            )}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {!searchQuery && !searching && searchResults.length === 0 && (
+                    <p className="text-xs text-muted text-center py-8">Search Spotify to find songs to add to this playlist</p>
+                  )}
+                  {searchQuery && !searching && searchResults.length === 0 && (
+                    <p className="text-xs text-muted text-center py-8">No results found</p>
+                  )}
                 </div>
-              )}
-              {searchQuery && !searching && searchResults.length === 0 && (
-                <p className="text-xs text-muted text-center py-4">No results found</p>
-              )}
+              </div>
             </div>
           )}
 
