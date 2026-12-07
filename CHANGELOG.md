@@ -43,14 +43,14 @@ Each entry notes which clients it applies to: **Web** (qr8ed.com) and/or **Windo
   - Friend requests (send/accept/decline)
   - Activity feed
   - User search
-- **Scrobbling system** — *Web, Windows*
+- **Scrobbling system** — *Windows*
   - Scrobble API and API key auth
-  - Scrobbler API key management on Connections page
+  - Scrobbler API key management on Connections page (*Web*)
 - **Device Connector** — *Windows*
   - Electron desktop app with built-in scrobbler
   - System tray integration
   - Windows installer (NSIS) with desktop/start menu shortcuts
-  - Download page on web for v1.0.0 release
+  - Download page on web for v1.0.0 release (*Web*)
 - **Database** — *Web*
   - Prisma + Neon Postgres for users, playlists, tracks, friends
   - HTTP neon() driver (replaced WebSocket pool)
