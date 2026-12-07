@@ -1,6 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-helpers";
+import { searchPublic } from "@/lib/spotify-public";
+
+async function fetchAlbumArt(track: string, artist: string): Promise<string | null> {
+  try {
+    const result = await searchPublic(`track:${track} artist:${artist}`, "track");
+    const item = result?.tracks?.items?.[0];
+    const images = item?.album?.images;
+    if (!images?.length) return null;
+    return images[images.length > 1 ? 1 : 0]?.url ?? null;
+  } catch {
+    return null;
+  }
+}
 
 export async function POST(request: NextRequest) {
   const user = await getAuthUser();
@@ -32,12 +45,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ status: "duplicate_skipped" }, { status: 200 });
   }
 
+  const image = await fetchAlbumArt(body.track, body.artist);
+
   const scrobble = await prisma.scrobble.create({
     data: {
       userId: user.id,
       track: body.track,
       artist: body.artist,
       album: body.album ?? null,
+      image,
       timestamp,
       source: body.source ?? "scrobbler",
       device: body.device ?? null,

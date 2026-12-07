@@ -43,11 +43,11 @@ Each entry notes which clients it applies to: **Web** (qr8ed.com) and/or **Windo
   - Friend requests (send/accept/decline)
   - Activity feed
   - User search
-- **Scrobbling** — *Windows*
-  - Auto-detects playing media and scrobbles on launch
+- **Activity tracking** — *Windows*
+  - Auto-detects playing media and tracks on launch
   - Bundled into Device Connector (no separate setup)
 - **Device Connector** — *Windows*
-  - Electron desktop app with built-in scrobbler
+  - Electron desktop app with built-in activity tracker
   - System tray integration
   - Windows installer (NSIS) with desktop/start menu shortcuts
   - Download page on web for v1.0.0 release (*Web*)
@@ -62,4 +62,4 @@ Each entry notes which clients it applies to: **Web** (qr8ed.com) and/or **Windo
 - Steam connection
 - Trakt integration
 - Recommendation engine (replaced by recently played)
-- Scrobbler API keys (Device Connector uses session auth directly)
+- API keys (Device Connector uses session auth directly)

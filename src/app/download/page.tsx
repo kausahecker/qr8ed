@@ -14,7 +14,7 @@ export default function DownloadPage() {
           </h1>
           <p className="text-muted text-sm sm:text-base max-w-md mx-auto">
             The full qr8ed experience as a desktop app — with built-in
-            scrobbling that detects what you&apos;re playing automatically.
+            activity tracking that detects what you&apos;re playing automatically.
           </p>
         </div>
 
@@ -66,7 +66,7 @@ export default function DownloadPage() {
                   </svg>
                 </div>
                 <div>
-                  <p className="text-sm font-medium">Auto-scrobbling</p>
+                  <p className="text-sm font-medium">Auto-tracking</p>
                   <p className="text-xs text-muted">Detects music from Spotify, YouTube, VLC — anything playing on your PC</p>
                 </div>
               </li>
@@ -100,7 +100,7 @@ export default function DownloadPage() {
             <ol className="space-y-2 text-sm text-muted list-decimal list-inside">
               <li>Download and install the app</li>
               <li>Sign in with your Google account</li>
-              <li>Play music on any app — it scrobbles automatically</li>
+              <li>Play music on any app — it tracks automatically</li>
             </ol>
           </div>
         </div>

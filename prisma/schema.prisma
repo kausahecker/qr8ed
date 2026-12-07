@@ -74,6 +74,7 @@ model Scrobble {
   track     String
   artist    String
   album     String?
+  image     String?
   timestamp DateTime @default(now())
   source    String   @default("scrobbler")
   device    String?

@@ -21,7 +21,7 @@ export default function ConnectionsPage() {
                 </div>
                 <div>
                   <p className="text-sm font-medium">qr8ed for Windows</p>
-                  <p className="text-xs text-muted">Desktop app with built-in scrobbler</p>
+                  <p className="text-xs text-muted">Desktop app with activity tracking</p>
                 </div>
               </div>
               <span className="rounded-lg border border-accent/30 px-3 py-1.5 text-xs font-medium text-accent transition-colors group-hover:bg-accent/10">
@@ -29,7 +29,7 @@ export default function ConnectionsPage() {
               </span>
             </div>
             <p className="text-xs text-muted">
-              Get the full qr8ed experience as a desktop app. Auto-detects what you&apos;re playing and scrobbles automatically — just sign in.
+              Get the full qr8ed experience as a desktop app. Auto-detects what you&apos;re playing and tracks it automatically — just sign in.
             </p>
           </a>
         </div>
