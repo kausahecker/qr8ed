@@ -4,6 +4,19 @@ const Store = require("electron-store");
 const { Scrobbler } = require("./scrobbler");
 
 const WEB_URL = "https://qr8ed.vercel.app";
+
+function toSpotifyUri(url) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname !== "open.spotify.com") return null;
+    const parts = parsed.pathname.split("/").filter(Boolean);
+    if (parts.length >= 2) {
+      return `spotify:${parts[0]}:${parts[1]}`;
+    }
+  } catch {}
+  return null;
+}
+
 const store = new Store();
 let mainWindow = null;
 let tray = null;
@@ -32,8 +45,16 @@ function createWindow() {
     if (url.startsWith("https://accounts.google.com") || url.includes("oauth")) {
       return { action: "allow" };
     }
-    shell.openExternal(url);
+    shell.openExternal(toSpotifyUri(url) ?? url);
     return { action: "deny" };
+  });
+
+  mainWindow.webContents.on("will-navigate", (e, url) => {
+    const parsed = new URL(url);
+    if (parsed.hostname === "open.spotify.com") {
+      e.preventDefault();
+      shell.openExternal(toSpotifyUri(url) ?? url);
+    }
   });
 
   mainWindow.webContents.on("did-finish-load", () => {
