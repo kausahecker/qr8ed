@@ -1,7 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { NextResponse } from "next/server";
-import { getSpotifyToken, applyTokenCookies } from "@/lib/spotify";
+import { getClientToken } from "@/lib/spotify-public";
 
 export async function GET(
   _request: Request,
@@ -12,30 +12,22 @@ export async function GET(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const token = await getSpotifyToken();
-  if (token.error) {
-    return NextResponse.json({ error: "not_linked" }, { status: 401 });
-  }
-
+  const token = await getClientToken();
   const { id } = await params;
+
   const res = await fetch(
     `https://api.spotify.com/v1/artists/${id}/top-tracks?market=US`,
     {
-      headers: { Authorization: `Bearer ${token.accessToken}` },
+      headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     }
   );
 
   if (!res.ok) {
-    const errText = await res.text();
-    console.error("Spotify top-tracks error:", res.status, errText);
-    const response = NextResponse.json({ tracks: [], error: `Spotify ${res.status}` });
-    if (token.refreshed) applyTokenCookies(response, token.refreshed);
-    return response;
+    return NextResponse.json({ tracks: [] });
   }
 
   const data = await res.json();
-  console.log("Spotify top-tracks response keys:", Object.keys(data), "track count:", data.tracks?.length ?? 0);
   const tracks = (data.tracks ?? []).map(
     (t: {
       id: string;
@@ -55,7 +47,5 @@ export async function GET(
     })
   );
 
-  const response = NextResponse.json({ tracks });
-  if (token.refreshed) applyTokenCookies(response, token.refreshed);
-  return response;
+  return NextResponse.json({ tracks });
 }

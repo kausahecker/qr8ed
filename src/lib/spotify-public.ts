@@ -1,6 +1,6 @@
 let cachedToken: { token: string; expiresAt: number } | null = null;
 
-async function getClientToken(): Promise<string> {
+export async function getClientToken(): Promise<string> {
   if (cachedToken && Date.now() < cachedToken.expiresAt) {
     return cachedToken.token;
   }

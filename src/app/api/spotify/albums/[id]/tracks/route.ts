@@ -1,7 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { NextResponse } from "next/server";
-import { getSpotifyToken, applyTokenCookies } from "@/lib/spotify";
+import { getClientToken } from "@/lib/spotify-public";
 
 export async function GET(
   _request: Request,
@@ -12,22 +12,16 @@ export async function GET(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const token = await getSpotifyToken();
-  if (token.error) {
-    return NextResponse.json({ error: "not_linked" }, { status: 401 });
-  }
-
+  const token = await getClientToken();
   const { id } = await params;
 
   const albumRes = await fetch(`https://api.spotify.com/v1/albums/${id}`, {
-    headers: { Authorization: `Bearer ${token.accessToken}` },
+    headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
   });
 
   if (!albumRes.ok) {
-    const response = NextResponse.json({ tracks: [], album: null });
-    if (token.refreshed) applyTokenCookies(response, token.refreshed);
-    return response;
+    return NextResponse.json({ tracks: [], album: null });
   }
 
   const album = await albumRes.json();
@@ -52,7 +46,7 @@ export async function GET(
     })
   );
 
-  const response = NextResponse.json({
+  return NextResponse.json({
     tracks,
     album: {
       id: album.id,
@@ -61,6 +55,4 @@ export async function GET(
       artist: album.artists?.map((a: { name: string }) => a.name).join(", "),
     },
   });
-  if (token.refreshed) applyTokenCookies(response, token.refreshed);
-  return response;
 }

@@ -118,7 +118,6 @@ export default function FriendsPage() {
 
   return (
     <AppShell>
-      {() => (
         <div className="p-4 sm:p-6">
           <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-baseline gap-3">
@@ -232,7 +231,6 @@ export default function FriendsPage() {
             <RequestsTab pending={pending} actionLoading={actionLoading} onRespond={respond} />
           )}
         </div>
-      )}
     </AppShell>
   );
 }

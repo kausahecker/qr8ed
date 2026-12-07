@@ -1,7 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { NextResponse } from "next/server";
-import { getSpotifyToken, applyTokenCookies } from "@/lib/spotify";
+import { getClientToken } from "@/lib/spotify-public";
 
 type Track = {
   id: string;
@@ -44,32 +44,25 @@ export async function GET(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const token = await getSpotifyToken();
-  if (token.error) {
-    return NextResponse.json({ error: "Spotify not linked" }, { status: 400 });
-  }
-  const accessToken = token.accessToken;
-
+  const token = await getClientToken();
   const { id } = await params;
   const { searchParams } = new URL(request.url);
   const offset = Math.max(0, parseInt(searchParams.get("offset") ?? "0", 10) || 0);
   const limit = Math.min(100, Math.max(1, parseInt(searchParams.get("limit") ?? "50", 10) || 50));
 
-  // Fetch playlist metadata and tracks in parallel
   const [playlistRes, tracksRes] = await Promise.all([
     offset === 0
       ? fetch(`https://api.spotify.com/v1/playlists/${id}`, {
-          headers: { Authorization: `Bearer ${accessToken}` },
+          headers: { Authorization: `Bearer ${token}` },
           cache: "no-store",
         })
       : null,
     fetch(
       `https://api.spotify.com/v1/playlists/${id}/tracks?offset=${offset}&limit=${limit}`,
-      { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
+      { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }
     ),
   ]);
 
-  // Always get tracks from the dedicated /tracks endpoint
   let trackItems: Array<Record<string, unknown>> = [];
   let total = 0;
 
@@ -77,17 +70,6 @@ export async function GET(
     const tracksData = await tracksRes.json() as { total: number; items: Array<Record<string, unknown>> };
     trackItems = tracksData.items ?? [];
     total = tracksData.total;
-  } else {
-    // Try /items as fallback
-    const itemsRes = await fetch(
-      `https://api.spotify.com/v1/playlists/${id}/items?offset=${offset}&limit=${limit}`,
-      { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
-    );
-    if (itemsRes.ok) {
-      const itemsData = await itemsRes.json() as { total: number; items: Array<Record<string, unknown>> };
-      trackItems = itemsData.items ?? [];
-      total = itemsData.total;
-    }
   }
 
   const extracted = extractTracks(trackItems);
@@ -95,13 +77,10 @@ export async function GET(
 
   if (offset === 0 && playlistRes) {
     if (!playlistRes.ok) {
-      const errBody = await playlistRes.text().catch(() => "");
-      const response = NextResponse.json(
-        { error: "Failed to fetch playlist", status: playlistRes.status, detail: errBody },
+      return NextResponse.json(
+        { error: "Failed to fetch playlist", status: playlistRes.status },
         { status: playlistRes.status }
       );
-      if (token.refreshed) applyTokenCookies(response, token.refreshed);
-      return response;
     }
 
     const p = await playlistRes.json() as Record<string, unknown>;
@@ -110,7 +89,7 @@ export async function GET(
     const urls = p.external_urls as { spotify: string } | undefined;
     const followers = p.followers as { total: number } | undefined;
 
-    const result = {
+    return NextResponse.json({
       playlist: {
         id: p.id,
         name: p.name,
@@ -123,19 +102,8 @@ export async function GET(
       tracks: extracted,
       total,
       tracksAvailable,
-    };
-
-    const response = NextResponse.json(result);
-    if (token.refreshed) applyTokenCookies(response, token.refreshed);
-    return response;
+    });
   }
 
-  const result = {
-    tracks: extracted,
-    total,
-  };
-
-  const response = NextResponse.json(result);
-  if (token.refreshed) applyTokenCookies(response, token.refreshed);
-  return response;
+  return NextResponse.json({ tracks: extracted, total });
 }

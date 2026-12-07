@@ -1,7 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
-import { getSpotifyToken, applyTokenCookies } from "@/lib/spotify";
+import { getClientToken } from "@/lib/spotify-public";
 
 export async function GET(request: NextRequest) {
   const session = await getServerSession(authOptions);
@@ -14,15 +14,11 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ tracks: [], artists: [], albums: [] });
   }
 
-  const token = await getSpotifyToken();
-  if (token.error) {
-    return NextResponse.json({ error: "not_linked" }, { status: 401 });
-  }
-
+  const token = await getClientToken();
   const url = `https://api.spotify.com/v1/search?q=${encodeURIComponent(q)}&type=track,artist,album&limit=10`;
 
   const res = await fetch(url, {
-    headers: { Authorization: `Bearer ${token.accessToken}` },
+    headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
   });
 
@@ -85,7 +81,5 @@ export async function GET(request: NextRequest) {
     url: a.external_urls?.spotify,
   }));
 
-  const response = NextResponse.json({ tracks, artists, albums });
-  if (token.refreshed) applyTokenCookies(response, token.refreshed);
-  return response;
+  return NextResponse.json({ tracks, artists, albums });
 }
