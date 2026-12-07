@@ -11,13 +11,28 @@ model User {
   email         String         @unique
   name          String?
   image           String?
-  spotifyUsername  String?
   createdAt       DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
   sentRequests     Friendship[] @relation("FriendshipSender")
   receivedRequests Friendship[] @relation("FriendshipReceiver")
   scrobbles     Scrobble[]
   apiKeys       ApiKey[]
+  playlists     Playlist[]
+}
+
+model Playlist {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  spotifyId  String
+  name       String
+  image      String?
+  tracks     Int      @default(0)
+  owner      String   @default("")
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, spotifyId])
+  @@index([userId])
 }
 
 model Friendship {

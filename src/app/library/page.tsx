@@ -20,26 +20,21 @@ function extractPlaylistIds(input: string): string[] {
   return [...ids];
 }
 
-const STORAGE_KEY = "qr8ed_library";
-
 export default function LibraryPage() {
   const [playlists, setPlaylists] = useState<SavedPlaylist[]>([]);
+  const [loading, setLoading] = useState(true);
   const [input, setInput] = useState("");
   const [adding, setAdding] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) setPlaylists(JSON.parse(stored));
-    } catch {}
+    fetch("/api/library")
+      .then((r) => r.json())
+      .then((d) => setPlaylists(d.playlists ?? []))
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
-
-  const save = (list: SavedPlaylist[]) => {
-    setPlaylists(list);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-  };
 
   const handleAdd = async () => {
     setError(null);
@@ -56,34 +51,51 @@ export default function LibraryPage() {
       return;
     }
     setAdding(true);
+    const toSave: { spotifyId: string; name: string; image?: string; tracks: number; owner: string }[] = [];
     const added: SavedPlaylist[] = [];
     let failed = 0;
+
     for (let i = 0; i < newIds.length; i++) {
-      setProgress(`Adding ${i + 1} of ${newIds.length}...`);
+      setProgress(`Fetching ${i + 1} of ${newIds.length}...`);
       try {
         const res = await fetch(`/api/spotify/playlists/${newIds[i]}`);
         if (!res.ok) { failed++; continue; }
         const data = await res.json();
         const pl = data.playlist;
         if (!pl) { failed++; continue; }
+        const entry = { spotifyId: pl.id, name: pl.name, image: pl.image, tracks: data.total ?? 0, owner: pl.owner };
+        toSave.push(entry);
         added.push({ id: pl.id, name: pl.name, image: pl.image, tracks: data.total ?? 0, owner: pl.owner });
       } catch { failed++; }
     }
-    if (added.length > 0) {
-      save([...added, ...playlists]);
+
+    if (toSave.length > 0) {
+      setProgress("Saving...");
+      await fetch("/api/library", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ playlists: toSave }),
+      });
+      setPlaylists([...added, ...playlists]);
     }
+
     setInput("");
     setProgress(null);
     if (failed > 0 && added.length > 0) {
       setError(`Added ${added.length}, ${failed} failed (not public or not found)`);
-    } else if (failed > 0) {
+    } else if (failed > 0 && added.length === 0) {
       setError("Could not find those playlists. Make sure they're public.");
     }
     setAdding(false);
   };
 
-  const handleRemove = (id: string) => {
-    save(playlists.filter((p) => p.id !== id));
+  const handleRemove = async (spotifyId: string) => {
+    setPlaylists(playlists.filter((p) => p.id !== spotifyId));
+    await fetch("/api/library", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ spotifyId }),
+    });
   };
 
   return (
@@ -116,7 +128,11 @@ export default function LibraryPage() {
           </div>
         </div>
 
-        {playlists.length === 0 ? (
+        {loading ? (
+          <div className="flex justify-center py-16">
+            <div className="h-6 w-6 animate-spin rounded-full border-2 border-muted border-t-accent" />
+          </div>
+        ) : playlists.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-muted">
             <svg className="h-12 w-12 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1">
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
