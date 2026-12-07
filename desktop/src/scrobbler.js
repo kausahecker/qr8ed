@@ -2,9 +2,35 @@ const { execFile } = require("child_process");
 const https = require("https");
 const http = require("http");
 const path = require("path");
+const os = require("os");
 
 const POLL_INTERVAL = 5000;
 const MEDIA_SCRIPT = path.join(__dirname, "media-detect.ps1");
+
+const APP_NAMES = {
+  "spotify.exe": "Spotify",
+  "spotify": "Spotify",
+  "chrome.exe": "Chrome",
+  "msedge.exe": "Edge",
+  "firefox.exe": "Firefox",
+  "vlc.exe": "VLC",
+  "wmplayer.exe": "Windows Media Player",
+  "music.ui.exe": "Windows Media Player",
+  "foobar2000.exe": "foobar2000",
+  "itunes.exe": "iTunes",
+  "brave.exe": "Brave",
+  "opera.exe": "Opera",
+};
+
+function friendlyAppName(appId) {
+  if (!appId) return "Unknown";
+  const lower = appId.toLowerCase();
+  for (const [key, name] of Object.entries(APP_NAMES)) {
+    if (lower.includes(key)) return name;
+  }
+  const parts = appId.replace(/\.exe$/i, "").split(/[\\/.]/);
+  return parts[parts.length - 1] || "Unknown";
+}
 
 class Scrobbler {
   constructor(serverUrl, token, cookieName) {
@@ -13,10 +39,12 @@ class Scrobbler {
     this.cookieName = cookieName || "__Secure-next-auth.session-token";
     this.enabled = true;
     this.running = false;
-    this.lastTrackKey = null;
+    this.lastTrackKeys = new Map();
+    this.currentSessions = [];
     this.currentDisplay = "Nothing playing";
     this.onTrackChange = null;
     this._timer = null;
+    this.deviceName = os.hostname();
   }
 
   setToken(token, cookieName) {
@@ -43,24 +71,35 @@ class Scrobbler {
 
     if (this.enabled && this.token) {
       this._getNowPlaying()
-        .then((info) => {
-          if (info && info.track) {
-            const key = `${info.track}|${info.artist}`;
-            const display = `${info.track} — ${info.artist}`;
+        .then((sessions) => {
+          if (sessions && sessions.length > 0) {
+            this.currentSessions = sessions.map((s) => ({
+              track: s.track,
+              artist: s.artist,
+              album: s.album,
+              app: friendlyAppName(s.appId),
+            }));
 
-            if (key !== this.lastTrackKey) {
-              this.lastTrackKey = key;
-              this.currentDisplay = display;
-              if (this.onTrackChange) this.onTrackChange(display);
-              this._sendScrobble(info);
-            } else if (this.currentDisplay !== display) {
+            for (const s of sessions) {
+              const key = `${s.track}|${s.artist}`;
+              const app = friendlyAppName(s.appId);
+              if (!this.lastTrackKeys.has(app) || this.lastTrackKeys.get(app) !== key) {
+                this.lastTrackKeys.set(app, key);
+                this._sendScrobble(s);
+              }
+            }
+
+            const primary = sessions[0];
+            const display = `${primary.track} — ${primary.artist}`;
+            if (this.currentDisplay !== display) {
               this.currentDisplay = display;
               if (this.onTrackChange) this.onTrackChange(display);
             }
           } else {
-            if (this.currentDisplay !== "Nothing playing") {
+            if (this.currentSessions.length > 0 || this.currentDisplay !== "Nothing playing") {
+              this.currentSessions = [];
+              this.lastTrackKeys.clear();
               this.currentDisplay = "Nothing playing";
-              this.lastTrackKey = null;
               if (this.onTrackChange) this.onTrackChange("Nothing playing");
             }
           }
@@ -77,7 +116,7 @@ class Scrobbler {
   _getNowPlaying() {
     return new Promise((resolve) => {
       if (process.platform !== "win32") {
-        resolve(null);
+        resolve([]);
         return;
       }
 
@@ -87,18 +126,15 @@ class Scrobbler {
         { timeout: 8000, windowsHide: true },
         (err, stdout) => {
           if (err) {
-            resolve(null);
+            resolve([]);
             return;
           }
           try {
             const data = JSON.parse(stdout.trim());
-            if (data.track) {
-              resolve(data);
-            } else {
-              resolve(null);
-            }
+            const arr = Array.isArray(data) ? data : data.track ? [data] : [];
+            resolve(arr.filter((s) => s.track));
           } catch {
-            resolve(null);
+            resolve([]);
           }
         }
       );
@@ -108,11 +144,14 @@ class Scrobbler {
   _sendScrobble(info) {
     if (!this.token || !this.serverUrl) return;
 
+    const app = friendlyAppName(info.appId);
     const payload = JSON.stringify({
       track: info.track,
       artist: info.artist,
       album: info.album || undefined,
       source: "device-connector",
+      device: this.deviceName,
+      app,
     });
 
     const url = new URL(`${this.serverUrl}/api/scrobble`);

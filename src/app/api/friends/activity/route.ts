@@ -49,6 +49,8 @@ export async function GET() {
                 name: latestScrobble.track,
                 artist: latestScrobble.artist,
                 album: latestScrobble.album,
+                app: latestScrobble.app,
+                device: latestScrobble.device,
               },
             }
           : {

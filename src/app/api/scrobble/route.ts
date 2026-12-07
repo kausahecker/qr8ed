@@ -55,6 +55,8 @@ export async function POST(request: NextRequest) {
       album: body.album ?? null,
       timestamp,
       source: body.source ?? "scrobbler",
+      device: body.device ?? null,
+      app: body.app ?? null,
     },
   });
 

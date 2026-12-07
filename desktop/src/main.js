@@ -152,10 +152,11 @@ function startScrobbler() {
 }
 
 ipcMain.handle("get-scrobbler-status", () => {
-  if (!scrobbler) return { enabled: false, nowPlaying: "Nothing playing" };
+  if (!scrobbler) return { enabled: false, nowPlaying: "Nothing playing", sessions: [] };
   return {
     enabled: scrobbler.enabled,
     nowPlaying: scrobbler.currentDisplay,
+    sessions: scrobbler.currentSessions,
   };
 });
 
