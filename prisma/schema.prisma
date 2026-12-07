@@ -7,43 +7,62 @@ datasource db {
 }
 
 model User {
-  id            String         @id @default(cuid())
-  email         String         @unique
-  name          String?
-  image           String?
-  createdAt       DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  sentRequests     Friendship[] @relation("FriendshipSender")
+  id               String       @id @default(cuid())
+  email            String       @unique
+  name             String?
+  image            String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  apiKeys          ApiKey[]
   receivedRequests Friendship[] @relation("FriendshipReceiver")
-  scrobbles     Scrobble[]
-  apiKeys       ApiKey[]
-  playlists     Playlist[]
+  sentRequests     Friendship[] @relation("FriendshipSender")
+  playlists        Playlist[]
+  scrobbles        Scrobble[]
 }
 
 model Playlist {
-  id         String   @id @default(cuid())
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  spotifyId  String
-  name       String
-  image      String?
-  tracks     Int      @default(0)
-  owner      String   @default("")
-  createdAt  DateTime @default(now())
+  id        String          @id @default(cuid())
+  userId    String
+  spotifyId String?
+  source    String          @default("custom")
+  name      String
+  image     String?
+  tracks    Int             @default(0)
+  owner     String          @default("")
+  createdAt DateTime        @default(now())
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     PlaylistTrack[]
 
   @@unique([userId, spotifyId])
   @@index([userId])
+}
+
+model PlaylistTrack {
+  id         String   @id @default(cuid())
+  playlistId String
+  playlist   Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  trackName  String
+  artist     String
+  album      String?
+  image      String?
+  duration   Int      @default(0)
+  spotifyId  String?
+  url        String?
+  position   Int      @default(0)
+  addedAt    DateTime @default(now())
+
+  @@index([playlistId, position])
 }
 
 model Friendship {
   id         String   @id @default(cuid())
   senderId   String
   receiverId String
-  status     String   @default("pending") // pending, accepted, rejected
-  sender     User     @relation("FriendshipSender", fields: [senderId], references: [id], onDelete: Cascade)
-  receiver   User     @relation("FriendshipReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  status     String   @default("pending")
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
+  receiver   User     @relation("FriendshipReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  sender     User     @relation("FriendshipSender", fields: [senderId], references: [id], onDelete: Cascade)
 
   @@unique([senderId, receiverId])
 }
@@ -51,12 +70,12 @@ model Friendship {
 model Scrobble {
   id        String   @id @default(cuid())
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   track     String
   artist    String
   album     String?
   timestamp DateTime @default(now())
   source    String   @default("scrobbler")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, timestamp])
 }
@@ -64,9 +83,8 @@ model Scrobble {
 model ApiKey {
   id        String   @id @default(cuid())
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   key       String   @unique
   name      String   @default("Scrobbler")
   createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
-

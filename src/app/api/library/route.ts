@@ -24,7 +24,9 @@ export async function GET() {
 
   return NextResponse.json({
     playlists: playlists.map((p) => ({
-      id: p.spotifyId,
+      id: p.id,
+      spotifyId: p.spotifyId,
+      source: p.source,
       name: p.name,
       image: p.image,
       tracks: p.tracks,
@@ -47,24 +49,37 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
 
-  const { playlists } = (await req.json()) as {
-    playlists: { spotifyId?: string; name: string; image?: string; tracks: number; owner: string }[];
+  const body = await req.json();
+
+  // Create a custom playlist (no spotifyId)
+  if (body.name && !body.playlists) {
+    const playlist = await prisma.playlist.create({
+      data: {
+        userId: user.id,
+        source: "custom",
+        name: body.name,
+      },
+    });
+    return NextResponse.json({ playlist: { id: playlist.id, name: playlist.name, source: "custom" } });
+  }
+
+  // Batch import Spotify playlists
+  const { playlists } = body as {
+    playlists: { spotifyId: string; name: string; image?: string; tracks: number; owner: string }[];
   };
 
   if (!playlists?.length) {
     return NextResponse.json({ error: "No playlists provided" }, { status: 400 });
   }
 
-  const created: { id: string; spotifyId: string; name: string }[] = [];
-
-  for (const p of playlists) {
-    const spotifyId = p.spotifyId || `local_${crypto.randomUUID().replace(/-/g, "").slice(0, 22)}`;
-    try {
-      const row = await prisma.playlist.upsert({
-        where: { userId_spotifyId: { userId: user.id, spotifyId } },
+  const results = await Promise.allSettled(
+    playlists.map((p) =>
+      prisma.playlist.upsert({
+        where: { userId_spotifyId: { userId: user.id, spotifyId: p.spotifyId } },
         create: {
           userId: user.id,
-          spotifyId,
+          spotifyId: p.spotifyId,
+          source: "spotify",
           name: p.name,
           image: p.image ?? null,
           tracks: p.tracks,
@@ -76,12 +91,12 @@ export async function POST(req: NextRequest) {
           tracks: p.tracks,
           owner: p.owner,
         },
-      });
-      created.push({ id: row.id, spotifyId: row.spotifyId, name: row.name });
-    } catch {}
-  }
+      })
+    )
+  );
 
-  return NextResponse.json({ added: created.length, playlists: created });
+  const added = results.filter((r) => r.status === "fulfilled").length;
+  return NextResponse.json({ added });
 }
 
 export async function DELETE(req: NextRequest) {
@@ -98,13 +113,13 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
 
-  const { spotifyId } = (await req.json()) as { spotifyId: string };
-  if (!spotifyId) {
+  const { id } = (await req.json()) as { id: string };
+  if (!id) {
     return NextResponse.json({ error: "No playlist ID" }, { status: 400 });
   }
 
   await prisma.playlist.deleteMany({
-    where: { userId: user.id, spotifyId },
+    where: { userId: user.id, id },
   });
 
   return NextResponse.json({ ok: true });

@@ -3,8 +3,8 @@
 import { useSession, signOut } from "next-auth/react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useParams, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState, useCallback } from "react";
 import Sidebar from "@/components/sidebar";
 
 type PlaylistInfo = {
@@ -15,6 +15,7 @@ type PlaylistInfo = {
   owner: string;
   url?: string;
   followers: number;
+  source?: string;
 };
 
 type Track = {
@@ -25,7 +26,8 @@ type Track = {
   image?: string;
   duration_ms: number;
   url?: string;
-  added_at: string;
+  added_at?: string;
+  spotifyId?: string;
 };
 
 function formatDuration(ms: number) {
@@ -36,6 +38,10 @@ function formatDuration(ms: number) {
 
 export default function PlaylistContent() {
   const { id } = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
+  const source = searchParams.get("source") || "spotify";
+  const isCustom = source !== "spotify";
+
   const { data: session, status } = useSession();
   const [playlist, setPlaylist] = useState<PlaylistInfo | null>(null);
   const [tracks, setTracks] = useState<Track[]>([]);
@@ -48,9 +54,36 @@ export default function PlaylistContent() {
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  // Add track search state
+  const [showAddTrack, setShowAddTrack] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<Track[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [addingTrack, setAddingTrack] = useState<string | null>(null);
+  const searchTimeout = useRef<ReturnType<typeof setTimeout>>();
+
+  const loadCustomPlaylist = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/playlists/${id}`);
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || `Error ${res.status}`);
+      }
+      const d = await res.json();
+      setPlaylist({ ...d.playlist, source: d.playlist.source, followers: 0 });
+      setTracks(d.tracks ?? []);
+      setTrackTotal(d.total ?? 0);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to load playlist");
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
   const loadMore = useRef<() => void>(() => {});
   loadMore.current = () => {
-    if (loading) return;
+    if (loading || isCustom) return;
     if (trackTotal > 0 && trackOffset.current >= trackTotal) return;
     setLoading(true);
     const off = trackOffset.current;
@@ -58,7 +91,8 @@ export default function PlaylistContent() {
       .then(async (r) => {
         if (!r.ok) {
           const body = await r.json().catch(() => ({}));
-          throw new Error(body.detail ? `API error ${r.status}: ${body.detail}` : `API error ${r.status}`);
+          const detail = body.detail || body.error || "";
+          throw new Error(detail ? `API error ${r.status}: ${detail}` : `API error ${r.status}`);
         }
         return r.json();
       })
@@ -79,10 +113,15 @@ export default function PlaylistContent() {
   };
 
   useEffect(() => {
-    loadMore.current();
-  }, [id]);
+    if (isCustom) {
+      loadCustomPlaylist();
+    } else {
+      loadMore.current();
+    }
+  }, [id, isCustom, loadCustomPlaylist]);
 
   useEffect(() => {
+    if (isCustom) return;
     const el = sentinel.current;
     if (!el) return;
     const observer = new IntersectionObserver(
@@ -93,7 +132,74 @@ export default function PlaylistContent() {
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [tracks.length, trackTotal]);
+  }, [tracks.length, trackTotal, isCustom]);
+
+  const handleSearch = (query: string) => {
+    setSearchQuery(query);
+    if (searchTimeout.current) clearTimeout(searchTimeout.current);
+    if (!query.trim()) {
+      setSearchResults([]);
+      return;
+    }
+    searchTimeout.current = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const res = await fetch(`/api/spotify/search?q=${encodeURIComponent(query)}`);
+        const data = await res.json();
+        setSearchResults(
+          (data.tracks ?? []).map((t: { id: string; name: string; artist: string; album: string; image?: string; duration_ms: number; url?: string }) => ({
+            id: t.id,
+            name: t.name,
+            artists: t.artist,
+            album: t.album,
+            image: t.image,
+            duration_ms: t.duration_ms,
+            url: t.url,
+            spotifyId: t.id,
+          }))
+        );
+      } catch {
+        setSearchResults([]);
+      } finally {
+        setSearching(false);
+      }
+    }, 300);
+  };
+
+  const handleAddTrack = async (track: Track) => {
+    setAddingTrack(track.id);
+    try {
+      await fetch(`/api/playlists/${id}/tracks`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tracks: [{
+            trackName: track.name,
+            artist: track.artists,
+            album: track.album,
+            image: track.image,
+            duration: track.duration_ms,
+            spotifyId: track.spotifyId,
+            url: track.url,
+          }],
+        }),
+      });
+      setTracks((prev) => [...prev, track]);
+      setTrackTotal((prev) => prev + 1);
+    } finally {
+      setAddingTrack(null);
+    }
+  };
+
+  const handleRemoveTrack = async (trackId: string) => {
+    setTracks((prev) => prev.filter((t) => t.id !== trackId));
+    setTrackTotal((prev) => prev - 1);
+    await fetch(`/api/playlists/${id}/tracks`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ trackId }),
+    });
+  };
 
   if (status === "loading") {
     return (
@@ -110,8 +216,8 @@ export default function PlaylistContent() {
       <div className="flex flex-1 flex-col items-center justify-center gap-4">
         <p className="text-sm text-muted">{error}</p>
         <div className="flex gap-2">
-          <Link href="/" className="rounded-lg px-4 py-2 text-sm text-muted transition-colors hover:bg-surface-hover hover:text-foreground">Go back</Link>
-          <button onClick={() => { setError(null); loadMore.current(); }} className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90">Retry</button>
+          <Link href="/library" className="rounded-lg px-4 py-2 text-sm text-muted transition-colors hover:bg-surface-hover hover:text-foreground">Go back</Link>
+          <button onClick={() => { setError(null); isCustom ? loadCustomPlaylist() : loadMore.current(); }} className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90">Retry</button>
         </div>
       </div>
     );
@@ -124,7 +230,7 @@ export default function PlaylistContent() {
           <button onClick={() => setSidebarOpen(!sidebarOpen)} className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-hover hover:text-foreground sm:hidden">
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" /></svg>
           </button>
-          <Link href="/" className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-hover hover:text-foreground">
+          <Link href="/library" className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-hover hover:text-foreground">
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
           </Link>
           <h1 className="text-lg font-semibold sm:text-xl truncate">{playlist?.name ?? "Playlist"}</h1>
@@ -157,16 +263,78 @@ export default function PlaylistContent() {
                 <h2 className="text-2xl font-bold sm:text-4xl truncate">{playlist.name}</h2>
                 {playlist.description && <p className="mt-1 text-sm text-muted line-clamp-2">{playlist.description}</p>}
                 <div className="mt-2 flex items-center gap-2 text-xs text-muted">
-                  <span>{playlist.owner}</span>
+                  {playlist.owner && <span>{playlist.owner}</span>}
                   {trackTotal > 0 && (<><span>·</span><span>{trackTotal} song{trackTotal !== 1 && "s"}</span></>)}
-                  {playlist.followers > 0 && (<><span>·</span><span>{playlist.followers.toLocaleString()} follower{playlist.followers !== 1 && "s"}</span></>)}
+                  {!isCustom && playlist.followers > 0 && (<><span>·</span><span>{playlist.followers.toLocaleString()} follower{playlist.followers !== 1 && "s"}</span></>)}
                 </div>
-                {playlist.url && (
-                  <div className="mt-3">
+                <div className="mt-3 flex items-center gap-2">
+                  {!isCustom && playlist.url && (
                     <a href={playlist.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#1DB954] px-5 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90">Open in Spotify</a>
-                  </div>
-                )}
+                  )}
+                  {isCustom && (
+                    <button
+                      onClick={() => setShowAddTrack(!showAddTrack)}
+                      className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+                    >
+                      <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                      </svg>
+                      Add Tracks
+                    </button>
+                  )}
+                </div>
               </div>
+            </div>
+          )}
+
+          {/* Add track search panel */}
+          {showAddTrack && isCustom && (
+            <div className="mx-4 sm:mx-6 mb-4 rounded-xl border border-border bg-surface p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <input
+                  type="text"
+                  placeholder="Search for songs to add..."
+                  value={searchQuery}
+                  onChange={(e) => handleSearch(e.target.value)}
+                  autoFocus
+                  className="flex-1 rounded-lg border border-border bg-background py-2 px-3 text-sm text-foreground placeholder:text-muted outline-none transition-colors focus:border-accent"
+                />
+                <button onClick={() => { setShowAddTrack(false); setSearchQuery(""); setSearchResults([]); }} className="text-muted hover:text-foreground transition-colors p-2">
+                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                </button>
+              </div>
+              {searching && (
+                <div className="flex justify-center py-4">
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-muted border-t-accent" />
+                </div>
+              )}
+              {searchResults.length > 0 && (
+                <div className="max-h-64 overflow-y-auto space-y-1">
+                  {searchResults.map((t) => (
+                    <div key={t.id} className="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-background transition-colors">
+                      {t.image && <img src={t.image} alt="" className="h-10 w-10 rounded shrink-0" />}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">{t.name}</p>
+                        <p className="truncate text-xs text-muted">{t.artists}</p>
+                      </div>
+                      <button
+                        onClick={() => handleAddTrack(t)}
+                        disabled={addingTrack === t.id || tracks.some((existing) => existing.spotifyId === t.spotifyId)}
+                        className="shrink-0 rounded-full border border-accent/30 p-1.5 text-accent transition-colors hover:bg-accent/10 disabled:opacity-30"
+                      >
+                        {tracks.some((existing) => existing.spotifyId === t.spotifyId) ? (
+                          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
+                        ) : (
+                          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                        )}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {searchQuery && !searching && searchResults.length === 0 && (
+                <p className="text-xs text-muted text-center py-4">No results found</p>
+              )}
             </div>
           )}
 
@@ -178,25 +346,46 @@ export default function PlaylistContent() {
               <span className="w-12 text-right">
                 <svg className="inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
               </span>
+              {isCustom && <span className="w-8" />}
             </div>
 
             {tracks.map((track, i) => (
-              <a key={`${track.id}-${i}`} href={track.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-surface-hover group">
+              <div key={`${track.id}-${i}`} className="flex items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-surface-hover group">
                 <span className="w-8 text-center text-xs text-muted">{i + 1}</span>
                 {track.image && <img src={track.image} alt="" className="h-10 w-10 rounded shrink-0" />}
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium group-hover:text-accent">{track.name}</p>
+                  {track.url ? (
+                    <a href={track.url} target="_blank" rel="noopener noreferrer" className="truncate text-sm font-medium group-hover:text-accent block">{track.name}</a>
+                  ) : (
+                    <p className="truncate text-sm font-medium">{track.name}</p>
+                  )}
                   <p className="truncate text-xs text-muted">{track.artists}</p>
                 </div>
                 <span className="hidden sm:block w-40 truncate text-xs text-muted">{track.album}</span>
                 <span className="w-12 text-right text-xs text-muted">{formatDuration(track.duration_ms)}</span>
-              </a>
+                {isCustom && (
+                  <button
+                    onClick={() => handleRemoveTrack(track.id)}
+                    className="w-8 flex justify-center text-muted opacity-0 group-hover:opacity-100 transition-opacity hover:text-red-400"
+                    title="Remove track"
+                  >
+                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                  </button>
+                )}
+              </div>
             ))}
 
-            {!loading && tracks.length === 0 && !tracksAvailable && (
+            {!loading && tracks.length === 0 && !tracksAvailable && !isCustom && (
               <div className="flex flex-col items-center justify-center py-12 text-muted">
                 <p className="text-sm">Tracks unavailable for this playlist</p>
                 {playlist?.url && <a href={playlist.url} target="_blank" rel="noopener noreferrer" className="mt-2 text-xs text-accent hover:underline">View on Spotify</a>}
+              </div>
+            )}
+
+            {!loading && tracks.length === 0 && isCustom && (
+              <div className="flex flex-col items-center justify-center py-12 text-muted">
+                <p className="text-sm">No tracks yet</p>
+                <p className="text-xs mt-1">Use &quot;Add Tracks&quot; to search and add songs</p>
               </div>
             )}
 
