@@ -1,0 +1,6 @@
+@echo off
+echo Installing qr8ed Scrobbler...
+pip install -r requirements.txt
+echo.
+echo Starting scrobbler...
+python scrobbler.py
