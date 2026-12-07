@@ -23,7 +23,6 @@ function extractUserId(input: string): string | null {
 }
 
 const STORAGE_KEY = "qr8ed_library";
-const USERNAME_KEY = "qr8ed_spotify_username";
 
 export default function LibraryPage() {
   const [playlists, setPlaylists] = useState<SavedPlaylist[]>([]);
@@ -42,12 +41,16 @@ export default function LibraryPage() {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) setPlaylists(JSON.parse(stored));
-      const user = localStorage.getItem(USERNAME_KEY);
-      if (user) {
-        setSavedUsername(user);
-        setUsernameInput(user);
-      }
     } catch {}
+    fetch("/api/spotify/username")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.spotifyUsername) {
+          setSavedUsername(d.spotifyUsername);
+          setUsernameInput(d.spotifyUsername);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const save = (list: SavedPlaylist[]) => {
@@ -113,7 +116,11 @@ export default function LibraryPage() {
         setImportError("No public playlists found for this user.");
         return;
       }
-      localStorage.setItem(USERNAME_KEY, userId);
+      fetch("/api/spotify/username", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ spotifyUsername: userId }),
+      }).catch(() => {});
       setSavedUsername(userId);
       const existingIds = new Set(playlists.map((p) => p.id));
       const newOnes = fetched.filter((p) => !existingIds.has(p.id));
