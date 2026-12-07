@@ -1,17 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-helpers";
-import { searchPublic } from "@/lib/spotify-public";
 
 async function fetchAlbumArt(track: string, artist: string): Promise<string | null> {
   try {
     const cleanTrack = track.replace(/\s*\(.*?\)\s*/g, "").trim();
     const query = `${cleanTrack} ${artist}`;
-    const result = await searchPublic(query, "track");
-    const item = result?.tracks?.items?.[0];
-    const images = item?.album?.images;
-    if (!images?.length) return null;
-    return images[images.length > 1 ? 1 : 0]?.url ?? null;
+    const params = new URLSearchParams({ term: query, media: "music", entity: "song", limit: "1" });
+    const res = await fetch(`https://itunes.apple.com/search?${params}`);
+    if (!res.ok) return null;
+    const data = (await res.json()) as { results: { artworkUrl100?: string }[] };
+    const art = data.results?.[0]?.artworkUrl100;
+    if (!art) return null;
+    return art.replace("100x100", "300x300");
   } catch (e) {
     console.error("fetchAlbumArt error:", e);
     return null;
