@@ -48,20 +48,23 @@ export async function POST(req: NextRequest) {
   }
 
   const { playlists } = (await req.json()) as {
-    playlists: { spotifyId: string; name: string; image?: string; tracks: number; owner: string }[];
+    playlists: { spotifyId?: string; name: string; image?: string; tracks: number; owner: string }[];
   };
 
   if (!playlists?.length) {
     return NextResponse.json({ error: "No playlists provided" }, { status: 400 });
   }
 
-  const results = await Promise.allSettled(
-    playlists.map((p) =>
-      prisma.playlist.upsert({
-        where: { userId_spotifyId: { userId: user.id, spotifyId: p.spotifyId } },
+  const created: { id: string; spotifyId: string; name: string }[] = [];
+
+  for (const p of playlists) {
+    const spotifyId = p.spotifyId || `local_${crypto.randomUUID().replace(/-/g, "").slice(0, 22)}`;
+    try {
+      const row = await prisma.playlist.upsert({
+        where: { userId_spotifyId: { userId: user.id, spotifyId } },
         create: {
           userId: user.id,
-          spotifyId: p.spotifyId,
+          spotifyId,
           name: p.name,
           image: p.image ?? null,
           tracks: p.tracks,
@@ -73,12 +76,12 @@ export async function POST(req: NextRequest) {
           tracks: p.tracks,
           owner: p.owner,
         },
-      })
-    )
-  );
+      });
+      created.push({ id: row.id, spotifyId: row.spotifyId, name: row.name });
+    } catch {}
+  }
 
-  const added = results.filter((r) => r.status === "fulfilled").length;
-  return NextResponse.json({ added });
+  return NextResponse.json({ added: created.length, playlists: created });
 }
 
 export async function DELETE(req: NextRequest) {

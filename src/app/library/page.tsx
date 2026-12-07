@@ -6,27 +6,30 @@ import AppShell from "@/components/app-shell";
 
 type SavedPlaylist = { id: string; name: string; image?: string; tracks: number; owner: string };
 
-function extractPlaylistIds(input: string): string[] {
-  const ids = new Set<string>();
-  const regex = /open\.spotify\.com\/playlist\/([a-zA-Z0-9]+)/g;
-  let match;
-  while ((match = regex.exec(input)) !== null) {
-    ids.add(match[1]);
-  }
-  for (const part of input.split(/[\s,]+/)) {
-    const trimmed = part.trim();
-    if (/^[a-zA-Z0-9]{22}$/.test(trimmed)) ids.add(trimmed);
-  }
-  return [...ids];
+function extractPlaylistId(input: string): string | null {
+  const trimmed = input.trim();
+  const urlMatch = trimmed.match(/open\.spotify\.com\/playlist\/([a-zA-Z0-9]+)/);
+  if (urlMatch) return urlMatch[1];
+  if (/^[a-zA-Z0-9]{22}$/.test(trimmed)) return trimmed;
+  return null;
 }
+
+type ModalMode = null | "choose" | "import" | "create";
 
 export default function LibraryPage() {
   const [playlists, setPlaylists] = useState<SavedPlaylist[]>([]);
   const [loading, setLoading] = useState(true);
-  const [input, setInput] = useState("");
-  const [adding, setAdding] = useState(false);
-  const [progress, setProgress] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [modal, setModal] = useState<ModalMode>(null);
+
+  // Import state
+  const [importUrl, setImportUrl] = useState("");
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+
+  // Create state
+  const [createName, setCreateName] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
 
   useEffect(() => {
     fetch("/api/library")
@@ -36,57 +39,77 @@ export default function LibraryPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const handleAdd = async () => {
-    setError(null);
-    setProgress(null);
-    const ids = extractPlaylistIds(input);
-    if (ids.length === 0) {
-      setError("Paste one or more Spotify playlist links");
+  const closeModal = () => {
+    setModal(null);
+    setImportUrl("");
+    setImportError(null);
+    setCreateName("");
+    setCreateError(null);
+  };
+
+  const handleImport = async () => {
+    setImportError(null);
+    const id = extractPlaylistId(importUrl);
+    if (!id) {
+      setImportError("Paste a valid Spotify playlist URL or ID");
       return;
     }
-    const existingIds = new Set(playlists.map((p) => p.id));
-    const newIds = ids.filter((id) => !existingIds.has(id));
-    if (newIds.length === 0) {
-      setError(ids.length === 1 ? "Already in your library" : "All playlists already in your library");
+    if (playlists.some((p) => p.id === id)) {
+      setImportError("Already in your library");
       return;
     }
-    setAdding(true);
-    const toSave: { spotifyId: string; name: string; image?: string; tracks: number; owner: string }[] = [];
-    const added: SavedPlaylist[] = [];
-    let failed = 0;
-
-    for (let i = 0; i < newIds.length; i++) {
-      setProgress(`Fetching ${i + 1} of ${newIds.length}...`);
-      try {
-        const res = await fetch(`/api/spotify/playlists/${newIds[i]}`);
-        if (!res.ok) { failed++; continue; }
-        const data = await res.json();
-        const pl = data.playlist;
-        if (!pl) { failed++; continue; }
-        const entry = { spotifyId: pl.id, name: pl.name, image: pl.image, tracks: data.total ?? 0, owner: pl.owner };
-        toSave.push(entry);
-        added.push({ id: pl.id, name: pl.name, image: pl.image, tracks: data.total ?? 0, owner: pl.owner });
-      } catch { failed++; }
-    }
-
-    if (toSave.length > 0) {
-      setProgress("Saving...");
+    setImporting(true);
+    try {
+      const res = await fetch(`/api/spotify/playlists/${id}`);
+      if (!res.ok) {
+        setImportError("Could not find that playlist. Make sure it's public.");
+        return;
+      }
+      const data = await res.json();
+      const pl = data.playlist;
+      if (!pl) {
+        setImportError("Could not find that playlist.");
+        return;
+      }
       await fetch("/api/library", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playlists: toSave }),
+        body: JSON.stringify({ playlists: [{ spotifyId: pl.id, name: pl.name, image: pl.image, tracks: data.total ?? 0, owner: pl.owner }] }),
       });
-      setPlaylists([...added, ...playlists]);
+      setPlaylists([{ id: pl.id, name: pl.name, image: pl.image, tracks: data.total ?? 0, owner: pl.owner }, ...playlists]);
+      closeModal();
+    } catch {
+      setImportError("Something went wrong. Try again.");
+    } finally {
+      setImporting(false);
     }
+  };
 
-    setInput("");
-    setProgress(null);
-    if (failed > 0 && added.length > 0) {
-      setError(`Added ${added.length}, ${failed} failed (not public or not found)`);
-    } else if (failed > 0 && added.length === 0) {
-      setError("Could not find those playlists. Make sure they're public.");
+  const handleCreate = async () => {
+    setCreateError(null);
+    const name = createName.trim();
+    if (!name) {
+      setCreateError("Give your playlist a name");
+      return;
     }
-    setAdding(false);
+    setCreating(true);
+    try {
+      const res = await fetch("/api/library", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ playlists: [{ name, tracks: 0, owner: "you" }] }),
+      });
+      const data = await res.json();
+      const created = data.playlists?.[0];
+      if (created) {
+        setPlaylists([{ id: created.id ?? created.spotifyId ?? crypto.randomUUID(), name, tracks: 0, owner: "you" }, ...playlists]);
+      }
+      closeModal();
+    } catch {
+      setCreateError("Something went wrong. Try again.");
+    } finally {
+      setCreating(false);
+    }
   };
 
   const handleRemove = async (spotifyId: string) => {
@@ -101,31 +124,17 @@ export default function LibraryPage() {
   return (
     <AppShell>
       <div className="p-4 sm:p-6">
-        <h2 className="text-lg font-semibold mb-6">Library</h2>
-
-        <div className="mb-6 max-w-lg">
-          <p className="text-sm text-muted mb-3">
-            Paste Spotify playlist links to add them — you can paste multiple at once
-          </p>
-          <textarea
-            placeholder={"https://open.spotify.com/playlist/...\nPaste multiple links, one per line"}
-            value={input}
-            onChange={(e) => { setInput(e.target.value); setError(null); }}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !input.includes("\n")) { e.preventDefault(); handleAdd(); } }}
-            rows={3}
-            className="w-full rounded-lg border border-border bg-surface py-2 px-3 text-sm text-foreground placeholder:text-muted outline-none transition-colors focus:border-accent resize-none"
-          />
-          <div className="mt-2 flex items-center gap-3">
-            <button
-              onClick={handleAdd}
-              disabled={adding || !input.trim()}
-              className="shrink-0 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-            >
-              {adding ? "Adding..." : "Add"}
-            </button>
-            {progress && <span className="text-xs text-muted">{progress}</span>}
-            {error && <p className="text-xs text-red-400">{error}</p>}
-          </div>
+        <div className="mb-6 flex items-center justify-between">
+          <h2 className="text-lg font-semibold">Library</h2>
+          <button
+            onClick={() => setModal("choose")}
+            className="flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
+          >
+            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            Add Playlist
+          </button>
         </div>
 
         {loading ? (
@@ -138,7 +147,7 @@ export default function LibraryPage() {
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
             </svg>
             <p className="text-sm">No playlists yet</p>
-            <p className="text-xs mt-1">Paste playlist links above to get started</p>
+            <p className="text-xs mt-1">Hit &quot;Add Playlist&quot; to get started</p>
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
@@ -179,6 +188,126 @@ export default function LibraryPage() {
           </div>
         )}
       </div>
+
+      {/* Modal overlay */}
+      {modal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={closeModal}>
+          <div className="w-full max-w-sm mx-4 rounded-xl border border-border bg-background p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+
+            {/* Choose mode */}
+            {modal === "choose" && (
+              <>
+                <h3 className="text-base font-semibold mb-4">Add Playlist</h3>
+                <div className="flex flex-col gap-3">
+                  <button
+                    onClick={() => setModal("create")}
+                    className="flex items-center gap-3 rounded-lg border border-border p-4 text-left transition-colors hover:bg-surface-hover"
+                  >
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent">
+                      <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                      </svg>
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium">Create playlist</p>
+                      <p className="text-xs text-muted">Start a new empty playlist</p>
+                    </div>
+                  </button>
+                  <button
+                    onClick={() => setModal("import")}
+                    className="flex items-center gap-3 rounded-lg border border-border p-4 text-left transition-colors hover:bg-surface-hover"
+                  >
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-green-500/10 text-green-400">
+                      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
+                      </svg>
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium">Import from Spotify</p>
+                      <p className="text-xs text-muted">Add a playlist by link</p>
+                    </div>
+                  </button>
+                </div>
+                <button onClick={closeModal} className="mt-4 w-full rounded-lg border border-border py-2 text-sm text-muted transition-colors hover:bg-surface-hover">
+                  Cancel
+                </button>
+              </>
+            )}
+
+            {/* Import from Spotify */}
+            {modal === "import" && (
+              <>
+                <div className="flex items-center gap-2 mb-4">
+                  <button onClick={() => setModal("choose")} className="text-muted hover:text-foreground transition-colors">
+                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+                    </svg>
+                  </button>
+                  <h3 className="text-base font-semibold">Import from Spotify</h3>
+                </div>
+                <input
+                  type="text"
+                  placeholder="https://open.spotify.com/playlist/..."
+                  value={importUrl}
+                  onChange={(e) => { setImportUrl(e.target.value); setImportError(null); }}
+                  onKeyDown={(e) => { if (e.key === "Enter") handleImport(); }}
+                  autoFocus
+                  className="w-full rounded-lg border border-border bg-surface py-2 px-3 text-sm text-foreground placeholder:text-muted outline-none transition-colors focus:border-accent"
+                />
+                {importError && <p className="mt-2 text-xs text-red-400">{importError}</p>}
+                <div className="mt-4 flex gap-2">
+                  <button onClick={closeModal} className="flex-1 rounded-lg border border-border py-2 text-sm text-muted transition-colors hover:bg-surface-hover">
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleImport}
+                    disabled={importing || !importUrl.trim()}
+                    className="flex-1 rounded-lg bg-accent py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                  >
+                    {importing ? "Importing..." : "Import"}
+                  </button>
+                </div>
+              </>
+            )}
+
+            {/* Create playlist */}
+            {modal === "create" && (
+              <>
+                <div className="flex items-center gap-2 mb-4">
+                  <button onClick={() => setModal("choose")} className="text-muted hover:text-foreground transition-colors">
+                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+                    </svg>
+                  </button>
+                  <h3 className="text-base font-semibold">Create playlist</h3>
+                </div>
+                <input
+                  type="text"
+                  placeholder="Playlist name"
+                  value={createName}
+                  onChange={(e) => { setCreateName(e.target.value); setCreateError(null); }}
+                  onKeyDown={(e) => { if (e.key === "Enter") handleCreate(); }}
+                  autoFocus
+                  className="w-full rounded-lg border border-border bg-surface py-2 px-3 text-sm text-foreground placeholder:text-muted outline-none transition-colors focus:border-accent"
+                />
+                {createError && <p className="mt-2 text-xs text-red-400">{createError}</p>}
+                <div className="mt-4 flex gap-2">
+                  <button onClick={closeModal} className="flex-1 rounded-lg border border-border py-2 text-sm text-muted transition-colors hover:bg-surface-hover">
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleCreate}
+                    disabled={creating || !createName.trim()}
+                    className="flex-1 rounded-lg bg-accent py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                  >
+                    {creating ? "Creating..." : "Create"}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }
