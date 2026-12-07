@@ -6,12 +6,18 @@ import AppShell from "@/components/app-shell";
 
 type SavedPlaylist = { id: string; name: string; image?: string; tracks: number; owner: string };
 
-function extractPlaylistId(input: string): string | null {
-  const trimmed = input.trim();
-  const urlMatch = trimmed.match(/open\.spotify\.com\/playlist\/([a-zA-Z0-9]+)/);
-  if (urlMatch) return urlMatch[1];
-  if (/^[a-zA-Z0-9]{22}$/.test(trimmed)) return trimmed;
-  return null;
+function extractPlaylistIds(input: string): string[] {
+  const ids = new Set<string>();
+  const regex = /open\.spotify\.com\/playlist\/([a-zA-Z0-9]+)/g;
+  let match;
+  while ((match = regex.exec(input)) !== null) {
+    ids.add(match[1]);
+  }
+  for (const part of input.split(/[\s,]+/)) {
+    const trimmed = part.trim();
+    if (/^[a-zA-Z0-9]{22}$/.test(trimmed)) ids.add(trimmed);
+  }
+  return [...ids];
 }
 
 const STORAGE_KEY = "qr8ed_library";
@@ -20,22 +26,14 @@ export default function LibraryPage() {
   const [playlists, setPlaylists] = useState<SavedPlaylist[]>([]);
   const [input, setInput] = useState("");
   const [adding, setAdding] = useState(false);
+  const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [syncing, setSyncing] = useState(false);
-  const [linkedUsername, setLinkedUsername] = useState<string | null>(null);
 
   useEffect(() => {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) setPlaylists(JSON.parse(stored));
     } catch {}
-
-    fetch("/api/spotify/username")
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.spotifyUsername) setLinkedUsername(d.spotifyUsername);
-      })
-      .catch(() => {});
   }, []);
 
   const save = (list: SavedPlaylist[]) => {
@@ -45,96 +43,67 @@ export default function LibraryPage() {
 
   const handleAdd = async () => {
     setError(null);
-    const playlistId = extractPlaylistId(input);
-    if (!playlistId) {
-      setError("Paste a Spotify playlist URL or ID");
+    setProgress(null);
+    const ids = extractPlaylistIds(input);
+    if (ids.length === 0) {
+      setError("Paste one or more Spotify playlist links");
       return;
     }
-    if (playlists.some((p) => p.id === playlistId)) {
-      setError("Already in your library");
+    const existingIds = new Set(playlists.map((p) => p.id));
+    const newIds = ids.filter((id) => !existingIds.has(id));
+    if (newIds.length === 0) {
+      setError(ids.length === 1 ? "Already in your library" : "All playlists already in your library");
       return;
     }
     setAdding(true);
-    try {
-      const res = await fetch(`/api/spotify/playlists/${playlistId}`);
-      if (!res.ok) {
-        setError("Could not find that playlist. Make sure it's public.");
-        return;
-      }
-      const data = await res.json();
-      const pl = data.playlist;
-      if (!pl) {
-        setError("Could not find that playlist.");
-        return;
-      }
-      save([{ id: pl.id, name: pl.name, image: pl.image, tracks: data.total ?? 0, owner: pl.owner }, ...playlists]);
-      setInput("");
-    } catch {
-      setError("Something went wrong. Try again.");
-    } finally {
-      setAdding(false);
+    const added: SavedPlaylist[] = [];
+    let failed = 0;
+    for (let i = 0; i < newIds.length; i++) {
+      setProgress(`Adding ${i + 1} of ${newIds.length}...`);
+      try {
+        const res = await fetch(`/api/spotify/playlists/${newIds[i]}`);
+        if (!res.ok) { failed++; continue; }
+        const data = await res.json();
+        const pl = data.playlist;
+        if (!pl) { failed++; continue; }
+        added.push({ id: pl.id, name: pl.name, image: pl.image, tracks: data.total ?? 0, owner: pl.owner });
+      } catch { failed++; }
     }
+    if (added.length > 0) {
+      save([...added, ...playlists]);
+    }
+    setInput("");
+    setProgress(null);
+    if (failed > 0 && added.length > 0) {
+      setError(`Added ${added.length}, ${failed} failed (not public or not found)`);
+    } else if (failed > 0) {
+      setError("Could not find those playlists. Make sure they're public.");
+    }
+    setAdding(false);
   };
 
   const handleRemove = (id: string) => {
     save(playlists.filter((p) => p.id !== id));
   };
 
-  const handleSync = async () => {
-    if (!linkedUsername) return;
-    setSyncing(true);
-    try {
-      const res = await fetch(`/api/spotify/users/${encodeURIComponent(linkedUsername)}/playlists`);
-      if (!res.ok) return;
-      const data = await res.json();
-      const fetched: SavedPlaylist[] = data.playlists ?? [];
-      const existingIds = new Set(playlists.map((p) => p.id));
-      const newOnes = fetched.filter((p) => !existingIds.has(p.id));
-      if (newOnes.length > 0) {
-        save([...newOnes, ...playlists]);
-      }
-    } catch {}
-    finally {
-      setSyncing(false);
-    }
-  };
-
   return (
     <AppShell>
       <div className="p-4 sm:p-6">
-        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="text-lg font-semibold">Library</h2>
-          {linkedUsername && (
-            <button
-              onClick={handleSync}
-              disabled={syncing}
-              className="flex items-center gap-2 rounded-lg border border-border px-3 py-1.5 text-sm text-muted transition-colors hover:bg-surface-hover hover:text-foreground disabled:opacity-50"
-            >
-              <svg className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182M2.985 19.644l3.181-3.183" />
-              </svg>
-              {syncing ? "Syncing..." : "Sync from Spotify"}
-            </button>
-          )}
-        </div>
+        <h2 className="text-lg font-semibold mb-6">Library</h2>
 
-        {/* Add individual playlist */}
         <div className="mb-6 max-w-lg">
           <p className="text-sm text-muted mb-3">
-            {linkedUsername
-              ? "Add a playlist by link, or sync your public playlists above"
-              : <>Add a playlist by link, or <Link href="/connections" className="text-accent hover:underline">link your Spotify</Link> to import all your playlists</>
-            }
+            Paste Spotify playlist links to add them — you can paste multiple at once
           </p>
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              placeholder="https://open.spotify.com/playlist/... or playlist ID"
-              value={input}
-              onChange={(e) => { setInput(e.target.value); setError(null); }}
-              onKeyDown={(e) => { if (e.key === "Enter") handleAdd(); }}
-              className="flex-1 rounded-lg border border-border bg-surface py-2 px-3 text-sm text-foreground placeholder:text-muted outline-none transition-colors focus:border-accent"
-            />
+          <textarea
+            placeholder={"https://open.spotify.com/playlist/...\nPaste multiple links, one per line"}
+            value={input}
+            onChange={(e) => { setInput(e.target.value); setError(null); }}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !input.includes("\n")) { e.preventDefault(); handleAdd(); } }}
+            rows={3}
+            className="w-full rounded-lg border border-border bg-surface py-2 px-3 text-sm text-foreground placeholder:text-muted outline-none transition-colors focus:border-accent resize-none"
+          />
+          <div className="mt-2 flex items-center gap-3">
             <button
               onClick={handleAdd}
               disabled={adding || !input.trim()}
@@ -142,8 +111,9 @@ export default function LibraryPage() {
             >
               {adding ? "Adding..." : "Add"}
             </button>
+            {progress && <span className="text-xs text-muted">{progress}</span>}
+            {error && <p className="text-xs text-red-400">{error}</p>}
           </div>
-          {error && <p className="mt-2 text-xs text-red-400">{error}</p>}
         </div>
 
         {playlists.length === 0 ? (
@@ -152,12 +122,7 @@ export default function LibraryPage() {
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
             </svg>
             <p className="text-sm">No playlists yet</p>
-            <p className="text-xs mt-1">
-              {linkedUsername
-                ? "Hit \"Sync from Spotify\" to import your playlists"
-                : <>Paste a link above or <Link href="/connections" className="text-accent hover:underline">link your Spotify</Link></>
-              }
-            </p>
+            <p className="text-xs mt-1">Paste playlist links above to get started</p>
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
