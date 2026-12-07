@@ -465,7 +465,13 @@ export default function PlaylistContent() {
             {tracks.map((track, i) => (
               <div key={`${track.id}-${i}`} className="flex items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-surface-hover group">
                 <span className="w-8 text-center text-xs text-muted">{i + 1}</span>
-                {track.image && <img src={track.image} alt="" className="h-10 w-10 rounded shrink-0" />}
+                {track.image ? (
+                  <img src={track.image} alt="" className="h-10 w-10 rounded shrink-0 object-cover" />
+                ) : (
+                  <div className="flex h-10 w-10 items-center justify-center rounded bg-surface shrink-0">
+                    <svg className="h-4 w-4 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" /></svg>
+                  </div>
+                )}
                 <div className="min-w-0 flex-1">
                   {track.url ? (
                     <a href={track.url} target="_blank" rel="noopener noreferrer" className="truncate text-sm font-medium group-hover:text-accent block">{track.name}</a>

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getClientToken, getPlaylistFromEmbed, getTracksInfo } from "@/lib/spotify-public";
+import { getClientToken, getPlaylistFromEmbed, getTracksInfo, searchPublic } from "@/lib/spotify-public";
 
 type Track = {
   id: string;
@@ -31,6 +31,46 @@ function extractTracks(items: Array<Record<string, unknown>>): Track[] {
         added_at: (item.added_at as string) ?? "",
       };
     });
+}
+
+async function backfillMissingArt(tracks: Track[]): Promise<Track[]> {
+  const missing = tracks.filter((t) => !t.image && t.id);
+  if (missing.length === 0) return tracks;
+
+  const token = await getClientToken();
+  const chunks: string[][] = [];
+  for (let i = 0; i < missing.length; i += 50) {
+    chunks.push(missing.slice(i, i + 50).map((t) => t.id));
+  }
+
+  const imageMap = new Map<string, string>();
+  await Promise.all(
+    chunks.map(async (ids) => {
+      try {
+        const res = await fetch(
+          `https://api.spotify.com/v1/tracks?ids=${ids.join(",")}`,
+          { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }
+        );
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          tracks: Array<{
+            id: string;
+            album?: { images?: Array<{ url: string }> };
+          }>;
+        };
+        for (const t of data.tracks) {
+          if (!t?.album?.images?.length) continue;
+          const imgs = t.album.images;
+          imageMap.set(t.id, imgs[imgs.length > 1 ? 1 : 0].url);
+        }
+      } catch {
+        // skip failed batch
+      }
+    })
+  );
+
+  if (imageMap.size === 0) return tracks;
+  return tracks.map((t) => (t.image ? t : { ...t, image: imageMap.get(t.id) }));
 }
 
 export async function GET(
@@ -160,6 +200,7 @@ export async function GET(
     const urls = p.external_urls as { spotify: string } | undefined;
     const followers = p.followers as { total: number } | undefined;
 
+    const filled = await backfillMissingArt(extracted);
     return NextResponse.json({
       playlist: {
         id: p.id,
@@ -170,7 +211,7 @@ export async function GET(
         url: urls?.spotify,
         followers: followers?.total ?? 0,
       },
-      tracks: extracted,
+      tracks: filled,
       total,
       tracksAvailable,
     });
@@ -178,5 +219,6 @@ export async function GET(
 
   // For paginated requests (offset > 0), embed doesn't support pagination
   // but all tracks come in one shot from embed, so this case is rare
-  return NextResponse.json({ tracks: extracted, total });
+  const filled = await backfillMissingArt(extracted);
+  return NextResponse.json({ tracks: filled, total });
 }
