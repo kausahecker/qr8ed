@@ -159,7 +159,7 @@ function AlbumContent() {
           <div className="flex flex-col sm:flex-row gap-8 items-center sm:items-start mb-12 group/sleeve">
             <AlbumSleeve image={album.image} spinning={!!playingTrack} />
 
-            <div className="flex-1 text-center sm:text-left sm:pt-4 sm:pl-8 transition-all duration-500 ease-out sm:group-hover/sleeve:pl-24">
+            <div className="flex-1 text-center sm:text-left sm:pt-4 sm:pl-2 transition-all duration-500 ease-out sm:group-hover/sleeve:pl-16">
               <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-2">{album.name}</h1>
 
               <p className="text-lg text-muted-foreground">
