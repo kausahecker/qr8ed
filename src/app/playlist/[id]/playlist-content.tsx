@@ -481,11 +481,11 @@ export default function PlaylistContent() {
                   </div>
                 )}
                 <div className="min-w-0 flex-1">
-                  <Link href={`/track/${slugify(`${track.artists.split(",")[0].trim()}-${track.name}`)}`} className="truncate text-sm font-medium group-hover:text-accent block">{track.name}</Link>
-                  <Link href={`/artist/${slugify(track.artists.split(",")[0].trim())}`} className="truncate text-xs text-muted hover:text-accent hover:underline block">{track.artists}</Link>
+                  <Link href={`/track/${slugify(`${track.artists.split(",")[0].trim()}-${track.name}`)}?track=${encodeURIComponent(track.name)}&artist=${encodeURIComponent(track.artists.split(",")[0].trim())}${track.album ? `&album=${encodeURIComponent(track.album)}` : ""}`} className="truncate text-sm font-medium group-hover:text-accent block">{track.name}</Link>
+                  <Link href={`/artist/${slugify(track.artists.split(",")[0].trim())}?name=${encodeURIComponent(track.artists.split(",")[0].trim())}`} className="truncate text-xs text-muted hover:text-accent hover:underline block">{track.artists}</Link>
                 </div>
                 {track.album ? (
-                  <Link href={`/album/${slugify(`${track.artists.split(",")[0].trim()}-${track.album}`)}`} className="hidden sm:block w-40 truncate text-xs text-muted hover:text-accent hover:underline">{track.album}</Link>
+                  <Link href={`/album/${slugify(`${track.artists.split(",")[0].trim()}-${track.album}`)}?album=${encodeURIComponent(track.album)}&artist=${encodeURIComponent(track.artists.split(",")[0].trim())}`} className="hidden sm:block w-40 truncate text-xs text-muted hover:text-accent hover:underline">{track.album}</Link>
                 ) : (
                   <span className="hidden sm:block w-40 truncate text-xs text-muted">{track.album}</span>
                 )}

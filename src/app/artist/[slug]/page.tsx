@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import AppShell from "@/components/app-shell";
 
@@ -26,6 +26,7 @@ export default function ArtistPage() {
 
 function ArtistContent() {
   const { slug } = useParams<{ slug: string }>();
+  const searchParams = useSearchParams();
   const [artist, setArtist] = useState<ArtistData | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -33,17 +34,26 @@ function ArtistContent() {
   const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
 
   useEffect(() => {
+    const artistName = searchParams.get("name");
+
     fetch(`/api/music/artist/${slug}`)
-      .then((r) => {
-        if (!r.ok) { setNotFound(true); setLoading(false); return null; }
-        return r.json();
+      .then(async (r) => {
+        if (r.ok) return r.json();
+        if (r.status === 404 && artistName) {
+          const resolveRes = await fetch(`/api/music/resolve?${new URLSearchParams({ artist: artistName, type: "artist" })}`);
+          if (resolveRes.ok) {
+            const retryRes = await fetch(`/api/music/artist/${slug}`);
+            if (retryRes.ok) return retryRes.json();
+          }
+        }
+        setNotFound(true); setLoading(false); return null;
       })
       .then((d) => {
         if (d) setArtist(d.artist);
         setLoading(false);
       })
       .catch(() => { setNotFound(true); setLoading(false); });
-  }, [slug]);
+  }, [slug, searchParams]);
 
   useEffect(() => {
     return () => { audio?.pause(); };

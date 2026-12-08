@@ -301,12 +301,12 @@ function ActivityTab({ activity, friends }: { activity: FriendActivity[]; friend
                     )}
                     <p className="truncate text-xs text-muted">
                       {a.track?.name && (
-                        <Link href={`/track/${slugify(`${a.track.artist}-${a.track.name}`)}`} className="hover:text-accent hover:underline">
+                        <Link href={`/track/${slugify(`${a.track.artist}-${a.track.name}`)}?track=${encodeURIComponent(a.track.name)}&artist=${encodeURIComponent(a.track.artist)}${a.track.album ? `&album=${encodeURIComponent(a.track.album)}` : ""}`} className="hover:text-accent hover:underline">
                           {a.track.name}
                         </Link>
                       )}
                       {a.track?.artist && (
-                        <span> &middot; <Link href={`/artist/${slugify(a.track.artist)}`} className="hover:text-accent hover:underline">{a.track.artist}</Link></span>
+                        <span> &middot; <Link href={`/artist/${slugify(a.track.artist)}?name=${encodeURIComponent(a.track.artist)}`} className="hover:text-accent hover:underline">{a.track.artist}</Link></span>
                       )}
                     </p>
                   </div>
@@ -342,9 +342,9 @@ function ActivityTab({ activity, friends }: { activity: FriendActivity[]; friend
                         <img src={a.lastPlayed.image} alt="" className="h-5 w-5 rounded grayscale" />
                       )}
                       <p className="truncate text-xs text-muted">
-                        <Link href={`/track/${slugify(`${a.lastPlayed.artist}-${a.lastPlayed.name}`)}`} className="hover:text-accent hover:underline">{a.lastPlayed.name}</Link>
+                        <Link href={`/track/${slugify(`${a.lastPlayed.artist}-${a.lastPlayed.name}`)}?track=${encodeURIComponent(a.lastPlayed.name)}&artist=${encodeURIComponent(a.lastPlayed.artist)}${a.lastPlayed.album ? `&album=${encodeURIComponent(a.lastPlayed.album)}` : ""}`} className="hover:text-accent hover:underline">{a.lastPlayed.name}</Link>
                         {a.lastPlayed.artist && (
-                          <span> · <Link href={`/artist/${slugify(a.lastPlayed.artist)}`} className="hover:text-accent hover:underline">{a.lastPlayed.artist}</Link></span>
+                          <span> · <Link href={`/artist/${slugify(a.lastPlayed.artist)}?name=${encodeURIComponent(a.lastPlayed.artist)}`} className="hover:text-accent hover:underline">{a.lastPlayed.artist}</Link></span>
                         )}
                       </p>
                     </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import AppShell from "@/components/app-shell";
 
@@ -39,6 +39,7 @@ export default function TrackPage() {
 
 function TrackContent() {
   const { slug } = useParams<{ slug: string }>();
+  const searchParams = useSearchParams();
   const [track, setTrack] = useState<TrackData | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -51,17 +52,30 @@ function TrackContent() {
   const [lyricsExpanded, setLyricsExpanded] = useState(false);
 
   useEffect(() => {
+    const trackName = searchParams.get("track");
+    const artistName = searchParams.get("artist");
+    const albumName = searchParams.get("album");
+
     fetch(`/api/music/track/${slug}`)
-      .then((r) => {
-        if (!r.ok) { setNotFound(true); setLoading(false); return null; }
-        return r.json();
+      .then(async (r) => {
+        if (r.ok) return r.json();
+        if (r.status === 404 && trackName && artistName) {
+          const resolveParams = new URLSearchParams({ track: trackName, artist: artistName, type: "track" });
+          if (albumName) resolveParams.set("album", albumName);
+          const resolveRes = await fetch(`/api/music/resolve?${resolveParams}`);
+          if (resolveRes.ok) {
+            const retryRes = await fetch(`/api/music/track/${slug}`);
+            if (retryRes.ok) return retryRes.json();
+          }
+        }
+        setNotFound(true); setLoading(false); return null;
       })
       .then((d) => {
         if (d) setTrack(d.track);
         setLoading(false);
       })
       .catch(() => { setNotFound(true); setLoading(false); });
-  }, [slug]);
+  }, [slug, searchParams]);
 
   useEffect(() => {
     if (!track?.geniusId) return;

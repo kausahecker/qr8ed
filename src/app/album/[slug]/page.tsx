@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import AppShell from "@/components/app-shell";
 
@@ -26,6 +26,7 @@ export default function AlbumPage() {
 
 function AlbumContent() {
   const { slug } = useParams<{ slug: string }>();
+  const searchParams = useSearchParams();
   const [album, setAlbum] = useState<AlbumData | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -33,17 +34,27 @@ function AlbumContent() {
   const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
 
   useEffect(() => {
+    const albumName = searchParams.get("album");
+    const artistName = searchParams.get("artist");
+
     fetch(`/api/music/album/${slug}`)
-      .then((r) => {
-        if (!r.ok) { setNotFound(true); setLoading(false); return null; }
-        return r.json();
+      .then(async (r) => {
+        if (r.ok) return r.json();
+        if (r.status === 404 && albumName && artistName) {
+          const resolveRes = await fetch(`/api/music/resolve?${new URLSearchParams({ album: albumName, artist: artistName, type: "album" })}`);
+          if (resolveRes.ok) {
+            const retryRes = await fetch(`/api/music/album/${slug}`);
+            if (retryRes.ok) return retryRes.json();
+          }
+        }
+        setNotFound(true); setLoading(false); return null;
       })
       .then((d) => {
         if (d) setAlbum(d.album);
         setLoading(false);
       })
       .catch(() => { setNotFound(true); setLoading(false); });
-  }, [slug]);
+  }, [slug, searchParams]);
 
   useEffect(() => {
     return () => { audio?.pause(); };
