@@ -25,15 +25,12 @@ export default function AlbumPage() {
   return <Suspense><AlbumContent /></Suspense>;
 }
 
-function VinylRecord({ image, spinning }: { image: string | null; spinning?: boolean }) {
+function AlbumSleeve({ image, spinning }: { image: string | null; spinning?: boolean }) {
   return (
-    <div className="relative mx-auto sm:mx-0">
-      {/* Sleeve behind the vinyl */}
-      <div className="absolute -left-3 top-3 h-56 w-56 sm:h-64 sm:w-64 rounded-2xl bg-surface ring-1 ring-border shadow-xl" />
-
-      {/* Vinyl disc */}
+    <div className="relative mx-auto sm:mx-0 group/sleeve w-56 h-56 sm:w-64 sm:h-64">
+      {/* Vinyl disc — sits behind the sleeve, pokes out right */}
       <div
-        className={`relative h-56 w-56 sm:h-64 sm:w-64 rounded-full shadow-2xl ${spinning ? "animate-[spin_4s_linear_infinite]" : ""}`}
+        className={`absolute top-0 left-8 h-56 w-56 sm:h-64 sm:w-64 rounded-full shadow-2xl transition-all duration-500 ease-out group-hover/sleeve:left-28 sm:group-hover/sleeve:left-32 ${spinning ? "animate-[spin_4s_linear_infinite]" : ""}`}
         style={{
           background: `
             radial-gradient(circle at center, transparent 28%, #1a1a1d 28.5%, transparent 29%, transparent 31%, #1a1a1d 31.5%, transparent 32%,
@@ -48,18 +45,29 @@ function VinylRecord({ image, spinning }: { image: string | null; spinning?: boo
       >
         {/* Center label */}
         <div className="absolute inset-0 flex items-center justify-center">
-          <div className="h-[55%] w-[55%] rounded-full overflow-hidden ring-2 ring-white/10 shadow-inner">
+          <div className="h-[38%] w-[38%] rounded-full overflow-hidden ring-2 ring-white/10 shadow-inner">
             {image ? (
               <img src={image} alt="" className="h-full w-full object-cover" />
             ) : (
               <div className="flex h-full w-full items-center justify-center bg-surface">
-                <Music className="h-10 w-10 text-muted" />
+                <Music className="h-8 w-8 text-muted" />
               </div>
             )}
           </div>
         </div>
         {/* Spindle hole */}
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-background ring-1 ring-white/20" />
+      </div>
+
+      {/* Album sleeve — square cover art on top */}
+      <div className="relative h-56 w-56 sm:h-64 sm:w-64 rounded-lg overflow-hidden ring-1 ring-border shadow-xl z-10">
+        {image ? (
+          <img src={image} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-surface">
+            <Music className="h-12 w-12 text-muted" />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -149,7 +157,7 @@ function AlbumContent() {
         <div className="w-full max-w-3xl">
           {/* Header: Vinyl + Info */}
           <div className="flex flex-col sm:flex-row gap-8 items-center sm:items-start mb-12">
-            <VinylRecord image={album.image} spinning={!!playingTrack} />
+            <AlbumSleeve image={album.image} spinning={!!playingTrack} />
 
             <div className="flex-1 text-center sm:text-left sm:pt-4">
               {/* Type stamp */}
