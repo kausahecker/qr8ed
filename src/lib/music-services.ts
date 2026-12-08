@@ -251,17 +251,19 @@ export async function getSpotifyArtistAlbums(spotifyId: string): Promise<
   { id: string; name: string; url: string; image: string | null; releaseDate: string; totalTracks: number; albumType: string }[]
 > {
   const data = (await spotifyFetch(`/artists/${spotifyId}/albums?include_groups=album,single,compilation&limit=50`)) as {
-    items?: { id: string; name: string; external_urls: { spotify: string }; images: { url: string; width: number }[]; release_date: string; total_tracks: number; album_type: string }[];
+    items?: { id: string; name: string; external_urls: { spotify: string }; images: { url: string; width: number }[]; release_date: string; total_tracks: number; album_type: string; artists: { id: string }[] }[];
   } | null;
-  return (data?.items ?? []).map((a) => ({
-    id: a.id,
-    name: a.name,
-    url: a.external_urls?.spotify ?? "",
-    image: (a.images ?? []).sort((x, y) => (y.width || 0) - (x.width || 0))[0]?.url ?? null,
-    releaseDate: a.release_date ?? "",
-    totalTracks: a.total_tracks ?? 0,
-    albumType: a.album_type ?? "album",
-  }));
+  return (data?.items ?? [])
+    .filter((a) => (a.artists ?? []).some((ar) => ar.id === spotifyId))
+    .map((a) => ({
+      id: a.id,
+      name: a.name,
+      url: a.external_urls?.spotify ?? "",
+      image: (a.images ?? []).sort((x, y) => (y.width || 0) - (x.width || 0))[0]?.url ?? null,
+      releaseDate: a.release_date ?? "",
+      totalTracks: a.total_tracks ?? 0,
+      albumType: a.album_type ?? "album",
+    }));
 }
 
 export async function getSpotifyAlbumTracks(spotifyId: string): Promise<

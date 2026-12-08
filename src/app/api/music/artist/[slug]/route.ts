@@ -140,8 +140,12 @@ export async function GET(
   const hasDuplicateArt = albumImages.length >= 2 && new Set(albumImages).size < albumImages.length;
   const needsAlbumEnrichment = artist.albums.length === 0 || albumsMissingMeta || hasDuplicateArt;
 
-  if (needsAlbumEnrichment && artist.spotifyId) {
-    const spotifyAlbums = await getSpotifyArtistAlbums(artist.spotifyId);
+  let spotifyAlbums: Awaited<ReturnType<typeof getSpotifyArtistAlbums>> = [];
+  if (artist.spotifyId) {
+    spotifyAlbums = await getSpotifyArtistAlbums(artist.spotifyId);
+  }
+
+  if (needsAlbumEnrichment) {
     if (spotifyAlbums.length > 0) {
       for (const sa of spotifyAlbums) {
         const albumSlug = makeAlbumSlug(sa.name, artist.name);
@@ -298,11 +302,28 @@ export async function GET(
     }
   }
 
+  // --- 5. Validate album ownership: remove misattributed albums ---
+  if (spotifyAlbums.length > 0) {
+    const validSpotifyIds = new Set(spotifyAlbums.map((a) => a.id));
+    const validSlugs = new Set(spotifyAlbums.map((a) => makeAlbumSlug(a.name, artist!.name)));
+    const dbAlbums = await prisma.album.findMany({
+      where: { artistId: artist.id },
+      select: { id: true, slug: true, spotifyId: true },
+    });
+    for (const dbAlbum of dbAlbums) {
+      const matchesSpotify = dbAlbum.spotifyId && validSpotifyIds.has(dbAlbum.spotifyId);
+      const matchesSlug = validSlugs.has(dbAlbum.slug);
+      if (!matchesSpotify && !matchesSlug) {
+        await prisma.album.delete({ where: { id: dbAlbum.id } }).catch(() => {});
+      }
+    }
+  }
+
   } catch (e) {
     console.error("Artist enrichment error:", e);
   }
 
-  // --- 5. Re-fetch enriched artist ---
+  // --- 6. Re-fetch enriched artist ---
   artist = await prisma.artist.findUnique({
     where: { slug },
     include: {
