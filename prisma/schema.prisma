@@ -98,6 +98,8 @@ model Artist {
   deezerIdExt String?  @unique
   deezerUrl   String?
   mbid        String?  @unique
+  geniusId    String?  @unique
+  geniusUrl   String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   albums      Album[]
@@ -146,6 +148,8 @@ model Track {
   deezerIdExt String?  @unique
   deezerUrl   String?
   mbid        String?  @unique
+  geniusId    String?  @unique
+  geniusUrl   String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

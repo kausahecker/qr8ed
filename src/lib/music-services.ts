@@ -236,6 +236,140 @@ export async function getDeezerAlbum(deezerId: number): Promise<{
   }
 }
 
+// --- Genius (lyrics, annotations, credits, song relationships) ---
+
+const GENIUS_TOKEN = process.env.GENIUS_ACCESS_TOKEN;
+
+async function geniusFetch(path: string) {
+  if (!GENIUS_TOKEN) return null;
+  try {
+    const res = await fetch(`https://api.genius.com${path}`, {
+      headers: { Authorization: `Bearer ${GENIUS_TOKEN}` },
+    });
+    if (!res.ok) return null;
+    return ((await res.json()) as { response: unknown }).response;
+  } catch {
+    return null;
+  }
+}
+
+export async function searchGenius(
+  track: string,
+  artist: string
+): Promise<{ id: number | null; url: string | null; artistId: number | null; artistUrl: string | null }> {
+  const data = (await geniusFetch(
+    `/search?q=${encodeURIComponent(`${track} ${artist}`)}`
+  )) as { hits?: { result: { id: number; url: string; primary_artist: { id: number; url: string } } }[] } | null;
+
+  const hit = data?.hits?.[0]?.result;
+  if (!hit) return { id: null, url: null, artistId: null, artistUrl: null };
+
+  return {
+    id: hit.id,
+    url: hit.url,
+    artistId: hit.primary_artist?.id ?? null,
+    artistUrl: hit.primary_artist?.url ?? null,
+  };
+}
+
+export async function getGeniusSong(songId: number): Promise<{
+  title: string;
+  url: string;
+  writersAndProducers: { writers: string[]; producers: string[] };
+  relationships: { type: string; songs: { title: string; artist: string; url: string }[] }[];
+  album: { name: string; url: string; image: string | null } | null;
+  releaseDate: string | null;
+  description: string | null;
+} | null> {
+  const data = (await geniusFetch(`/songs/${songId}`)) as {
+    song?: {
+      title: string;
+      url: string;
+      writer_artists?: { name: string }[];
+      producer_artists?: { name: string }[];
+      song_relationships?: { relationship_type: string; songs: { title: string; url: string; primary_artist: { name: string } }[] }[];
+      album?: { name: string; url: string; cover_art_url?: string };
+      release_date_for_display?: string;
+      description?: { plain?: string };
+    };
+  } | null;
+
+  const song = data?.song;
+  if (!song) return null;
+
+  return {
+    title: song.title,
+    url: song.url,
+    writersAndProducers: {
+      writers: song.writer_artists?.map((w) => w.name) ?? [],
+      producers: song.producer_artists?.map((p) => p.name) ?? [],
+    },
+    relationships: (song.song_relationships ?? [])
+      .filter((r) => r.songs.length > 0)
+      .map((r) => ({
+        type: r.relationship_type,
+        songs: r.songs.map((s) => ({
+          title: s.title,
+          artist: s.primary_artist?.name ?? "",
+          url: s.url,
+        })),
+      })),
+    album: song.album
+      ? { name: song.album.name, url: song.album.url, image: song.album.cover_art_url ?? null }
+      : null,
+    releaseDate: song.release_date_for_display ?? null,
+    description: song.description?.plain ?? null,
+  };
+}
+
+export async function getGeniusSongAnnotations(songId: number): Promise<
+  { body: string; referentText: string; votes: number }[]
+> {
+  const data = (await geniusFetch(`/referents?song_id=${songId}&per_page=10&text_format=plain`)) as {
+    referents?: {
+      fragment: string;
+      annotations: { body: { plain: string }; votes_total: number }[];
+    }[];
+  } | null;
+
+  if (!data?.referents) return [];
+
+  return data.referents
+    .filter((r) => r.annotations.length > 0)
+    .map((r) => ({
+      referentText: r.fragment,
+      body: r.annotations[0].body.plain,
+      votes: r.annotations[0].votes_total,
+    }))
+    .sort((a, b) => b.votes - a.votes);
+}
+
+export async function getGeniusArtist(artistId: number): Promise<{
+  name: string;
+  url: string;
+  image: string | null;
+  description: string | null;
+} | null> {
+  const data = (await geniusFetch(`/artists/${artistId}`)) as {
+    artist?: {
+      name: string;
+      url: string;
+      image_url?: string;
+      description?: { plain?: string };
+    };
+  } | null;
+
+  const a = data?.artist;
+  if (!a) return null;
+
+  return {
+    name: a.name,
+    url: a.url,
+    image: a.image_url ?? null,
+    description: a.description?.plain ?? null,
+  };
+}
+
 // --- Unified enrichment: resolve a track name + artist into full metadata ---
 
 export async function enrichTrack(
@@ -259,11 +393,16 @@ export async function enrichTrack(
   itunesAlbumUrl: string | null;
   deezerArtistUrl: string | null;
   deezerAlbumUrl: string | null;
+  geniusId: string | null;
+  geniusUrl: string | null;
+  geniusArtistId: string | null;
+  geniusArtistUrl: string | null;
 }> {
-  const [itunes, deezer, mb] = await Promise.all([
+  const [itunes, deezer, mb, genius] = await Promise.all([
     searchItunes(trackName, artistName),
     searchDeezer(trackName, artistName),
     searchMusicBrainz(trackName, artistName),
+    searchGenius(trackName, artistName),
   ]);
 
   let image = itunes.artworkUrl ?? deezer.albumCover ?? null;
@@ -290,5 +429,9 @@ export async function enrichTrack(
     itunesAlbumUrl: itunes.collectionViewUrl,
     deezerArtistUrl: deezer.artistLink,
     deezerAlbumUrl: deezer.albumLink,
+    geniusId: genius.id?.toString() ?? null,
+    geniusUrl: genius.url,
+    geniusArtistId: genius.artistId?.toString() ?? null,
+    geniusArtistUrl: genius.artistUrl,
   };
 }

@@ -15,9 +15,23 @@ type TrackData = {
   spotifyUrl: string | null;
   itunesUrl: string | null;
   deezerUrl: string | null;
+  geniusId: string | null;
+  geniusUrl: string | null;
   artist: { id: string; name: string; slug: string; image: string | null };
   album: { id: string; name: string; slug: string; image: string | null } | null;
 };
+
+type GeniusData = {
+  song: {
+    title: string;
+    url: string;
+    writersAndProducers: { writers: string[]; producers: string[] };
+    relationships: { type: string; songs: { title: string; artist: string; url: string }[] }[];
+    releaseDate: string | null;
+    description: string | null;
+  };
+  annotations: { body: string; referentText: string; votes: number }[];
+} | null;
 
 export default function TrackPage() {
   return <Suspense><TrackContent /></Suspense>;
@@ -30,6 +44,8 @@ function TrackContent() {
   const [notFound, setNotFound] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
+  const [genius, setGenius] = useState<GeniusData>(null);
+  const [geniusLoading, setGeniusLoading] = useState(false);
 
   useEffect(() => {
     fetch(`/api/music/track/${slug}`)
@@ -43,6 +59,16 @@ function TrackContent() {
       })
       .catch(() => { setNotFound(true); setLoading(false); });
   }, [slug]);
+
+  useEffect(() => {
+    if (!track?.geniusId) return;
+    setGeniusLoading(true);
+    fetch(`/api/music/genius/${track.geniusId}`)
+      .then((r) => r.ok ? r.json() : null)
+      .then((d) => { if (d) setGenius(d); })
+      .catch(() => {})
+      .finally(() => setGeniusLoading(false));
+  }, [track?.geniusId]);
 
   useEffect(() => {
     return () => { audio?.pause(); };
@@ -84,7 +110,23 @@ function TrackContent() {
     track.spotifyUrl && { name: "Spotify", url: track.spotifyUrl, color: "#1DB954" },
     track.itunesUrl && { name: "Apple Music", url: track.itunesUrl, color: "#FC3C44" },
     track.deezerUrl && { name: "Deezer", url: track.deezerUrl, color: "#A238FF" },
+    track.geniusUrl && { name: "Genius", url: track.geniusUrl, color: "#FFFF64" },
   ].filter(Boolean) as { name: string; url: string; color: string }[];
+
+  const relationshipLabels: Record<string, string> = {
+    samples: "Samples",
+    sampled_in: "Sampled in",
+    interpolates: "Interpolates",
+    interpolated_by: "Interpolated by",
+    cover_of: "Cover of",
+    covered_by: "Covered by",
+    remix_of: "Remix of",
+    remixed_by: "Remixed by",
+    live_version_of: "Live version of",
+    performed_live_as: "Performed live as",
+    translation_of: "Translation of",
+    translations: "Translations",
+  };
 
   return (
     <AppShell>
@@ -163,6 +205,84 @@ function TrackContent() {
               )}
             </div>
           </div>
+
+          {/* Genius: Credits, Annotations, Relationships */}
+          {geniusLoading && (
+            <div className="mt-8 flex justify-center">
+              <div className="h-5 w-5 animate-spin rounded-full border-2 border-muted border-t-accent" />
+            </div>
+          )}
+
+          {genius?.song && (
+            <div className="mt-10 space-y-8">
+              {/* Credits */}
+              {(genius.song.writersAndProducers.writers.length > 0 || genius.song.writersAndProducers.producers.length > 0) && (
+                <div>
+                  <h2 className="text-sm font-semibold text-muted uppercase tracking-wider mb-3">Credits</h2>
+                  <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
+                    {genius.song.writersAndProducers.writers.length > 0 && (
+                      <div>
+                        <p className="text-xs font-medium text-muted mb-1">Writers</p>
+                        <p className="text-sm">{genius.song.writersAndProducers.writers.join(", ")}</p>
+                      </div>
+                    )}
+                    {genius.song.writersAndProducers.producers.length > 0 && (
+                      <div>
+                        <p className="text-xs font-medium text-muted mb-1">Producers</p>
+                        <p className="text-sm">{genius.song.writersAndProducers.producers.join(", ")}</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Song Relationships */}
+              {genius.song.relationships.length > 0 && (
+                <div>
+                  <h2 className="text-sm font-semibold text-muted uppercase tracking-wider mb-3">Song Connections</h2>
+                  <div className="space-y-3">
+                    {genius.song.relationships.map((rel) => (
+                      <div key={rel.type} className="rounded-xl border border-border bg-surface p-4">
+                        <p className="text-xs font-medium text-muted mb-2">{relationshipLabels[rel.type] ?? rel.type.replace(/_/g, " ")}</p>
+                        <div className="space-y-1.5">
+                          {rel.songs.map((s, i) => (
+                            <a key={i} href={s.url} target="_blank" rel="noopener noreferrer"
+                              className="block text-sm hover:text-accent transition-colors">
+                              {s.title} <span className="text-muted">— {s.artist}</span>
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Annotations */}
+              {genius.annotations.length > 0 && (
+                <div>
+                  <h2 className="text-sm font-semibold text-muted uppercase tracking-wider mb-3">Annotations</h2>
+                  <div className="space-y-3">
+                    {genius.annotations.slice(0, 5).map((ann, i) => (
+                      <div key={i} className="rounded-xl border border-border bg-surface p-4">
+                        <p className="text-xs font-medium text-accent mb-2 italic">&ldquo;{ann.referentText}&rdquo;</p>
+                        <p className="text-sm text-muted leading-relaxed">{ann.body.length > 300 ? ann.body.slice(0, 300) + "…" : ann.body}</p>
+                        {ann.votes > 0 && (
+                          <p className="text-xs text-muted mt-2">{ann.votes} upvote{ann.votes !== 1 ? "s" : ""}</p>
+                        )}
+                      </div>
+                    ))}
+                    {track.geniusUrl && (
+                      <a href={track.geniusUrl} target="_blank" rel="noopener noreferrer"
+                        className="inline-block text-sm text-accent hover:underline">
+                        View all on Genius &rarr;
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </AppShell>

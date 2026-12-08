@@ -15,6 +15,7 @@ type ArtistData = {
   spotifyUrl: string | null;
   itunesUrl: string | null;
   deezerUrl: string | null;
+  geniusUrl: string | null;
   albums: { id: string; name: string; slug: string; image: string | null; releaseDate: string | null; albumType: string; totalTracks: number }[];
   tracks: { id: string; name: string; slug: string; image: string | null; durationMs: number; previewUrl: string | null }[];
 };
@@ -82,6 +83,7 @@ function ArtistContent() {
     artist.spotifyUrl && { name: "Spotify", url: artist.spotifyUrl, color: "#1DB954" },
     artist.itunesUrl && { name: "Apple Music", url: artist.itunesUrl, color: "#FC3C44" },
     artist.deezerUrl && { name: "Deezer", url: artist.deezerUrl, color: "#A238FF" },
+    artist.geniusUrl && { name: "Genius", url: artist.geniusUrl, color: "#FFFF64" },
   ].filter(Boolean) as { name: string; url: string; color: string }[];
 
   return (

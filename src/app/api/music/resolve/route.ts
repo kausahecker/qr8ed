@@ -80,16 +80,20 @@ export async function GET(request: NextRequest) {
         deezerIdExt: enriched.deezerIdExt,
         itunesId: enriched.itunesId,
         mbid: enriched.mbid,
+        geniusId: enriched.geniusId,
+        geniusUrl: enriched.geniusUrl,
       },
     });
 
-    if (artistRecord && (!artistRecord.deezerIdExt || !artistRecord.itunesId || !artistRecord.mbid)) {
+    if (artistRecord && (!artistRecord.deezerIdExt || !artistRecord.itunesId || !artistRecord.mbid || !artistRecord.geniusId)) {
       const updateData: Record<string, string> = {};
       if (!artistRecord.deezerIdExt && enriched.deezerArtistId) updateData.deezerIdExt = enriched.deezerArtistId;
       if (!artistRecord.itunesId && enriched.itunesArtistId) updateData.itunesId = enriched.itunesArtistId;
       if (!artistRecord.mbid && enriched.artistMbid) updateData.mbid = enriched.artistMbid;
       if (!artistRecord.deezerUrl && enriched.deezerArtistUrl) updateData.deezerUrl = enriched.deezerArtistUrl;
       if (!artistRecord.itunesUrl && enriched.itunesArtistUrl) updateData.itunesUrl = enriched.itunesArtistUrl;
+      if (!artistRecord.geniusId && enriched.geniusArtistId) updateData.geniusId = enriched.geniusArtistId;
+      if (!artistRecord.geniusUrl && enriched.geniusArtistUrl) updateData.geniusUrl = enriched.geniusArtistUrl;
       if (Object.keys(updateData).length > 0) {
         await prisma.artist.update({ where: { id: artistRecord.id }, data: updateData }).catch(() => {});
       }
