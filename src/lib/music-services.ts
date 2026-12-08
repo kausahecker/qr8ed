@@ -370,6 +370,46 @@ export async function getGeniusArtist(artistId: number): Promise<{
   };
 }
 
+// --- Genius lyrics scraping ---
+
+export async function getGeniusLyrics(geniusUrl: string): Promise<string | null> {
+  try {
+    const res = await fetch(geniusUrl, {
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; qr8ed/1.0)" },
+    });
+    if (!res.ok) return null;
+    const html = await res.text();
+
+    const containerMatch = html.match(/data-lyrics-container="true"[^>]*>([\s\S]*?)(?=<div class="(?:RightSidebar|SongPage))/);
+    if (!containerMatch) {
+      const fallback = html.match(/<div class="Lyrics__Container[^"]*"[^>]*>([\s\S]*?)<\/div>\s*(?:<div class="Lyrics__Footer|<div class="RightSidebar)/);
+      if (!fallback) return null;
+      return cleanLyricsHtml(fallback[1]);
+    }
+    return cleanLyricsHtml(containerMatch[1]);
+  } catch {
+    return null;
+  }
+}
+
+function cleanLyricsHtml(html: string): string {
+  let text = html
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/p>/gi, "\n")
+    .replace(/<\/div>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#x27;/g, "'")
+    .replace(/&#39;/g, "'")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  if (!text || text.length < 20) return null as unknown as string;
+  return text;
+}
+
 // --- Unified enrichment: resolve a track name + artist into full metadata ---
 
 export async function enrichTrack(

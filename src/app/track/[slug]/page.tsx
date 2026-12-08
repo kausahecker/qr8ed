@@ -46,6 +46,9 @@ function TrackContent() {
   const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
   const [genius, setGenius] = useState<GeniusData>(null);
   const [geniusLoading, setGeniusLoading] = useState(false);
+  const [lyrics, setLyrics] = useState<string | null>(null);
+  const [lyricsLoading, setLyricsLoading] = useState(false);
+  const [lyricsExpanded, setLyricsExpanded] = useState(false);
 
   useEffect(() => {
     fetch(`/api/music/track/${slug}`)
@@ -69,6 +72,16 @@ function TrackContent() {
       .catch(() => {})
       .finally(() => setGeniusLoading(false));
   }, [track?.geniusId]);
+
+  useEffect(() => {
+    if (!track?.geniusUrl) return;
+    setLyricsLoading(true);
+    fetch(`/api/music/lyrics/${slug}`)
+      .then((r) => r.ok ? r.json() : null)
+      .then((d) => { if (d?.lyrics) setLyrics(d.lyrics); })
+      .catch(() => {})
+      .finally(() => setLyricsLoading(false));
+  }, [track?.geniusUrl, slug]);
 
   useEffect(() => {
     return () => { audio?.pause(); };
@@ -210,6 +223,38 @@ function TrackContent() {
           {geniusLoading && (
             <div className="mt-8 flex justify-center">
               <div className="h-5 w-5 animate-spin rounded-full border-2 border-muted border-t-accent" />
+            </div>
+          )}
+
+          {/* Lyrics */}
+          {lyricsLoading && !lyrics && (
+            <div className="mt-8 flex items-center gap-2 text-sm text-muted">
+              <div className="h-4 w-4 animate-spin rounded-full border-2 border-muted border-t-accent" />
+              Loading lyrics...
+            </div>
+          )}
+
+          {lyrics && (
+            <div className="mt-10">
+              <h2 className="text-sm font-semibold text-muted uppercase tracking-wider mb-3">Lyrics</h2>
+              <div className="rounded-xl border border-border bg-surface p-5">
+                <pre className={`whitespace-pre-wrap font-sans text-sm leading-relaxed ${!lyricsExpanded ? "max-h-80 overflow-hidden" : ""}`}>
+                  {lyrics}
+                </pre>
+                {lyrics.split("\n").length > 20 && (
+                  <button
+                    onClick={() => setLyricsExpanded(!lyricsExpanded)}
+                    className="mt-3 text-sm text-accent hover:underline"
+                  >
+                    {lyricsExpanded ? "Show less" : "Show full lyrics"}
+                  </button>
+                )}
+                {track?.geniusUrl && (
+                  <p className="mt-3 text-xs text-muted">
+                    Lyrics provided by <a href={track.geniusUrl} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">Genius</a>
+                  </p>
+                )}
+              </div>
             </div>
           )}
 
