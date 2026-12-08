@@ -11,6 +11,7 @@ type ArtistData = {
   name: string;
   slug: string;
   image: string | null;
+  imageLarge: string | null;
   bio: string | null;
   genres: string[];
   spotifyUrl: string | null;
@@ -100,43 +101,38 @@ function ArtistContent() {
 
   return (
     <AppShell>
-      <div className="flex flex-col items-center px-4 py-10 sm:px-6">
+      {/* Hero background */}
+      {(artist.imageLarge || artist.image) && (
+        <div className="relative -mt-[1px] h-64 sm:h-80 overflow-hidden">
+          <img
+            src={artist.imageLarge || artist.image!}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover object-top scale-105 blur-sm"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-background/40 via-background/60 to-background" />
+        </div>
+      )}
+
+      <div className={`flex flex-col items-center px-4 sm:px-6 ${artist.imageLarge || artist.image ? "-mt-32 sm:-mt-40 relative z-10" : "pt-10"}`}>
         <div className="w-full max-w-3xl">
 
-          {/* Artist Header — Vinyl Disc */}
-          <div className="flex flex-col sm:flex-row gap-8 items-center sm:items-end mb-12">
-            <div className="relative shrink-0">
-              {/* Outer vinyl ring */}
-              <div className="relative h-44 w-44 sm:h-52 sm:w-52 rounded-full"
-                style={{
-                  background: "radial-gradient(circle, transparent 38%, #18181b 39%, #18181b 42%, #0a0a0a 43%, #0a0a0a 55%, #18181b 56%, #18181b 58%, #111113 59%, #111113 70%, #18181b 71%, #18181b 72%, #1a1a1d 73%)",
-                  boxShadow: "0 0 60px rgba(139, 92, 246, 0.08), inset 0 0 30px rgba(0,0,0,0.5)"
-                }}
-              >
-                {/* Center label (artist image) */}
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="h-[42%] w-[42%] rounded-full overflow-hidden ring-2 ring-border shadow-xl">
-                    {artist.image ? (
-                      <img src={artist.image} alt="" className="h-full w-full object-cover" />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center bg-surface">
-                        <User className="h-10 w-10 text-muted" />
-                      </div>
-                    )}
+          {/* Artist Header */}
+          <div className="flex flex-col sm:flex-row gap-6 items-center sm:items-end mb-12">
+            <div className="shrink-0">
+              <div className="h-36 w-36 sm:h-44 sm:w-44 rounded-full overflow-hidden ring-2 ring-white/10 shadow-2xl">
+                {artist.image ? (
+                  <img src={artist.image} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center bg-surface">
+                    <User className="h-14 w-14 text-muted" />
                   </div>
-                </div>
-                {/* Spindle hole */}
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-background ring-1 ring-border z-10" />
+                )}
               </div>
-              {/* Subtle vinyl shine */}
-              <div className="absolute inset-0 rounded-full pointer-events-none"
-                style={{ background: "linear-gradient(135deg, rgba(255,255,255,0.03) 0%, transparent 50%, rgba(255,255,255,0.01) 100%)" }}
-              />
             </div>
 
             <div className="text-center sm:text-left flex-1">
               <p className="text-[11px] font-semibold text-muted uppercase tracking-[0.2em] mb-1">Artist</p>
-              <h1 className="text-3xl sm:text-5xl font-bold tracking-tight">{artist.name}</h1>
+              <h1 className="text-3xl sm:text-5xl font-bold tracking-tight drop-shadow-lg">{artist.name}</h1>
               {artist.genres.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 mt-3 justify-center sm:justify-start">
                   {artist.genres.map((g) => (
@@ -150,7 +146,7 @@ function ArtistContent() {
                 <div className="flex flex-wrap gap-2 mt-4 justify-center sm:justify-start">
                   {externalLinks.map((link) => (
                     <a key={link.name} href={link.url} target="_blank" rel="noopener noreferrer"
-                      className="rounded-full px-4 py-1.5 text-xs font-medium ring-1 transition-colors hover:bg-white/[0.04]"
+                      className="rounded-full px-4 py-1.5 text-xs font-medium ring-1 transition-colors hover:bg-white/[0.04] backdrop-blur-sm"
                       style={{ color: link.color, borderColor: link.color + "30" }}>
                       {link.name}
                     </a>

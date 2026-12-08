@@ -33,6 +33,18 @@ export async function GET(
     return NextResponse.json({ error: "Artist not found" }, { status: 404 });
   }
 
+  // Fetch large image if missing but we have a Deezer ID
+  if (!artist.imageLarge && artist.deezerIdExt) {
+    const deezerArtist = await getDeezerArtist(parseInt(artist.deezerIdExt));
+    if (deezerArtist?.imageXl) {
+      await prisma.artist.update({
+        where: { id: artist.id },
+        data: { imageLarge: deezerArtist.imageXl },
+      }).catch(() => {});
+      (artist as typeof artist & { imageLarge: string }).imageLarge = deezerArtist.imageXl;
+    }
+  }
+
   // If artist data is sparse, enrich from Deezer
   const needsEnrichment = artist.tracks.length <= 2 || artist.albums.length === 0;
   if (needsEnrichment) {
@@ -50,6 +62,7 @@ export async function GET(
             deezerIdExt: String(search.artistId),
             deezerUrl: search.artistLink,
             ...(!artist.image && deezerArtist?.image ? { image: deezerArtist.image } : {}),
+            ...(!artist.imageLarge && deezerArtist?.imageXl ? { imageLarge: deezerArtist.imageXl } : {}),
           },
         }).catch(() => {});
       }

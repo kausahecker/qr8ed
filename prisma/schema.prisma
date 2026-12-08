@@ -91,6 +91,7 @@ model Artist {
   name        String
   slug        String   @unique
   image       String?
+  imageLarge  String?
   bio         String?
   genres      String[] @default([])
   spotifyId   String?  @unique

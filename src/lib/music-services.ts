@@ -173,6 +173,7 @@ export async function searchDeezer(
 export async function getDeezerArtist(deezerId: number): Promise<{
   name: string;
   image: string | null;
+  imageXl: string | null;
   link: string | null;
   nbFan: number;
 } | null> {
@@ -182,12 +183,14 @@ export async function getDeezerArtist(deezerId: number): Promise<{
     const data = (await res.json()) as {
       name: string;
       picture_medium?: string;
+      picture_xl?: string;
       link?: string;
       nb_fan?: number;
     };
     return {
       name: data.name,
       image: data.picture_medium ?? null,
+      imageXl: data.picture_xl ?? null,
       link: data.link ?? null,
       nbFan: data.nb_fan ?? 0,
     };
