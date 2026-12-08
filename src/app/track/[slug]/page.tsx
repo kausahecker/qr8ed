@@ -234,9 +234,6 @@ function TrackContent() {
 
             {/* Track info — record sleeve style */}
             <div className="flex-1 text-center sm:text-left sm:pt-4">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-accent/80 mb-2">
-                &#9673; Side A
-              </p>
               <h1 className="text-3xl sm:text-4xl font-bold tracking-tight leading-tight mb-3">
                 {track.name}
               </h1>
