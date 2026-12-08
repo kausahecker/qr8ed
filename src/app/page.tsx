@@ -4,17 +4,20 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { Music } from "lucide-react";
 import AppShell from "@/components/app-shell";
 import EntityLink from "@/components/entity-link";
+import SyncedLyrics from "@/components/synced-lyrics";
 
-const lyricsCache = new Map<string, string>();
+const lyricsCache = new Map<string, { plain: string | null; synced: string | null }>();
 
 function useLyrics(track: string | null, artist: string | null) {
   const [lyrics, setLyrics] = useState<string | null>(null);
+  const [syncedLyrics, setSyncedLyrics] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const keyRef = useRef("");
 
   useEffect(() => {
     if (!track || !artist) {
       setLyrics(null);
+      setSyncedLyrics(null);
       keyRef.current = "";
       return;
     }
@@ -24,13 +27,15 @@ function useLyrics(track: string | null, artist: string | null) {
 
     const cached = lyricsCache.get(key);
     if (cached) {
-      setLyrics(cached);
+      setLyrics(cached.plain);
+      setSyncedLyrics(cached.synced);
       setLoading(false);
       return;
     }
 
     setLoading(true);
     setLyrics(null);
+    setSyncedLyrics(null);
 
     const params = new URLSearchParams({ track, artist, type: "track" });
     fetch(`/api/music/resolve?${params}`)
@@ -40,16 +45,17 @@ function useLyrics(track: string | null, artist: string | null) {
         return fetch(`/api/music/lyrics/${d.slug}`).then((r) => r.json());
       })
       .then((d) => {
-        if (d?.lyrics && keyRef.current === key) {
-          lyricsCache.set(key, d.lyrics);
-          setLyrics(d.lyrics);
+        if (keyRef.current === key && d) {
+          lyricsCache.set(key, { plain: d.lyrics ?? null, synced: d.syncedLyrics ?? null });
+          if (d.lyrics) setLyrics(d.lyrics);
+          if (d.syncedLyrics) setSyncedLyrics(d.syncedLyrics);
         }
         setLoading(false);
       })
       .catch(() => setLoading(false));
   }, [track, artist]);
 
-  return { lyrics, loading };
+  return { lyrics, syncedLyrics, loading };
 }
 
 type ActivityEntry = {
@@ -147,7 +153,7 @@ export default function Home() {
       }
     : null;
 
-  const { lyrics, loading: lyricsLoading } = useLyrics(
+  const { lyrics, syncedLyrics, loading: lyricsLoading } = useLyrics(
     activeEntry?.track ?? null,
     activeEntry?.artist ?? null
   );
@@ -297,7 +303,19 @@ export default function Home() {
                   Loading lyrics…
                 </div>
               )}
-              {lyrics && (
+              {syncedLyrics ? (
+                <div
+                  className="rounded-2xl p-5"
+                  style={{ backgroundColor: "#1a1915", border: "1px solid #2a2820" }}
+                >
+                  <SyncedLyrics
+                    syncedLyrics={syncedLyrics}
+                    plainLyrics={lyrics}
+                    trackName={activeEntry.track}
+                    artistName={activeEntry.artist}
+                  />
+                </div>
+              ) : lyrics ? (
                 <div className="text-[13px] text-muted-foreground/80 leading-relaxed whitespace-pre-wrap select-text">
                   {lyrics.split("\n\n").map((stanza, i) => (
                     <p key={i} className="mb-5 last:mb-0">
@@ -310,8 +328,8 @@ export default function Home() {
                     </p>
                   ))}
                 </div>
-              )}
-              {!lyricsLoading && !lyrics && (
+              ) : null}
+              {!lyricsLoading && !lyrics && !syncedLyrics && (
                 <p className="text-sm text-muted/30 italic">
                   No lyrics available
                 </p>
