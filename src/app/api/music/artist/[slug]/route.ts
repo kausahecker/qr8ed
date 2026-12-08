@@ -64,21 +64,23 @@ export async function GET(
   if (needsEnrichment) {
     let deezerId = artist.deezerIdExt ? parseInt(artist.deezerIdExt) : null;
 
-    // Find Deezer ID if missing
+    // Find Deezer ID if missing — verify the name matches to avoid wrong-artist linking
     if (!deezerId) {
       const search = await searchDeezer(artist.name, artist.name);
       if (search.artistId) {
-        deezerId = search.artistId;
-        const deezerArtist = await getDeezerArtist(deezerId);
-        await prisma.artist.update({
-          where: { id: artist.id },
-          data: {
-            deezerIdExt: String(search.artistId),
-            deezerUrl: search.artistLink,
-            ...(!artist.image && deezerArtist?.image ? { image: deezerArtist.image } : {}),
-            ...(!artist.imageLarge && deezerArtist?.imageXl ? { imageLarge: deezerArtist.imageXl } : {}),
-          },
-        }).catch(() => {});
+        const deezerArtist = await getDeezerArtist(search.artistId);
+        if (deezerArtist && deezerArtist.name.toLowerCase() === artist.name.toLowerCase()) {
+          deezerId = search.artistId;
+          await prisma.artist.update({
+            where: { id: artist.id },
+            data: {
+              deezerIdExt: String(search.artistId),
+              deezerUrl: search.artistLink,
+              ...(!artist.image && deezerArtist.image ? { image: deezerArtist.image } : {}),
+              ...(!artist.imageLarge && deezerArtist.imageXl ? { imageLarge: deezerArtist.imageXl } : {}),
+            },
+          }).catch(() => {});
+        }
       }
     }
 

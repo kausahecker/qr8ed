@@ -322,5 +322,14 @@ export async function GET(
     }
   }
 
+  // Backfill album image from track image if missing
+  if (!album.image) {
+    const trackImage = album.tracks.find((t) => t.image)?.image ?? null;
+    if (trackImage) {
+      await prisma.album.update({ where: { id: album.id }, data: { image: trackImage } }).catch(() => {});
+      (album as typeof album & { image: string }).image = trackImage;
+    }
+  }
+
   return NextResponse.json({ album });
 }
