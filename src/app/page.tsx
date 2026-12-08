@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
-import { Music, Headphones, Speaker, Car, Smartphone, Radio } from "lucide-react";
+import { Music, Headphones, Speaker, Car, Smartphone, Radio, Monitor } from "lucide-react";
 import AppShell from "@/components/app-shell";
 import EntityLink from "@/components/entity-link";
 import SyncedLyrics from "@/components/synced-lyrics";
@@ -131,6 +131,7 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [pinnedId, setPinnedId] = useState<string | null>(null);
+  const [audioDevice, setAudioDevice] = useState<string | null>(null);
 
   const fetchActivity = useCallback(() => {
     fetch("/api/scrobble/activity")
@@ -140,7 +141,6 @@ export default function Home() {
         setPlaying(nowPlaying);
         const raw: ActivityEntry[] = d.history ?? [];
         const seen = new Set<string>();
-        // Pre-seed with currently playing tracks so they don't appear in history
         for (const p of nowPlaying) {
           seen.add(`${p.track.toLowerCase().trim()}|${p.artist.toLowerCase().trim()}`);
         }
@@ -161,6 +161,22 @@ export default function Home() {
     const interval = setInterval(fetchActivity, 10000);
     return () => clearInterval(interval);
   }, [fetchActivity]);
+
+  useEffect(() => {
+    const poll = async () => {
+      const connector = (window as { deviceConnector?: { getActiveAudioDevice?: () => Promise<{ name: string; isBluetooth: boolean } | null> } }).deviceConnector;
+      if (connector?.getActiveAudioDevice) {
+        const dev = await connector.getActiveAudioDevice().catch(() => null);
+        setAudioDevice(dev?.isBluetooth ? dev.name : null);
+      } else {
+        const res = await fetch("/api/media-status").then((r) => r.json()).catch(() => null);
+        setAudioDevice(res?.state?.audioDevice ?? null);
+      }
+    };
+    poll();
+    const interval = setInterval(poll, 5000);
+    return () => clearInterval(interval);
+  }, []);
 
   const currentlyPlaying = playing.length > 0 ? playing[0] : null;
 
@@ -332,12 +348,20 @@ export default function Home() {
                     {!activeEntry.app && activeEntry.source && (
                       <span>{sourceLabel(activeEntry.source)}</span>
                     )}
-                    {activeEntry.device && (
+                    {isActivePlaying ? (
+                      <span className="flex items-center gap-1">
+                        {audioDevice ? (
+                          <><DeviceIcon name={audioDevice} className="h-3 w-3" />{audioDevice}</>
+                        ) : (
+                          <><Monitor className="h-3 w-3" />{activeEntry.device ?? "This PC"}</>
+                        )}
+                      </span>
+                    ) : activeEntry.device ? (
                       <span className="flex items-center gap-1">
                         <DeviceIcon name={activeEntry.device} className="h-3 w-3" />
                         {activeEntry.device}
                       </span>
-                    )}
+                    ) : null}
                   </div>
                 </div>
               </div>
