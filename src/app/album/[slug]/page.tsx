@@ -81,6 +81,7 @@ function AlbumContent() {
   const [notFound, setNotFound] = useState(false);
   const [playingTrack, setPlayingTrack] = useState<string | null>(null);
   const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
+  const [progress, setProgress] = useState(0);
 
   useEffect(() => {
     const albumName = searchParams.get("album");
@@ -116,10 +117,14 @@ function AlbumContent() {
       return;
     }
     const a = new Audio(url);
-    a.addEventListener("ended", () => setPlayingTrack(null));
+    a.addEventListener("ended", () => { setPlayingTrack(null); setProgress(0); });
+    a.addEventListener("timeupdate", () => {
+      if (a.duration) setProgress(a.currentTime / a.duration);
+    });
     a.play();
     setAudio(a);
     setPlayingTrack(trackId);
+    setProgress(0);
   };
 
   if (loading) return (
@@ -214,6 +219,7 @@ function AlbumContent() {
                     albumImage={album.image}
                     albumArtist={album.artist}
                     playing={playingTrack === t.id}
+                    progress={playingTrack === t.id ? progress : 0}
                     onPlay={() => t.previewUrl && playPreview(t.id, t.previewUrl)}
                   />
                 ))}
@@ -232,6 +238,7 @@ function AlbumContent() {
                         albumImage={album.image}
                         albumArtist={album.artist}
                         playing={playingTrack === t.id}
+                        progress={playingTrack === t.id ? progress : 0}
                         onPlay={() => t.previewUrl && playPreview(t.id, t.previewUrl)}
                       />
                     ))}
@@ -246,16 +253,19 @@ function AlbumContent() {
   );
 }
 
-function TrackCard({ track, albumImage, albumArtist, playing, onPlay }: {
+function TrackCard({ track, albumImage, albumArtist, playing, progress, onPlay }: {
   track: { id: string; name: string; slug: string; image: string | null; durationMs: number; previewUrl: string | null; artist: { name: string; slug: string } };
   albumImage: string | null;
   albumArtist: { name: string; slug: string };
   playing: boolean;
+  progress: number;
   onPlay: () => void;
 }) {
   const image = albumImage;
   const artist = track.artist ?? albumArtist;
   const hasPreview = !!track.previewUrl;
+  const circumference = 2 * Math.PI * 22;
+  const strokeOffset = circumference - progress * circumference;
 
   return (
     <div className="group">
@@ -277,14 +287,30 @@ function TrackCard({ track, albumImage, albumArtist, playing, onPlay }: {
               playing ? "bg-black/40" : "bg-black/0 opacity-0 group-hover:opacity-100 group-hover:bg-black/40"
             }`}
           >
-            <div className={`flex h-10 w-10 items-center justify-center rounded-full shadow-lg transition-transform ${
-              playing ? "bg-accent scale-100" : "bg-foreground scale-90 group-hover:scale-100"
-            }`}>
-              {playing ? (
-                <Pause className="h-4 w-4 text-white" fill="currentColor" />
-              ) : (
-                <Play className="h-4 w-4 ml-0.5 text-background" fill="currentColor" />
+            <div className="relative flex items-center justify-center">
+              {/* Circular progress ring */}
+              {playing && (
+                <svg className="absolute h-12 w-12 -rotate-90" viewBox="0 0 48 48">
+                  <circle cx="24" cy="24" r="22" fill="none" stroke="white" strokeOpacity="0.2" strokeWidth="2.5" />
+                  <circle
+                    cx="24" cy="24" r="22" fill="none"
+                    stroke="white" strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeDasharray={circumference}
+                    strokeDashoffset={strokeOffset}
+                    className="transition-[stroke-dashoffset] duration-200"
+                  />
+                </svg>
               )}
+              <div className={`flex h-10 w-10 items-center justify-center rounded-full shadow-lg transition-transform ${
+                playing ? "bg-accent scale-100" : "bg-foreground scale-90 group-hover:scale-100"
+              }`}>
+                {playing ? (
+                  <Pause className="h-4 w-4 text-white" fill="currentColor" />
+                ) : (
+                  <Play className="h-4 w-4 ml-0.5 text-background" fill="currentColor" />
+                )}
+              </div>
             </div>
           </button>
         )}
