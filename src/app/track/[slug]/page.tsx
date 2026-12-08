@@ -147,7 +147,6 @@ function TrackContent() {
   const [geniusLoading, setGeniusLoading] = useState(false);
   const [lyrics, setLyrics] = useState<string | null>(null);
   const [lyricsLoading, setLyricsLoading] = useState(false);
-  const [lyricsExpanded, setLyricsExpanded] = useState(true);
   const [activeAnnotation, setActiveAnnotation] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<"details" | "connections">("details");
   const artColors = useImageColors(track?.image ?? track?.album?.image);
@@ -434,7 +433,7 @@ function TrackContent() {
                       border: "1px solid #2a2820",
                     }}
                   >
-                    <div className={`whitespace-pre-wrap font-sans text-sm leading-relaxed ${!lyricsExpanded ? "max-h-80 overflow-hidden" : ""}`} style={{ color: "#d4cfc0" }}>
+                    <div className="whitespace-pre-wrap font-sans text-sm leading-relaxed" style={{ color: "#d4cfc0" }}>
                       <AnnotatedLyrics
                         lyrics={lyrics}
                         annotations={genius?.annotations ?? []}
@@ -442,18 +441,6 @@ function TrackContent() {
                         onAnnotationClick={(i) => setActiveAnnotation(activeAnnotation === i ? null : i)}
                       />
                     </div>
-                    {!lyricsExpanded && lyrics.split("\n").length > 20 && (
-                      <div className="mt-2 h-16 bg-gradient-to-t from-[#1a1915] to-transparent -mt-16 relative z-10" />
-                    )}
-                    {lyrics.split("\n").length > 20 && (
-                      <button
-                        onClick={() => setLyricsExpanded(!lyricsExpanded)}
-                        className="mt-3 text-sm font-medium hover:underline"
-                        style={{ color: "#b8a67e" }}
-                      >
-                        {lyricsExpanded ? "Show less" : "Read full lyrics"}
-                      </button>
-                    )}
                     {track?.geniusUrl && (
                       <p className="mt-4 text-xs" style={{ color: "#6b6355" }}>
                         Lyrics via{" "}
