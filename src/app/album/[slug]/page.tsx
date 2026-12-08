@@ -303,9 +303,14 @@ function TrackCard({ track, albumImage, albumArtist, playing, onPlay }: {
       </Link>
 
       {/* Artist name */}
-      <Link href={`/artist/${artist.slug}`} className="text-[11px] text-muted hover:text-accent transition-colors truncate block mt-0.5 leading-tight">
-        {artist.name}
-      </Link>
+      <p className="text-[11px] text-muted truncate mt-0.5 leading-tight">
+        <Link href={`/artist/${albumArtist.slug}`} className="hover:text-accent transition-colors">
+          {albumArtist.name}
+        </Link>
+        {artist.name.toLowerCase() !== albumArtist.name.toLowerCase() && (
+          <>, <Link href={`/artist/${artist.slug}`} className="hover:text-accent transition-colors">{artist.name}</Link></>
+        )}
+      </p>
     </div>
   );
 }
