@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useEffect, useState, useCallback } from "react";
 import AppShell from "@/components/app-shell";
+import EntityLink from "@/components/entity-link";
 
 type HistoryEntry = {
   id: string;
@@ -82,7 +83,7 @@ export default function Home() {
                     key={h.id}
                     className="flex items-center gap-3 px-4 py-3"
                   >
-                    <Link href={`/discover?q=${encodeURIComponent(h.track + " " + h.artist)}`} className="shrink-0">
+                    <EntityLink track={h.track} artist={h.artist} album={h.album} type="track" className="shrink-0">
                       {h.image ? (
                         <img
                           src={h.image}
@@ -96,32 +97,23 @@ export default function Home() {
                           </svg>
                         </div>
                       )}
-                    </Link>
+                    </EntityLink>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium truncate">
-                        <Link
-                          href={`/discover?q=${encodeURIComponent(h.track + " " + h.artist)}`}
-                          className="hover:text-accent transition-colors"
-                        >
+                        <EntityLink track={h.track} artist={h.artist} album={h.album} type="track" className="hover:text-accent transition-colors">
                           {h.track}
-                        </Link>
+                        </EntityLink>
                       </p>
                       <p className="text-xs text-muted truncate">
-                        <Link
-                          href={`/discover?q=${encodeURIComponent(h.artist)}`}
-                          className="hover:text-accent transition-colors"
-                        >
+                        <EntityLink artist={h.artist} type="artist" className="hover:text-accent transition-colors">
                           {h.artist}
-                        </Link>
+                        </EntityLink>
                         {h.album && h.album.toLowerCase() !== h.track.toLowerCase() && (
                           <>
                             {" — "}
-                            <Link
-                              href={`/discover?q=${encodeURIComponent(h.album + " " + h.artist)}`}
-                              className="hover:text-accent transition-colors"
-                            >
+                            <EntityLink artist={h.artist} album={h.album} type="album" className="hover:text-accent transition-colors">
                               {h.album}
-                            </Link>
+                            </EntityLink>
                           </>
                         )}
                       </p>

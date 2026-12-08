@@ -1,0 +1,112 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import {
+  enrichTrack,
+  makeTrackSlug,
+  makeArtistSlug,
+  makeAlbumSlug,
+} from "@/lib/music-services";
+
+export async function GET(request: NextRequest) {
+  const track = request.nextUrl.searchParams.get("track");
+  const artist = request.nextUrl.searchParams.get("artist");
+  const album = request.nextUrl.searchParams.get("album");
+  const type = request.nextUrl.searchParams.get("type") ?? "track";
+
+  if (type === "artist" && artist) {
+    const slug = makeArtistSlug(artist);
+    let existing = await prisma.artist.findUnique({ where: { slug } });
+    if (!existing) {
+      existing = await prisma.artist.create({
+        data: { name: artist, slug },
+      });
+    }
+    return NextResponse.json({ slug, type: "artist" });
+  }
+
+  if (type === "album" && album && artist) {
+    const slug = makeAlbumSlug(album, artist);
+    const artistSlug = makeArtistSlug(artist);
+    let existingAlbum = await prisma.album.findUnique({ where: { slug } });
+    if (!existingAlbum) {
+      let artistRecord = await prisma.artist.findUnique({ where: { slug: artistSlug } });
+      if (!artistRecord) {
+        artistRecord = await prisma.artist.create({ data: { name: artist, slug: artistSlug } });
+      }
+      existingAlbum = await prisma.album.create({
+        data: { name: album, slug, artistId: artistRecord.id },
+      });
+    }
+    return NextResponse.json({ slug, type: "album" });
+  }
+
+  if (!track || !artist) {
+    return NextResponse.json({ error: "track and artist are required" }, { status: 400 });
+  }
+
+  const slug = makeTrackSlug(track, artist);
+  let existingTrack = await prisma.track.findUnique({ where: { slug } });
+
+  if (!existingTrack) {
+    const artistSlug = makeArtistSlug(artist);
+    let artistRecord = await prisma.artist.findUnique({ where: { slug: artistSlug } });
+    if (!artistRecord) {
+      artistRecord = await prisma.artist.create({ data: { name: artist, slug: artistSlug } });
+    }
+
+    let albumRecord = null;
+    if (album) {
+      const albumSlug = makeAlbumSlug(album, artist);
+      albumRecord = await prisma.album.findUnique({ where: { slug: albumSlug } });
+      if (!albumRecord) {
+        albumRecord = await prisma.album.create({
+          data: { name: album, slug: albumSlug, artistId: artistRecord.id },
+        });
+      }
+    }
+
+    const enriched = await enrichTrack(track, artist);
+
+    existingTrack = await prisma.track.create({
+      data: {
+        name: track,
+        slug,
+        artistId: artistRecord.id,
+        albumId: albumRecord?.id ?? null,
+        image: enriched.image,
+        previewUrl: enriched.previewUrl,
+        itunesUrl: enriched.itunesUrl,
+        deezerUrl: enriched.deezerUrl,
+        deezerIdExt: enriched.deezerIdExt,
+        itunesId: enriched.itunesId,
+        mbid: enriched.mbid,
+      },
+    });
+
+    if (artistRecord && (!artistRecord.deezerIdExt || !artistRecord.itunesId || !artistRecord.mbid)) {
+      const updateData: Record<string, string> = {};
+      if (!artistRecord.deezerIdExt && enriched.deezerArtistId) updateData.deezerIdExt = enriched.deezerArtistId;
+      if (!artistRecord.itunesId && enriched.itunesArtistId) updateData.itunesId = enriched.itunesArtistId;
+      if (!artistRecord.mbid && enriched.artistMbid) updateData.mbid = enriched.artistMbid;
+      if (!artistRecord.deezerUrl && enriched.deezerArtistUrl) updateData.deezerUrl = enriched.deezerArtistUrl;
+      if (!artistRecord.itunesUrl && enriched.itunesArtistUrl) updateData.itunesUrl = enriched.itunesArtistUrl;
+      if (Object.keys(updateData).length > 0) {
+        await prisma.artist.update({ where: { id: artistRecord.id }, data: updateData }).catch(() => {});
+      }
+    }
+
+    if (albumRecord && (!albumRecord.deezerIdExt || !albumRecord.itunesId)) {
+      const updateData: Record<string, string> = {};
+      if (!albumRecord.deezerIdExt && enriched.deezerAlbumId) updateData.deezerIdExt = enriched.deezerAlbumId;
+      if (!albumRecord.itunesId && enriched.itunesAlbumId) updateData.itunesId = enriched.itunesAlbumId;
+      if (!albumRecord.deezerUrl && enriched.deezerAlbumUrl) updateData.deezerUrl = enriched.deezerAlbumUrl;
+      if (!albumRecord.itunesUrl && enriched.itunesAlbumUrl) updateData.itunesUrl = enriched.itunesAlbumUrl;
+      if (!albumRecord.image && enriched.image) updateData.image = enriched.image;
+      if (Object.keys(updateData).length > 0) {
+        await prisma.album.update({ where: { id: albumRecord.id }, data: updateData }).catch(() => {});
+      }
+    }
+  }
+
+  return NextResponse.json({ slug, type: "track" });
+}

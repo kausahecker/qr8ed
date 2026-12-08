@@ -84,3 +84,72 @@ model Scrobble {
   @@index([userId, timestamp])
 }
 
+model Artist {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  image       String?
+  bio         String?
+  genres      String[] @default([])
+  spotifyId   String?  @unique
+  spotifyUrl  String?
+  itunesId    String?
+  itunesUrl   String?
+  deezerIdExt String?  @unique
+  deezerUrl   String?
+  mbid        String?  @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  albums      Album[]
+  tracks      Track[]
+}
+
+model Album {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  artistId    String
+  artist      Artist   @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  image       String?
+  releaseDate String?
+  totalTracks Int      @default(0)
+  albumType   String   @default("album")
+  spotifyId   String?  @unique
+  spotifyUrl  String?
+  itunesId    String?
+  itunesUrl   String?
+  deezerIdExt String?  @unique
+  deezerUrl   String?
+  mbid        String?  @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  tracks      Track[]
+
+  @@index([artistId])
+}
+
+model Track {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  artistId    String
+  artist      Artist   @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  albumId     String?
+  album       Album?   @relation(fields: [albumId], references: [id], onDelete: SetNull)
+  image       String?
+  durationMs  Int      @default(0)
+  previewUrl  String?
+  spotifyId   String?  @unique
+  spotifyUrl  String?
+  itunesId    String?
+  itunesUrl   String?
+  deezerIdExt String?  @unique
+  deezerUrl   String?
+  mbid        String?  @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([artistId])
+  @@index([albumId])
+}
+
