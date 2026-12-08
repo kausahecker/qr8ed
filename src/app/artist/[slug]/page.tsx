@@ -118,7 +118,7 @@ function ArtistContent() {
         <div className="w-full max-w-3xl">
 
           {/* Artist Header */}
-          <div className="flex flex-col items-center sm:flex-row sm:items-end gap-5 mb-12">
+          <div className="flex flex-col items-center sm:flex-row sm:items-center gap-5 mb-12">
             {(artist.image || artist.imageLarge) && (
               <div className="shrink-0 h-28 w-28 sm:h-32 sm:w-32 rounded-full overflow-hidden ring-2 ring-white/10 shadow-2xl">
                 <img src={artist.image || artist.imageLarge!} alt="" className="h-full w-full object-cover" />
