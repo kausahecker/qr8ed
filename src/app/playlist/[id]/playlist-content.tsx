@@ -5,7 +5,7 @@ import { redirect, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useCallback } from "react";
-import { Menu, ChevronLeft, Music, Clock, Plus, X, Check, Camera, Disc, LogOut, Trash2 } from "lucide-react";
+import { Menu, ChevronLeft, Music, Clock, Plus, X, Check, Camera, Disc, LogOut, Trash2, BookmarkPlus, Bookmark } from "lucide-react";
 import Sidebar from "@/components/sidebar";
 import { useImageColors } from "@/lib/use-image-color";
 
@@ -69,6 +69,8 @@ export default function PlaylistContent() {
   const { data: session, status } = useSession();
   const [playlist, setPlaylist] = useState<PlaylistInfo | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [inLibrary, setInLibrary] = useState<boolean | null>(null);
+  const [saving, setSaving] = useState(false);
   const [tracks, setTracks] = useState<Track[]>([]);
   const [trackTotal, setTrackTotal] = useState(0);
   const [tracksAvailable, setTracksAvailable] = useState(true);
@@ -104,6 +106,34 @@ export default function PlaylistContent() {
     });
   };
 
+  useEffect(() => {
+    if (status !== "authenticated") return;
+    fetch("/api/library")
+      .then((r) => r.json())
+      .then((d) => {
+        const mine = (d.playlists ?? []) as Array<{ id: string; spotifyId?: string }>;
+        const found = isCustomResolved
+          ? mine.some((p) => p.id === id)
+          : mine.some((p) => p.spotifyId === id);
+        setInLibrary(found);
+      })
+      .catch(() => {});
+  }, [id, status, isCustomResolved]);
+
+  const handleSaveToLibrary = async () => {
+    if (!playlist) return;
+    setSaving(true);
+    try {
+      await fetch("/api/library", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ playlists: [{ spotifyId: id, name: playlist.name, image: playlist.image, tracks: trackTotal, owner: playlist.owner }] }),
+      });
+      setInLibrary(true);
+    } catch {}
+    setSaving(false);
+  };
+
   const handleDelete = async () => {
     if (!confirm("Delete this playlist from your library?")) return;
     setDeleting(true);
@@ -118,7 +148,8 @@ export default function PlaylistContent() {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || "Failed to delete");
       }
-      router.push("/library");
+      setInLibrary(false);
+      if (isCustomResolved) router.push("/library");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to delete playlist");
       setDeleting(false);
@@ -472,14 +503,26 @@ export default function PlaylistContent() {
                         Add Tracks
                       </button>
                     )}
-                    <button
-                      onClick={handleDelete}
-                      disabled={deleting}
-                      className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] ring-1 ring-white/10 px-5 py-2.5 text-xs font-medium text-muted-foreground transition-all hover:bg-destructive/20 hover:text-destructive hover:ring-destructive/30 hover:scale-[1.02] disabled:opacity-50"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      {deleting ? "Deleting..." : "Delete"}
-                    </button>
+                    {inLibrary === true && (
+                      <button
+                        onClick={handleDelete}
+                        disabled={deleting}
+                        className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] ring-1 ring-white/10 px-5 py-2.5 text-xs font-medium text-muted-foreground transition-all hover:bg-destructive/20 hover:text-destructive hover:ring-destructive/30 hover:scale-[1.02] disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        {deleting ? "Deleting..." : "Delete"}
+                      </button>
+                    )}
+                    {inLibrary === false && !isCustomResolved && (
+                      <button
+                        onClick={handleSaveToLibrary}
+                        disabled={saving}
+                        className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] ring-1 ring-white/10 px-5 py-2.5 text-xs font-medium text-muted-foreground transition-all hover:bg-accent/20 hover:text-accent hover:ring-accent/30 hover:scale-[1.02] disabled:opacity-50"
+                      >
+                        <BookmarkPlus className="h-3.5 w-3.5" />
+                        {saving ? "Saving..." : "Save to Library"}
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
