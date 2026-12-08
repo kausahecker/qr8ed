@@ -120,12 +120,12 @@ export default function NowPlayingSidebar() {
         setMediaStatus(s);
         setIsPlaying(s.playbackStatus === "playing");
         if (s.timeline) {
-          setPosition(s.timeline.position);
           setDuration(s.timeline.endTime);
+          if (!seekDragging) setPosition(s.timeline.position);
         }
       });
       window.deviceConnector!.getVolume?.().then((v) => {
-        if (v != null) {
+        if (v != null && !volDragging) {
           setVolume(Math.round(v));
           setIsMuted(v === 0);
         }
@@ -134,7 +134,22 @@ export default function NowPlayingSidebar() {
     poll();
     const interval = setInterval(poll, 3000);
     return () => clearInterval(interval);
-  }, []);
+  }, [seekDragging, volDragging]);
+
+  // Desktop: faster timeline polling via mediaTimestamp for smooth progress
+  useEffect(() => {
+    if (!window.deviceConnector?.mediaTimestamp) return;
+    const tick = () => {
+      window.deviceConnector!.mediaTimestamp!().then((ts) => {
+        if (!ts?.isAvailable || !ts.timeline) return;
+        if (ts.timeline.endTime > 0) setDuration(ts.timeline.endTime);
+        if (!seekDragging) setPosition(ts.timeline.position);
+        setIsPlaying(ts.playbackStatus === "playing");
+      });
+    };
+    const interval = setInterval(tick, 1000);
+    return () => clearInterval(interval);
+  }, [seekDragging]);
 
   // Web: poll remote media state from desktop app via API
   useEffect(() => {
@@ -163,10 +178,11 @@ export default function NowPlayingSidebar() {
     return () => clearInterval(interval);
   }, []);
 
-  // Tick position forward when playing
+  // Tick position forward when playing (only when no native timestamp polling)
   useEffect(() => {
     if (positionTimer.current) clearInterval(positionTimer.current);
-    if (isPlaying && duration > 0) {
+    const hasNativeTimestamp = !!window.deviceConnector?.mediaTimestamp;
+    if (isPlaying && duration > 0 && !hasNativeTimestamp) {
       positionTimer.current = setInterval(() => {
         setPosition((p) => Math.min(p + 1, duration));
       }, 1000);
