@@ -6,7 +6,7 @@ import Link from "next/link";
 import AppShell from "@/components/app-shell";
 import ExternalLinksBar, { buildExternalLinks } from "@/components/external-links";
 import { useImageColors } from "@/lib/use-image-color";
-import { Music, Play, Pause, ExternalLink } from "lucide-react";
+import { Music, Play, Pause, ExternalLink, Disc3, GitBranch, FileText } from "lucide-react";
 
 type TrackData = {
   id: string;
@@ -40,6 +40,101 @@ export default function TrackPage() {
   return <Suspense><TrackContent /></Suspense>;
 }
 
+function AnnotatedLyrics({
+  lyrics,
+  annotations,
+  activeAnnotation,
+  onAnnotationClick,
+}: {
+  lyrics: string;
+  annotations: { body: string; referentText: string; votes: number }[];
+  activeAnnotation: number | null;
+  onAnnotationClick: (i: number) => void;
+}) {
+  if (!annotations.length) return <>{lyrics}</>;
+
+  type Segment = { text: string; annotationIndex: number | null };
+  const segments: Segment[] = [];
+  let remaining = lyrics;
+
+  const matches: { start: number; end: number; index: number }[] = [];
+  annotations.forEach((ann, i) => {
+    if (!ann.referentText) return;
+    const idx = lyrics.toLowerCase().indexOf(ann.referentText.toLowerCase());
+    if (idx !== -1) {
+      matches.push({ start: idx, end: idx + ann.referentText.length, index: i });
+    }
+  });
+  matches.sort((a, b) => a.start - b.start);
+
+  // Remove overlaps
+  const cleaned: typeof matches = [];
+  for (const m of matches) {
+    if (cleaned.length === 0 || m.start >= cleaned[cleaned.length - 1].end) {
+      cleaned.push(m);
+    }
+  }
+
+  let cursor = 0;
+  for (const m of cleaned) {
+    if (m.start > cursor) {
+      segments.push({ text: lyrics.slice(cursor, m.start), annotationIndex: null });
+    }
+    segments.push({ text: lyrics.slice(m.start, m.end), annotationIndex: m.index });
+    cursor = m.end;
+  }
+  if (cursor < lyrics.length) {
+    segments.push({ text: lyrics.slice(cursor), annotationIndex: null });
+  }
+
+  return (
+    <>
+      {segments.map((seg, i) => {
+        if (seg.annotationIndex === null) return <span key={i}>{seg.text}</span>;
+        const ann = annotations[seg.annotationIndex];
+        const isActive = activeAnnotation === seg.annotationIndex;
+        return (
+          <span key={i} className="relative inline">
+            <span
+              onClick={() => onAnnotationClick(seg.annotationIndex!)}
+              className="cursor-pointer border-b-2 transition-colors"
+              style={{
+                borderColor: isActive ? "#b8a67e" : "rgba(184,166,126,0.3)",
+                backgroundColor: isActive ? "rgba(184,166,126,0.15)" : "transparent",
+                borderRadius: isActive ? "2px" : undefined,
+              }}
+            >
+              {seg.text}
+            </span>
+            {isActive && (
+              <span
+                className="block mt-2 mb-3 rounded-xl px-4 py-3 text-sm leading-relaxed not-italic"
+                style={{
+                  backgroundColor: "#252118",
+                  border: "1px solid #3a3425",
+                  color: "#c4b896",
+                  whiteSpace: "normal",
+                }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <span className="block text-xs font-semibold uppercase tracking-widest mb-1.5" style={{ color: "#b8a67e" }}>
+                  Annotation
+                </span>
+                {ann.body.length > 400 ? ann.body.slice(0, 400) + "…" : ann.body}
+                {ann.votes > 0 && (
+                  <span className="block text-xs mt-2" style={{ color: "#6b6355" }}>
+                    {ann.votes} upvote{ann.votes !== 1 ? "s" : ""}
+                  </span>
+                )}
+              </span>
+            )}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
 function TrackContent() {
   const { slug } = useParams<{ slug: string }>();
   const searchParams = useSearchParams();
@@ -52,7 +147,9 @@ function TrackContent() {
   const [geniusLoading, setGeniusLoading] = useState(false);
   const [lyrics, setLyrics] = useState<string | null>(null);
   const [lyricsLoading, setLyricsLoading] = useState(false);
-  const [lyricsExpanded, setLyricsExpanded] = useState(false);
+  const [lyricsExpanded, setLyricsExpanded] = useState(true);
+  const [activeAnnotation, setActiveAnnotation] = useState<number | null>(null);
+  const [activeTab, setActiveTab] = useState<"details" | "connections">("details");
   const artColors = useImageColors(track?.image ?? track?.album?.image);
 
   useEffect(() => {
@@ -272,6 +369,39 @@ function TrackContent() {
             </div>
           </div>
 
+          {/* === TAB BAR === */}
+          {genius?.song && genius.song.relationships.length > 0 && (
+            <div className="mt-12 flex items-center gap-1 p-1 rounded-full bg-surface/60 ring-1 ring-border backdrop-blur-sm w-fit mx-auto">
+              <button
+                onClick={() => setActiveTab("details")}
+                className={`flex items-center gap-2 px-5 py-2 rounded-full text-sm font-medium transition-all ${
+                  activeTab === "details"
+                    ? "bg-accent text-white shadow-md"
+                    : "text-muted hover:text-foreground"
+                }`}
+              >
+                <FileText className="h-3.5 w-3.5" />
+                Details
+              </button>
+              <button
+                onClick={() => setActiveTab("connections")}
+                className={`flex items-center gap-2 px-5 py-2 rounded-full text-sm font-medium transition-all ${
+                  activeTab === "connections"
+                    ? "bg-accent text-white shadow-md"
+                    : "text-muted hover:text-foreground"
+                }`}
+              >
+                <GitBranch className="h-3.5 w-3.5" />
+                Connections
+                <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                  activeTab === "connections" ? "bg-white/20" : "bg-border"
+                }`}>
+                  {genius.song.relationships.reduce((sum, r) => sum + r.songs.length, 0)}
+                </span>
+              </button>
+            </div>
+          )}
+
           {/* === GENIUS LOADING === */}
           {geniusLoading && (
             <div className="mt-10 flex justify-center">
@@ -279,170 +409,208 @@ function TrackContent() {
             </div>
           )}
 
-          {/* === LYRICS — LINER NOTES === */}
-          {lyricsLoading && !lyrics && (
-            <div className="mt-10 flex items-center gap-2 text-sm text-muted">
-              <div className="h-4 w-4 animate-spin rounded-full border-2 border-muted border-t-accent" />
-              Loading liner notes...
-            </div>
-          )}
+          {/* === DETAILS TAB === */}
+          {activeTab === "details" && (
+            <>
+              {/* === LYRICS — LINER NOTES === */}
+              {lyricsLoading && !lyrics && (
+                <div className="mt-10 flex items-center gap-2 text-sm text-muted">
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-muted border-t-accent" />
+                  Loading liner notes...
+                </div>
+              )}
 
-          {lyrics && (
-            <div className="mt-12">
-              <div className="flex items-center gap-3 mb-4">
-                <div className="h-px flex-1 bg-border" />
-                <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted">Liner Notes</h2>
-                <div className="h-px flex-1 bg-border" />
-              </div>
-              <div
-                className="rounded-2xl p-6 sm:p-8"
-                style={{
-                  backgroundColor: "#1a1915",
-                  border: "1px solid #2a2820",
-                }}
-              >
-                <pre className={`whitespace-pre-wrap font-sans text-sm leading-relaxed ${!lyricsExpanded ? "max-h-80 overflow-hidden" : ""}`} style={{ color: "#d4cfc0" }}>
-                  {lyrics}
-                </pre>
-                {!lyricsExpanded && lyrics.split("\n").length > 20 && (
-                  <div className="mt-2 h-16 bg-gradient-to-t from-[#1a1915] to-transparent -mt-16 relative z-10" />
-                )}
-                {lyrics.split("\n").length > 20 && (
-                  <button
-                    onClick={() => setLyricsExpanded(!lyricsExpanded)}
-                    className="mt-3 text-sm font-medium hover:underline"
-                    style={{ color: "#b8a67e" }}
+              {lyrics && (
+                <div className="mt-12">
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="h-px flex-1 bg-border" />
+                    <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted">Liner Notes</h2>
+                    <div className="h-px flex-1 bg-border" />
+                  </div>
+                  <div
+                    className="rounded-2xl p-6 sm:p-8"
+                    style={{
+                      backgroundColor: "#1a1915",
+                      border: "1px solid #2a2820",
+                    }}
                   >
-                    {lyricsExpanded ? "Show less" : "Read full lyrics"}
-                  </button>
-                )}
-                {track?.geniusUrl && (
-                  <p className="mt-4 text-xs" style={{ color: "#6b6355" }}>
-                    Lyrics via{" "}
-                    <a href={track.geniusUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:opacity-80" style={{ color: "#b8a67e" }}>
-                      Genius
-                    </a>
-                  </p>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* === CREDITS — ALBUM BACK SLEEVE === */}
-          {genius?.song && (
-            <div className="mt-12 space-y-10">
-              {(genius.song.writersAndProducers.writers.length > 0 || genius.song.writersAndProducers.producers.length > 0) && (
-                <div>
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="h-px flex-1 bg-border" />
-                    <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted">Credits</h2>
-                    <div className="h-px flex-1 bg-border" />
-                  </div>
-                  <div className="rounded-2xl bg-surface ring-1 ring-border p-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
-                    {genius.song.writersAndProducers.writers.length > 0 && (
-                      <div>
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted mb-2">Written by</p>
-                        <div className="space-y-1">
-                          {genius.song.writersAndProducers.writers.map((w, i) => (
-                            <p key={i} className="text-sm text-muted-foreground">{w}</p>
-                          ))}
-                        </div>
-                      </div>
+                    <div className={`whitespace-pre-wrap font-sans text-sm leading-relaxed ${!lyricsExpanded ? "max-h-80 overflow-hidden" : ""}`} style={{ color: "#d4cfc0" }}>
+                      <AnnotatedLyrics
+                        lyrics={lyrics}
+                        annotations={genius?.annotations ?? []}
+                        activeAnnotation={activeAnnotation}
+                        onAnnotationClick={(i) => setActiveAnnotation(activeAnnotation === i ? null : i)}
+                      />
+                    </div>
+                    {!lyricsExpanded && lyrics.split("\n").length > 20 && (
+                      <div className="mt-2 h-16 bg-gradient-to-t from-[#1a1915] to-transparent -mt-16 relative z-10" />
                     )}
-                    {genius.song.writersAndProducers.producers.length > 0 && (
-                      <div>
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted mb-2">Produced by</p>
-                        <div className="space-y-1">
-                          {genius.song.writersAndProducers.producers.map((p, i) => (
-                            <p key={i} className="text-sm text-muted-foreground">{p}</p>
-                          ))}
-                        </div>
-                      </div>
+                    {lyrics.split("\n").length > 20 && (
+                      <button
+                        onClick={() => setLyricsExpanded(!lyricsExpanded)}
+                        className="mt-3 text-sm font-medium hover:underline"
+                        style={{ color: "#b8a67e" }}
+                      >
+                        {lyricsExpanded ? "Show less" : "Read full lyrics"}
+                      </button>
+                    )}
+                    {track?.geniusUrl && (
+                      <p className="mt-4 text-xs" style={{ color: "#6b6355" }}>
+                        Lyrics via{" "}
+                        <a href={track.geniusUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:opacity-80" style={{ color: "#b8a67e" }}>
+                          Genius
+                        </a>
+                      </p>
                     )}
                   </div>
                 </div>
               )}
 
-              {/* Song Connections — groove-textured cards */}
-              {genius.song.relationships.length > 0 && (
-                <div>
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="h-px flex-1 bg-border" />
-                    <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted">Connections</h2>
-                    <div className="h-px flex-1 bg-border" />
-                  </div>
-                  <div className="space-y-3">
-                    {genius.song.relationships.map((rel) => (
-                      <div
-                        key={rel.type}
-                        className="rounded-2xl bg-surface ring-1 ring-border p-5 overflow-hidden relative"
-                      >
-                        {/* Subtle groove texture */}
-                        <div
-                          className="absolute inset-0 opacity-[0.03] pointer-events-none"
-                          style={{
-                            backgroundImage: "repeating-linear-gradient(0deg, transparent, transparent 3px, #fff 3px, #fff 4px)",
-                          }}
-                        />
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-accent/70 mb-3 relative">
-                          {relationshipLabels[rel.type] ?? rel.type.replace(/_/g, " ")}
-                        </p>
-                        <div className="space-y-2 relative">
-                          {rel.songs.map((s, i) => (
-                            <a key={i} href={s.url} target="_blank" rel="noopener noreferrer"
-                              className="flex items-center justify-between group text-sm hover:text-accent transition-colors">
-                              <span>
-                                {s.title} <span className="text-muted">— {s.artist}</span>
-                              </span>
-                              <ExternalLink className="h-3 w-3 text-muted opacity-0 group-hover:opacity-100 transition-opacity" />
-                            </a>
-                          ))}
-                        </div>
+              {/* === CREDITS === */}
+              {genius?.song && (
+                <div className="mt-12 space-y-10">
+                  {(genius.song.writersAndProducers.writers.length > 0 || genius.song.writersAndProducers.producers.length > 0) && (
+                    <div>
+                      <div className="flex items-center gap-3 mb-4">
+                        <div className="h-px flex-1 bg-border" />
+                        <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted">Credits</h2>
+                        <div className="h-px flex-1 bg-border" />
                       </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Annotations — groove-textured cards */}
-              {genius.annotations.length > 0 && (
-                <div>
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="h-px flex-1 bg-border" />
-                    <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted">Annotations</h2>
-                    <div className="h-px flex-1 bg-border" />
-                  </div>
-                  <div className="space-y-3">
-                    {genius.annotations.slice(0, 5).map((ann, i) => (
-                      <div
-                        key={i}
-                        className="rounded-2xl bg-surface ring-1 ring-border p-5 overflow-hidden relative"
-                      >
-                        <div
-                          className="absolute inset-0 opacity-[0.03] pointer-events-none"
-                          style={{
-                            backgroundImage: "repeating-linear-gradient(0deg, transparent, transparent 3px, #fff 3px, #fff 4px)",
-                          }}
-                        />
-                        <p className="text-sm text-accent/80 mb-2 italic relative">
-                          &ldquo;{ann.referentText}&rdquo;
-                        </p>
-                        <p className="text-sm text-muted-foreground leading-relaxed relative">
-                          {ann.body.length > 300 ? ann.body.slice(0, 300) + "…" : ann.body}
-                        </p>
-                        {ann.votes > 0 && (
-                          <p className="text-xs text-muted mt-3 relative">{ann.votes} upvote{ann.votes !== 1 ? "s" : ""}</p>
+                      <div className="rounded-2xl bg-surface ring-1 ring-border p-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
+                        {genius.song.writersAndProducers.writers.length > 0 && (
+                          <div>
+                            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted mb-2">Written by</p>
+                            <div className="space-y-1">
+                              {genius.song.writersAndProducers.writers.map((w, i) => (
+                                <p key={i} className="text-sm text-muted-foreground">{w}</p>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        {genius.song.writersAndProducers.producers.length > 0 && (
+                          <div>
+                            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted mb-2">Produced by</p>
+                            <div className="space-y-1">
+                              {genius.song.writersAndProducers.producers.map((p, i) => (
+                                <p key={i} className="text-sm text-muted-foreground">{p}</p>
+                              ))}
+                            </div>
+                          </div>
                         )}
                       </div>
-                    ))}
-                    {track.geniusUrl && (
-                      <a href={track.geniusUrl} target="_blank" rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-sm text-accent hover:underline">
-                        View all on Genius
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
+                    </div>
+                  )}
+
+                </div>
+              )}
+            </>
+          )}
+
+          {/* === CONNECTIONS TAB — Musical DNA Web === */}
+          {activeTab === "connections" && genius?.song && genius.song.relationships.length > 0 && (
+            <div className="mt-12">
+              {/* Central node visualization */}
+              <div className="relative flex flex-col items-center mb-10">
+                {/* The current track as central hub */}
+                <div className="relative z-10 flex flex-col items-center">
+                  <div className="h-16 w-16 rounded-full overflow-hidden ring-2 ring-accent shadow-lg shadow-accent/20">
+                    {displayImage ? (
+                      <img src={displayImage} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="h-full w-full bg-surface flex items-center justify-center">
+                        <Disc3 className="h-6 w-6 text-muted" />
+                      </div>
                     )}
                   </div>
+                  <p className="mt-2 text-sm font-semibold text-center">{track.name}</p>
+                  <p className="text-xs text-muted">{track.artist.name}</p>
+                </div>
+                {/* Radiating lines */}
+                <div className="absolute top-8 left-1/2 -translate-x-1/2 w-64 h-64 pointer-events-none">
+                  {genius.song.relationships.map((_, i) => {
+                    const angle = (i / genius.song.relationships.length) * 360;
+                    return (
+                      <div
+                        key={i}
+                        className="absolute top-1/2 left-1/2 h-px w-24 origin-left opacity-20"
+                        style={{
+                          transform: `rotate(${angle}deg)`,
+                          background: "linear-gradient(to right, var(--color-accent), transparent)",
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Relationship groups as orbital rings */}
+              <div className="space-y-6">
+                {genius.song.relationships.map((rel, relIdx) => {
+                  const colors = [
+                    { accent: "#ef4444", bg: "rgba(239,68,68,0.08)", ring: "rgba(239,68,68,0.2)" },
+                    { accent: "#8b5cf6", bg: "rgba(139,92,246,0.08)", ring: "rgba(139,92,246,0.2)" },
+                    { accent: "#06b6d4", bg: "rgba(6,182,212,0.08)", ring: "rgba(6,182,212,0.2)" },
+                    { accent: "#f59e0b", bg: "rgba(245,158,11,0.08)", ring: "rgba(245,158,11,0.2)" },
+                    { accent: "#10b981", bg: "rgba(16,185,129,0.08)", ring: "rgba(16,185,129,0.2)" },
+                    { accent: "#ec4899", bg: "rgba(236,72,153,0.08)", ring: "rgba(236,72,153,0.2)" },
+                  ];
+                  const color = colors[relIdx % colors.length];
+                  return (
+                    <div key={rel.type}>
+                      {/* Category label with colored line */}
+                      <div className="flex items-center gap-3 mb-3">
+                        <div className="h-2 w-2 rounded-full" style={{ backgroundColor: color.accent }} />
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.2em]" style={{ color: color.accent }}>
+                          {relationshipLabels[rel.type] ?? rel.type.replace(/_/g, " ")}
+                        </p>
+                        <div className="h-px flex-1" style={{ backgroundColor: color.ring }} />
+                        <span className="text-[10px] text-muted tabular-nums">{rel.songs.length}</span>
+                      </div>
+
+                      {/* Song nodes as a horizontal scrollable row on mobile, wrapped grid on desktop */}
+                      <div className="flex flex-wrap gap-2">
+                        {rel.songs.map((s, i) => (
+                          <a
+                            key={i}
+                            href={s.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="group relative flex items-center gap-2.5 rounded-xl px-4 py-3 transition-all hover:scale-[1.02] hover:shadow-lg"
+                            style={{
+                              backgroundColor: color.bg,
+                              border: `1px solid ${color.ring}`,
+                            }}
+                          >
+                            {/* Mini disc icon */}
+                            <div
+                              className="shrink-0 h-8 w-8 rounded-full flex items-center justify-center"
+                              style={{ backgroundColor: color.ring }}
+                            >
+                              <Disc3 className="h-4 w-4" style={{ color: color.accent }} />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium truncate max-w-[200px] group-hover:text-foreground transition-colors">
+                                {s.title}
+                              </p>
+                              <p className="text-xs text-muted truncate max-w-[200px]">{s.artist}</p>
+                            </div>
+                            <ExternalLink className="shrink-0 h-3 w-3 text-muted opacity-0 group-hover:opacity-100 transition-opacity ml-1" />
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Genius attribution */}
+              {track.geniusUrl && (
+                <div className="mt-8 pt-6 border-t border-border">
+                  <a href={track.geniusUrl} target="_blank" rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-accent transition-colors">
+                    Data from Genius
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
                 </div>
               )}
             </div>
