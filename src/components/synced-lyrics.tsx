@@ -251,10 +251,14 @@ export default function SyncedLyrics({
     ? lines.reduce((acc, line, i) => (line.time <= position ? i : acc), -1)
     : -1;
 
-  // Auto-scroll to active line
+  // Auto-scroll to active line — only when container has its own scrollbar
   useEffect(() => {
     if (userScrolled || !activeLineRef.current || !containerRef.current) return;
-    activeLineRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+    const c = containerRef.current;
+    if (c.scrollHeight <= c.clientHeight) return;
+    const lineTop = activeLineRef.current.offsetTop;
+    const target = lineTop - c.clientHeight / 2;
+    c.scrollTo({ top: target, behavior: "smooth" });
   }, [currentIndex, userScrolled]);
 
   // Detect manual scroll
