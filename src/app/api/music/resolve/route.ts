@@ -67,8 +67,10 @@ export async function GET(request: NextRequest) {
 
     const enriched = await enrichTrack(track, artist);
 
-    existingTrack = await prisma.track.create({
-      data: {
+    existingTrack = await prisma.track.upsert({
+      where: { slug },
+      update: {},
+      create: {
         name: track,
         slug,
         artistId: artistRecord.id,

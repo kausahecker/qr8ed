@@ -135,7 +135,7 @@ export async function searchSpotifyArtist(
     image: sorted.find((i) => (i.width || 0) <= 320)?.url ?? sorted[sorted.length - 1]?.url ?? null,
     imageLarge: sorted[0]?.url ?? null,
     genres: a.genres,
-    followers: a.followers.total,
+    followers: a.followers?.total ?? 0,
     popularity: a.popularity,
   };
 }
@@ -191,8 +191,8 @@ export async function getSpotifyArtist(spotifyId: string): Promise<{
     image: sorted.find((i) => (i.width || 0) <= 320)?.url ?? sorted[sorted.length - 1]?.url ?? null,
     imageLarge: sorted[0]?.url ?? null,
     genres: data.genres,
-    followers: data.followers.total,
-    popularity: data.popularity,
+    followers: data.followers?.total ?? 0,
+    popularity: data.popularity ?? 0,
   };
 }
 
