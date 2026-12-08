@@ -213,52 +213,86 @@ ipcMain.handle("media-seek", (_event, positionSeconds) => {
   return scrobbler.executeMediaControl(`seek:${positionSeconds}`);
 });
 
-ipcMain.handle("scan-bluetooth-devices", async () => {
-  if (process.platform !== "win32") return [];
+ipcMain.handle("get-active-audio-device", async () => {
+  if (process.platform !== "win32") return null;
   const script = `
-$devices = @()
-$btPath = 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\BTHPORT\\Parameters\\Devices'
-if (Test-Path $btPath) {
-  Get-ChildItem $btPath | ForEach-Object {
-    $mac = $_.PSChildName
-    $props = Get-ItemProperty $_.PSPath
-    $nameBytes = $props.Name
-    $name = if ($nameBytes -is [byte[]]) {
-      [System.Text.Encoding]::UTF8.GetString($nameBytes).TrimEnd([char]0)
-    } elseif ($nameBytes) { [string]$nameBytes } else { '' }
-    $cod = if ($props.COD) { [int]$props.COD } else { 0 }
-    $devices += @{ mac = $mac; name = $name; cod = $cod }
-  }
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
+class MMDeviceEnumeratorClass {}
+[ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"),
+ InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDeviceEnumerator {
+  int EnumAudioEndpoints(int dataFlow, int stateMask, out IntPtr devices);
+  int GetDefaultAudioEndpoint(int dataFlow, int role, out IntPtr device);
 }
-$devices | ConvertTo-Json -Compress
+[ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"),
+ InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDevice {
+  int Activate(ref Guid iid, int ctx, IntPtr p, out IntPtr iface);
+  int OpenPropertyStore(int access, out IntPtr props);
+  int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
+}
+[ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"),
+ InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IPropertyStore {
+  int GetCount(out int count);
+  int GetAt(int index, out Guid key);
+  int GetValue(ref PropertyKey key, out PropVariant val);
+}
+[StructLayout(LayoutKind.Sequential)]
+struct PropertyKey { public Guid fmtid; public int pid; }
+[StructLayout(LayoutKind.Sequential)]
+struct PropVariant {
+  public ushort vt; ushort r1; ushort r2; ushort r3;
+  public IntPtr data; IntPtr p2;
+}
+'@ -ErrorAction SilentlyContinue
+$enum = New-Object MMDeviceEnumeratorClass
+$e = [IMMDeviceEnumerator]$enum
+$dev = [IntPtr]::Zero
+$hr = $e.GetDefaultAudioEndpoint(0, 1, [ref]$dev)
+if ($hr -ne 0 -or $dev -eq [IntPtr]::Zero) { Write-Output '{}'; exit }
+$d = [IMMDevice][System.Runtime.InteropServices.Marshal]::GetObjectForIUnknown($dev)
+$id = ''
+$d.GetId([ref]$id)
+$ps = [IntPtr]::Zero
+$d.OpenPropertyStore(0, [ref]$ps)
+$store = [IPropertyStore][System.Runtime.InteropServices.Marshal]::GetObjectForIUnknown($ps)
+$nameKey = New-Object PropertyKey
+$nameKey.fmtid = [Guid]'A45C254E-DF1C-4EFD-8020-67D146A850E0'
+$nameKey.pid = 14
+$val = New-Object PropVariant
+$store.GetValue([ref]$nameKey, [ref]$val)
+$name = if ($val.vt -eq 31 -and $val.data -ne [IntPtr]::Zero) {
+  [System.Runtime.InteropServices.Marshal]::PtrToStringUni($val.data)
+} else { '' }
+$isBt = $id -match '\\{.*BTHENUM.*\\}|BTHHF|BTH'
+@{ name = $name; isBluetooth = [bool]$isBt; deviceId = $id } | ConvertTo-Json -Compress
 `.trim();
   try {
     const { stdout } = await execAsync(
       `powershell.exe -NoProfile -NonInteractive -Command "${script.replace(/"/g, '\\"').replace(/\n/g, "; ")}"`,
       { timeout: 10000 }
     );
-    const raw = JSON.parse(stdout.trim());
-    const items = Array.isArray(raw) ? raw : [raw];
-    return items.filter((d) => d.name && d.cod > 0).map((d) => {
-      const majorClass = (d.cod >> 8) & 0x1f;
-      const minorClass = (d.cod >> 2) & 0x3f;
-      let type = "unknown", icon = "📡";
-      if (majorClass === 0x04) {
-        switch (minorClass) {
-          case 0x01: type = "earbuds"; icon = "🎧"; break;
-          case 0x02: type = "headphones"; icon = "🎧"; break;
-          case 0x05: type = "speaker"; icon = "🔊"; break;
-          case 0x06: type = "headphones"; icon = "🎧"; break;
-          case 0x07: type = "speaker"; icon = "🔊"; break;
-          case 0x08: type = "car"; icon = "🚗"; break;
-          case 0x0a: type = "speaker"; icon = "🔊"; break;
-          default: type = "audio"; icon = "🎵"; break;
-        }
-      }
-      return { mac: d.mac, name: d.name, deviceType: type, icon };
-    }).filter((d) => ["earbuds", "headphones", "speaker", "car", "audio"].includes(d.deviceType));
+    const result = JSON.parse(stdout.trim());
+    if (!result.name) return null;
+    const lower = result.name.toLowerCase();
+    let deviceType = "audio", icon = "🎵";
+    if (lower.includes("buds") || lower.includes("earbud") || lower.includes("airpod")) {
+      deviceType = "earbuds"; icon = "🎧";
+    } else if (lower.includes("headphone") || lower.includes("hesh") || lower.includes("anc") || lower.includes("wh-")) {
+      deviceType = "headphones"; icon = "🎧";
+    } else if (lower.includes("speaker") || lower.includes("flip") || lower.includes("jbl") || lower.includes("sonos") || lower.includes("echo") || lower.includes("move")) {
+      deviceType = "speaker"; icon = "🔊";
+    } else if (lower.includes("car")) {
+      deviceType = "car"; icon = "🚗";
+    }
+    const mac = result.deviceId.replace(/[^a-fA-F0-9]/g, "").slice(-12) || result.deviceId;
+    return { mac, name: result.name, deviceType, icon, isBluetooth: result.isBluetooth };
   } catch {
-    return [];
+    return null;
   }
 });
 

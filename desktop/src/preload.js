@@ -7,6 +7,6 @@ contextBridge.exposeInMainWorld("deviceConnector", {
   mediaStatus: () => ipcRenderer.invoke("media-status"),
   mediaTimestamp: () => ipcRenderer.invoke("media-timestamp"),
   mediaSeek: (positionSeconds) => ipcRenderer.invoke("media-seek", positionSeconds),
-  scanBluetoothDevices: () => ipcRenderer.invoke("scan-bluetooth-devices"),
+  getActiveAudioDevice: () => ipcRenderer.invoke("get-active-audio-device"),
   platform: process.platform,
 });

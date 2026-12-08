@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { Bluetooth, RefreshCw, Headphones, Speaker, Car, Radio, Smartphone, Trash2, Check, X } from "lucide-react";
+import { Bluetooth, RefreshCw, Headphones, Speaker, Car, Radio, Smartphone, Trash2, Check, X, Plus } from "lucide-react";
 import AppShell from "@/components/app-shell";
 
 type Device = {
@@ -173,11 +173,21 @@ function DeviceCard({
   );
 }
 
+type ActiveDevice = {
+  mac: string;
+  name: string;
+  deviceType: string;
+  icon: string;
+  isBluetooth: boolean;
+};
+
 export default function DevicesPage() {
   const [devices, setDevices] = useState<Device[]>([]);
   const [loading, setLoading] = useState(true);
-  const [scanning, setScanning] = useState(false);
   const [isDesktop, setIsDesktop] = useState(false);
+  const [activeDevice, setActiveDevice] = useState<ActiveDevice | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [adding, setAdding] = useState(false);
 
   useEffect(() => {
     setIsDesktop(!!window.deviceConnector);
@@ -196,22 +206,34 @@ export default function DevicesPage() {
     fetchDevices();
   }, [fetchDevices]);
 
-  const scanDevices = async () => {
-    setScanning(true);
+  const checkActiveDevice = useCallback(async () => {
+    setChecking(true);
     try {
-      const connector = (window as unknown as { deviceConnector?: { scanBluetoothDevices: () => Promise<{ mac: string; name: string; deviceType: string; icon: string }[]> } }).deviceConnector;
-      if (!connector?.scanBluetoothDevices) return;
-      const found = await connector.scanBluetoothDevices();
-      if (found.length > 0) {
-        await fetch("/api/devices", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "sync", devices: found }),
-        });
-      }
-      await fetchDevices();
+      const connector = (window as unknown as { deviceConnector?: { getActiveAudioDevice: () => Promise<ActiveDevice | null> } }).deviceConnector;
+      if (!connector?.getActiveAudioDevice) return;
+      const device = await connector.getActiveAudioDevice();
+      setActiveDevice(device);
     } catch { /* ignore */ }
-    setScanning(false);
+    setChecking(false);
+  }, []);
+
+  useEffect(() => {
+    if (isDesktop) checkActiveDevice();
+  }, [isDesktop, checkActiveDevice]);
+
+  const addActiveDevice = async () => {
+    if (!activeDevice) return;
+    setAdding(true);
+    try {
+      await fetch("/api/devices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "sync", devices: [activeDevice] }),
+      });
+      await fetchDevices();
+      setActiveDevice(null);
+    } catch { /* ignore */ }
+    setAdding(false);
   };
 
   const toggleDevice = async (id: string, currentAllowed: boolean) => {
@@ -260,6 +282,10 @@ export default function DevicesPage() {
     ["earbuds", "headphones", "speaker", "car", "audio"].includes(d.deviceType)
   );
 
+  const alreadyAdded = activeDevice
+    ? devices.some((d) => d.name === activeDevice.name || d.mac === activeDevice.mac)
+    : false;
+
   return (
     <AppShell>
       <div className="p-4 sm:p-6">
@@ -267,20 +293,56 @@ export default function DevicesPage() {
           <div>
             <h2 className="text-xl font-bold tracking-tight">Devices</h2>
             <p className="text-xs text-muted-foreground mt-1">
-              Bluetooth audio devices that qr8ed tracks your listening on
+              Audio devices that qr8ed tracks your listening on
             </p>
           </div>
           {isDesktop && (
             <button
-              onClick={scanDevices}
-              disabled={scanning}
-              className="flex items-center gap-2 rounded-lg ring-1 ring-accent/30 px-3 py-2 text-[12px] font-medium text-accent transition-colors hover:bg-accent/10 disabled:opacity-50"
+              onClick={checkActiveDevice}
+              disabled={checking}
+              className="flex items-center gap-2 rounded-lg ring-1 ring-border/50 px-3 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:text-accent hover:ring-accent/30 disabled:opacity-50"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${scanning ? "animate-spin" : ""}`} />
-              {scanning ? "Scanning…" : "Scan for Devices"}
+              <RefreshCw className={`h-3.5 w-3.5 ${checking ? "animate-spin" : ""}`} />
+              Refresh
             </button>
           )}
         </div>
+
+        {isDesktop && activeDevice && !alreadyAdded && (
+          <div className="mb-6 rounded-xl ring-1 ring-accent/30 bg-accent/5 p-4 max-w-lg">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/10 text-accent">
+                  <DeviceIcon type={activeDevice.deviceType} />
+                </div>
+                <div>
+                  <p className="text-sm font-medium">{activeDevice.name}</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Currently connected {activeDevice.isBluetooth ? "via Bluetooth" : ""}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={addActiveDevice}
+                disabled={adding}
+                className="flex items-center gap-1.5 rounded-lg bg-accent/10 ring-1 ring-accent/30 px-3 py-2 text-[12px] font-medium text-accent transition-colors hover:bg-accent/20 disabled:opacity-50"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {adding ? "Adding…" : "Add Device"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {isDesktop && activeDevice && alreadyAdded && (
+          <div className="mb-6 rounded-xl ring-1 ring-green-500/20 bg-green-500/5 p-3 max-w-lg">
+            <div className="flex items-center gap-2 text-[12px] text-green-400">
+              <Check className="h-3.5 w-3.5" />
+              <span className="font-medium">{activeDevice.name}</span>
+              <span className="text-green-400/60">— already added</span>
+            </div>
+          </div>
+        )}
 
         {loading ? (
           <div className="flex items-center gap-2 text-muted text-sm py-8 justify-center">
@@ -292,22 +354,14 @@ export default function DevicesPage() {
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-accent/10 mb-4">
               <Bluetooth className="h-8 w-8 text-accent" />
             </div>
-            <h3 className="text-sm font-medium mb-1">No devices found</h3>
-            <p className="text-xs text-muted-foreground max-w-xs mb-4">
+            <h3 className="text-sm font-medium mb-1">No devices yet</h3>
+            <p className="text-xs text-muted-foreground max-w-xs">
               {isDesktop
-                ? "Click \"Scan for Devices\" to detect paired Bluetooth audio devices on this computer."
-                : "Open qr8ed on the desktop app to scan for Bluetooth devices. Once added, you can manage them here."}
+                ? activeDevice
+                  ? "Your connected device is shown above — click \"Add Device\" to start tracking it."
+                  : "Connect a Bluetooth audio device to your computer, then come back here to add it."
+                : "Open qr8ed on the desktop app while a Bluetooth device is connected to add it. Once added, you can manage devices here."}
             </p>
-            {isDesktop && (
-              <button
-                onClick={scanDevices}
-                disabled={scanning}
-                className="flex items-center gap-2 rounded-lg bg-accent/10 ring-1 ring-accent/30 px-4 py-2.5 text-[12px] font-medium text-accent transition-colors hover:bg-accent/20 disabled:opacity-50"
-              >
-                <Bluetooth className="h-4 w-4" />
-                {scanning ? "Scanning…" : "Scan Now"}
-              </button>
-            )}
           </div>
         ) : (
           <div className="flex flex-col gap-3 max-w-lg">
@@ -324,7 +378,7 @@ export default function DevicesPage() {
             <div className="mt-4 rounded-xl ring-1 ring-border/50 bg-surface/50 p-4">
               <p className="text-[11px] text-muted-foreground leading-relaxed">
                 <span className="font-semibold text-muted">How it works:</span>{" "}
-                qr8ed reads paired Bluetooth devices from your system registry to identify audio devices.
+                Connect a Bluetooth audio device to your computer, then add it here.
                 When a tracked device is active during playback, your scrobbles are tagged with that device.
                 You can change the device type or disable tracking for any device.
               </p>
