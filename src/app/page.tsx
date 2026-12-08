@@ -326,18 +326,13 @@ export default function Home() {
                 </div>
               )}
               {syncedLyrics ? (
-                <div
-                  className="rounded-2xl p-5"
-                  style={{ backgroundColor: "#1a1915", border: "1px solid #2a2820" }}
-                >
-                  <SyncedLyrics
-                    syncedLyrics={syncedLyrics}
-                    plainLyrics={lyrics}
-                    trackName={activeEntry.track}
-                    artistName={activeEntry.artist}
-                    annotations={annotations}
-                  />
-                </div>
+                <SyncedLyrics
+                  syncedLyrics={syncedLyrics}
+                  plainLyrics={lyrics}
+                  trackName={activeEntry.track}
+                  artistName={activeEntry.artist}
+                  annotations={annotations}
+                />
               ) : lyrics ? (
                 <div className="text-[13px] text-muted-foreground/80 leading-relaxed whitespace-pre-wrap select-text">
                   {lyrics.split("\n\n").map((stanza, i) => (
