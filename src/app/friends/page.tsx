@@ -705,7 +705,7 @@ export default function FriendsPage() {
                               <p className="truncate text-[10px] text-muted">{p.tracks} track{p.tracks !== 1 && "s"}</p>
                             </Link>
                             <button
-                              onClick={() => savePlaylist(p.id)}
+                              onClick={(e) => { e.preventDefault(); e.stopPropagation(); savePlaylist(p.id); }}
                               disabled={savingPlaylist.has(p.id) || savedPlaylists.has(p.id)}
                               className="absolute top-1.5 right-1.5 rounded-full bg-black/70 backdrop-blur-sm p-1.5 text-white opacity-0 transition-all group-hover:opacity-100 hover:bg-accent disabled:opacity-70 disabled:group-hover:opacity-70"
                               title={savedPlaylists.has(p.id) ? "Saved to library" : "Save to my library"}

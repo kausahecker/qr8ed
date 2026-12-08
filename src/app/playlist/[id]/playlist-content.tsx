@@ -32,6 +32,19 @@ type Track = {
   spotifyId?: string;
 };
 
+function decodeHtml(html: string): string {
+  const map: Record<string, string> = {
+    "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"',
+    "&#39;": "'", "&#x27;": "'", "&apos;": "'", "&#x2F;": "/",
+  };
+  return html.replace(/&#x[\da-fA-F]+;|&#\d+;|&\w+;/g, (m) => {
+    if (map[m]) return map[m];
+    if (m.startsWith("&#x")) return String.fromCharCode(parseInt(m.slice(3, -1), 16));
+    if (m.startsWith("&#")) return String.fromCharCode(parseInt(m.slice(2, -1), 10));
+    return m;
+  });
+}
+
 function slugify(text: string): string {
   return text
     .toLowerCase()
@@ -298,7 +311,7 @@ export default function PlaylistContent() {
           <Link href="/library" className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-white/[0.04] hover:text-foreground">
             <ChevronLeft className="h-5 w-5" />
           </Link>
-          <h1 className="text-lg font-bold tracking-tight sm:text-xl truncate">{playlist?.name ?? "Playlist"}</h1>
+          <h1 className="text-lg font-bold tracking-tight sm:text-xl truncate">{playlist?.name ? decodeHtml(playlist.name) : "Playlist"}</h1>
         </div>
         <div className="flex items-center gap-3">
           {session.user?.image && <img src={session.user.image} alt="" className="h-8 w-8 rounded-full ring-1 ring-border" referrerPolicy="no-referrer" />}
@@ -382,7 +395,7 @@ export default function PlaylistContent() {
                       className={`text-3xl font-bold tracking-tight sm:text-5xl truncate ${isCustomResolved ? "cursor-pointer hover:opacity-70 transition-opacity" : ""}`}
                       onClick={() => { if (isCustomResolved) { setDraftName(playlist.name); setEditingName(true); } }}
                     >
-                      {playlist.name}
+                      {decodeHtml(playlist.name)}
                     </h2>
                   )}
 
@@ -402,7 +415,7 @@ export default function PlaylistContent() {
                       className={`mt-2 text-sm text-muted-foreground line-clamp-2 ${isCustomResolved ? "cursor-pointer hover:opacity-70 transition-opacity italic" : "italic"}`}
                       onClick={() => { if (isCustomResolved) { setDraftDesc(playlist.description ?? ""); setEditingDesc(true); } }}
                     >
-                      {playlist.description || (isCustomResolved ? "Add liner notes..." : "")}
+                      {playlist.description ? decodeHtml(playlist.description) : (isCustomResolved ? "Add liner notes..." : "")}
                     </p>
                   )}
 
