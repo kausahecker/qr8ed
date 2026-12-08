@@ -16,6 +16,8 @@ import {
   makeAlbumSlug,
 } from "@/lib/music-services";
 
+export const maxDuration = 60;
+
 const albumSelect = {
   id: true, name: true, slug: true, image: true, releaseDate: true,
   albumType: true, totalTracks: true, deezerIdExt: true, spotifyId: true, spotifyUrl: true,
@@ -140,6 +142,7 @@ export async function GET(
   const hasDuplicateArt = albumImages.length >= 2 && new Set(albumImages).size < albumImages.length;
   const needsAlbumEnrichment = artist.albums.length === 0 || albumsMissingMeta || hasDuplicateArt;
 
+  const BATCH = 10;
   let spotifyAlbums: Awaited<ReturnType<typeof getSpotifyArtistAlbums>> = [];
   if (artist.spotifyId) {
     spotifyAlbums = await getSpotifyArtistAlbums(artist.spotifyId);
@@ -147,30 +150,32 @@ export async function GET(
 
   // Always sync Spotify albums to DB (ensures completeness on every visit)
   if (spotifyAlbums.length > 0) {
-    for (const sa of spotifyAlbums) {
-      const albumSlug = makeAlbumSlug(sa.name, artist.name);
-      await prisma.album.upsert({
-        where: { slug: albumSlug },
-        update: {
-          ...(sa.image ? { image: sa.image } : {}),
-          ...(sa.releaseDate ? { releaseDate: sa.releaseDate } : {}),
-          ...(sa.totalTracks ? { totalTracks: sa.totalTracks } : {}),
-          ...(sa.albumType ? { albumType: sa.albumType } : {}),
-          spotifyId: sa.id,
-          spotifyUrl: sa.url,
-        },
-        create: {
-          name: sa.name,
-          slug: albumSlug,
-          artistId: artist.id,
-          image: sa.image,
-          releaseDate: sa.releaseDate,
-          totalTracks: sa.totalTracks,
-          albumType: sa.albumType,
-          spotifyId: sa.id,
-          spotifyUrl: sa.url,
-        },
-      }).catch(() => {});
+    for (let i = 0; i < spotifyAlbums.length; i += BATCH) {
+      await Promise.all(spotifyAlbums.slice(i, i + BATCH).map((sa) => {
+        const albumSlug = makeAlbumSlug(sa.name, artist.name);
+        return prisma.album.upsert({
+          where: { slug: albumSlug },
+          update: {
+            ...(sa.image ? { image: sa.image } : {}),
+            ...(sa.releaseDate ? { releaseDate: sa.releaseDate } : {}),
+            ...(sa.totalTracks ? { totalTracks: sa.totalTracks } : {}),
+            ...(sa.albumType ? { albumType: sa.albumType } : {}),
+            spotifyId: sa.id,
+            spotifyUrl: sa.url,
+          },
+          create: {
+            name: sa.name,
+            slug: albumSlug,
+            artistId: artist.id,
+            image: sa.image,
+            releaseDate: sa.releaseDate,
+            totalTracks: sa.totalTracks,
+            albumType: sa.albumType,
+            spotifyId: sa.id,
+            spotifyUrl: sa.url,
+          },
+        }).catch(() => {});
+      }));
     }
   }
 
@@ -180,30 +185,32 @@ export async function GET(
       let deezerId = artist.deezerIdExt ? parseInt(artist.deezerIdExt) : null;
       if (deezerId) {
         const deezerAlbums = await getDeezerArtistAlbums(deezerId);
-        for (const da of deezerAlbums) {
-          const albumSlug = makeAlbumSlug(da.title, artist.name);
-          await prisma.album.upsert({
-            where: { slug: albumSlug },
-            update: {
-              ...(da.cover ? { image: da.cover } : {}),
-              ...(da.releaseDate ? { releaseDate: da.releaseDate } : {}),
-              ...(da.nbTracks ? { totalTracks: da.nbTracks } : {}),
-              ...(da.type ? { albumType: da.type } : {}),
-              deezerIdExt: String(da.id),
-              ...(da.link ? { deezerUrl: da.link } : {}),
-            },
-            create: {
-              name: da.title,
-              slug: albumSlug,
-              artistId: artist.id,
-              image: da.cover,
-              releaseDate: da.releaseDate,
-              totalTracks: da.nbTracks,
-              albumType: da.type,
-              deezerIdExt: String(da.id),
-              ...(da.link ? { deezerUrl: da.link } : {}),
-            },
-          }).catch(() => {});
+        for (let i = 0; i < deezerAlbums.length; i += BATCH) {
+          await Promise.all(deezerAlbums.slice(i, i + BATCH).map((da) => {
+            const albumSlug = makeAlbumSlug(da.title, artist.name);
+            return prisma.album.upsert({
+              where: { slug: albumSlug },
+              update: {
+                ...(da.cover ? { image: da.cover } : {}),
+                ...(da.releaseDate ? { releaseDate: da.releaseDate } : {}),
+                ...(da.nbTracks ? { totalTracks: da.nbTracks } : {}),
+                ...(da.type ? { albumType: da.type } : {}),
+                deezerIdExt: String(da.id),
+                ...(da.link ? { deezerUrl: da.link } : {}),
+              },
+              create: {
+                name: da.title,
+                slug: albumSlug,
+                artistId: artist.id,
+                image: da.cover,
+                releaseDate: da.releaseDate,
+                totalTracks: da.nbTracks,
+                albumType: da.type,
+                deezerIdExt: String(da.id),
+                ...(da.link ? { deezerUrl: da.link } : {}),
+              },
+            }).catch(() => {});
+          }));
         }
 
         // Individual album fetch for duplicate art when artist albums list was empty
