@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import AppShell from "@/components/app-shell";
-import { User, Music, Play, Pause, Disc } from "lucide-react";
+import { Music, Play, Pause, Disc } from "lucide-react";
 
 type ArtistData = {
   id: string;
@@ -117,22 +117,10 @@ function ArtistContent() {
         <div className="w-full max-w-3xl">
 
           {/* Artist Header */}
-          <div className="flex flex-col sm:flex-row gap-6 items-center sm:items-end mb-12">
-            <div className="shrink-0">
-              <div className="h-36 w-36 sm:h-44 sm:w-44 rounded-full overflow-hidden ring-2 ring-white/10 shadow-2xl">
-                {artist.image ? (
-                  <img src={artist.image} alt="" className="h-full w-full object-cover" />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center bg-surface">
-                    <User className="h-14 w-14 text-muted" />
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="text-center sm:text-left flex-1">
+          <div className="flex flex-col items-center sm:items-start mb-12">
+            <div className="text-center sm:text-left">
               <p className="text-[11px] font-semibold text-muted uppercase tracking-[0.2em] mb-1">Artist</p>
-              <h1 className="text-3xl sm:text-5xl font-bold tracking-tight drop-shadow-lg">{artist.name}</h1>
+              <h1 className="text-4xl sm:text-6xl font-bold tracking-tight drop-shadow-lg">{artist.name}</h1>
               {artist.genres.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 mt-3 justify-center sm:justify-start">
                   {artist.genres.map((g) => (
@@ -156,7 +144,7 @@ function ArtistContent() {
             </div>
           </div>
 
-          {/* Tracks — Record Sleeve Style */}
+          {/* Tracks */}
           {artist.tracks.length > 0 && (
             <div className="mb-12">
               <div className="flex items-center gap-4 mb-5">

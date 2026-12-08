@@ -33,15 +33,20 @@ export async function GET(
     return NextResponse.json({ error: "Artist not found" }, { status: 404 });
   }
 
-  // Fetch large image if missing but we have a Deezer ID
-  if (!artist.imageLarge && artist.deezerIdExt) {
+  // Fetch images if missing but we have a Deezer ID
+  if ((!artist.imageLarge || !artist.image) && artist.deezerIdExt) {
     const deezerArtist = await getDeezerArtist(parseInt(artist.deezerIdExt));
-    if (deezerArtist?.imageXl) {
-      await prisma.artist.update({
-        where: { id: artist.id },
-        data: { imageLarge: deezerArtist.imageXl },
-      }).catch(() => {});
-      (artist as typeof artist & { imageLarge: string }).imageLarge = deezerArtist.imageXl;
+    if (deezerArtist) {
+      const updates: Record<string, string> = {};
+      if (!artist.imageLarge && deezerArtist.imageXl) updates.imageLarge = deezerArtist.imageXl;
+      if (!artist.image && deezerArtist.image) updates.image = deezerArtist.image;
+      if (Object.keys(updates).length > 0) {
+        await prisma.artist.update({
+          where: { id: artist.id },
+          data: updates,
+        }).catch(() => {});
+        Object.assign(artist, updates);
+      }
     }
   }
 
