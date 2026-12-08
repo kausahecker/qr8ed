@@ -162,21 +162,52 @@ export default function Home() {
     return () => clearInterval(interval);
   }, [fetchActivity]);
 
+  // Desktop: poll native audio device; Web: use SSE for real-time track + device updates
   useEffect(() => {
-    const poll = async () => {
-      const connector = (window as { deviceConnector?: { getActiveAudioDevice?: () => Promise<{ name: string; isBluetooth: boolean } | null> } }).deviceConnector;
-      if (connector?.getActiveAudioDevice) {
-        const dev = await connector.getActiveAudioDevice().catch(() => null);
+    const connector = (window as { deviceConnector?: { getActiveAudioDevice?: () => Promise<{ name: string; isBluetooth: boolean } | null> } }).deviceConnector;
+    if (connector?.getActiveAudioDevice) {
+      const poll = async () => {
+        const dev = await connector.getActiveAudioDevice!().catch(() => null);
         setAudioDevice(dev?.isBluetooth ? dev.name : null);
-      } else {
-        const res = await fetch("/api/media-status").then((r) => r.json()).catch(() => null);
-        setAudioDevice(res?.state?.audioDevice ?? null);
-      }
+      };
+      poll();
+      const interval = setInterval(poll, 5000);
+      return () => clearInterval(interval);
+    }
+
+    // Web: subscribe to SSE for real-time media state
+    let es: EventSource | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const connect = () => {
+      es = new EventSource("/api/media-stream?channel=state");
+      es.addEventListener("media-state", (e) => {
+        try {
+          const state = JSON.parse(e.data);
+          setAudioDevice(state.audioDevice ?? null);
+          // If we get a track from SSE that doesn't match current playing, refresh activity
+          if (state.track && state.playbackStatus === "playing") {
+            setPlaying((prev) => {
+              const current = prev[0];
+              if (current && current.track === state.track && current.artist === state.artist) return prev;
+              fetchActivity();
+              return prev;
+            });
+          }
+        } catch {}
+      });
+      es.onerror = () => {
+        es?.close();
+        reconnectTimer = setTimeout(connect, 3000);
+      };
     };
-    poll();
-    const interval = setInterval(poll, 5000);
-    return () => clearInterval(interval);
-  }, []);
+    connect();
+
+    return () => {
+      es?.close();
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+    };
+  }, [fetchActivity]);
 
   const currentlyPlaying = playing.length > 0 ? playing[0] : null;
 
