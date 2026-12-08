@@ -625,12 +625,27 @@ export async function searchGenius(
   track: string,
   artist: string
 ): Promise<{ id: number | null; url: string | null; artistId: number | null; artistUrl: string | null }> {
+  const empty = { id: null, url: null, artistId: null, artistUrl: null };
   const data = (await geniusFetch(
     `/search?q=${encodeURIComponent(`${track} ${artist}`)}`
-  )) as { hits?: { result: { id: number; url: string; primary_artist: { id: number; url: string } } }[] } | null;
+  )) as { hits?: { result: { id: number; url: string; title: string; primary_artist: { id: number; url: string; name: string } } }[] } | null;
 
-  const hit = data?.hits?.[0]?.result;
-  if (!hit) return { id: null, url: null, artistId: null, artistUrl: null };
+  const hits = data?.hits;
+  if (!hits || hits.length === 0) return empty;
+
+  const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const normalTrack = normalize(track);
+  const normalArtist = normalize(artist);
+
+  const match = hits.find((h) => {
+    const t = normalize(h.result.title);
+    const a = normalize(h.result.primary_artist?.name ?? "");
+    return (t.includes(normalTrack) || normalTrack.includes(t)) &&
+           (a.includes(normalArtist) || normalArtist.includes(a));
+  });
+
+  const hit = match?.result ?? null;
+  if (!hit) return empty;
 
   return {
     id: hit.id,
