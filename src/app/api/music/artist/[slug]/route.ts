@@ -1,5 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import {
+  getDeezerArtist,
+  getDeezerArtistTopTracks,
+  getDeezerArtistAlbums,
+  searchDeezer,
+  makeTrackSlug,
+  makeAlbumSlug,
+} from "@/lib/music-services";
 
 export async function GET(
   _request: Request,
@@ -7,7 +15,7 @@ export async function GET(
 ) {
   const { slug } = await params;
 
-  const artist = await prisma.artist.findUnique({
+  let artist = await prisma.artist.findUnique({
     where: { slug },
     include: {
       albums: {
@@ -23,6 +31,110 @@ export async function GET(
 
   if (!artist) {
     return NextResponse.json({ error: "Artist not found" }, { status: 404 });
+  }
+
+  // If artist data is sparse, enrich from Deezer
+  const needsEnrichment = artist.tracks.length <= 2 || artist.albums.length === 0;
+  if (needsEnrichment) {
+    let deezerId = artist.deezerIdExt ? parseInt(artist.deezerIdExt) : null;
+
+    // Find Deezer ID if missing
+    if (!deezerId) {
+      const search = await searchDeezer(artist.name, artist.name);
+      if (search.artistId) {
+        deezerId = search.artistId;
+        const deezerArtist = await getDeezerArtist(deezerId);
+        await prisma.artist.update({
+          where: { id: artist.id },
+          data: {
+            deezerIdExt: String(search.artistId),
+            deezerUrl: search.artistLink,
+            ...(!artist.image && deezerArtist?.image ? { image: deezerArtist.image } : {}),
+          },
+        }).catch(() => {});
+      }
+    }
+
+    if (deezerId) {
+      const [topTracks, albums] = await Promise.all([
+        artist.tracks.length <= 2 ? getDeezerArtistTopTracks(deezerId) : Promise.resolve([]),
+        artist.albums.length === 0 ? getDeezerArtistAlbums(deezerId) : Promise.resolve([]),
+      ]);
+
+      // Populate top tracks
+      for (const dt of topTracks) {
+        const trackSlug = makeTrackSlug(dt.title, artist.name);
+        const existing = await prisma.track.findUnique({ where: { slug: trackSlug } });
+        if (!existing) {
+          // Ensure album exists
+          let albumId: string | null = null;
+          if (dt.album) {
+            const albumSlug = makeAlbumSlug(dt.album.title, artist.name);
+            const albumRec = await prisma.album.upsert({
+              where: { slug: albumSlug },
+              update: {},
+              create: {
+                name: dt.album.title,
+                slug: albumSlug,
+                artistId: artist.id,
+                image: dt.album.cover,
+                deezerIdExt: String(dt.album.id),
+              },
+            }).catch(() => null);
+            albumId = albumRec?.id ?? null;
+          }
+          await prisma.track.create({
+            data: {
+              name: dt.title,
+              slug: trackSlug,
+              artistId: artist.id,
+              albumId,
+              image: dt.album?.cover,
+              durationMs: dt.duration * 1000,
+              previewUrl: dt.preview || null,
+              deezerIdExt: String(dt.id),
+            },
+          }).catch(() => {});
+        }
+      }
+
+      // Populate albums
+      for (const da of albums) {
+        const albumSlug = makeAlbumSlug(da.title, artist.name);
+        await prisma.album.upsert({
+          where: { slug: albumSlug },
+          update: {},
+          create: {
+            name: da.title,
+            slug: albumSlug,
+            artistId: artist.id,
+            image: da.cover,
+            releaseDate: da.releaseDate,
+            totalTracks: da.nbTracks,
+            albumType: da.type,
+            deezerIdExt: String(da.id),
+          },
+        }).catch(() => {});
+      }
+
+      // Re-fetch enriched artist
+      artist = await prisma.artist.findUnique({
+        where: { slug },
+        include: {
+          albums: {
+            select: { id: true, name: true, slug: true, image: true, releaseDate: true, albumType: true, totalTracks: true },
+            orderBy: { releaseDate: "desc" },
+          },
+          tracks: {
+            select: { id: true, name: true, slug: true, image: true, durationMs: true, previewUrl: true },
+            take: 20,
+          },
+        },
+      });
+      if (!artist) {
+        return NextResponse.json({ error: "Artist not found" }, { status: 404 });
+      }
+    }
   }
 
   return NextResponse.json({ artist });

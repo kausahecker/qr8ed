@@ -236,6 +236,49 @@ export async function getDeezerAlbum(deezerId: number): Promise<{
   }
 }
 
+export async function getDeezerArtistTopTracks(deezerId: number): Promise<
+  { id: number; title: string; preview: string; duration: number; album: { id: number; title: string; cover: string | null } }[]
+> {
+  try {
+    const res = await fetch(`https://api.deezer.com/artist/${deezerId}/top?limit=20`);
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      data?: { id: number; title: string; preview: string; duration: number; album: { id: number; title: string; cover_medium?: string } }[];
+    };
+    return (data.data ?? []).map((t) => ({
+      id: t.id,
+      title: t.title,
+      preview: t.preview,
+      duration: t.duration,
+      album: { id: t.album.id, title: t.album.title, cover: t.album.cover_medium ?? null },
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function getDeezerArtistAlbums(deezerId: number): Promise<
+  { id: number; title: string; cover: string | null; releaseDate: string | null; nbTracks: number; type: string }[]
+> {
+  try {
+    const res = await fetch(`https://api.deezer.com/artist/${deezerId}/albums?limit=50`);
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      data?: { id: number; title: string; cover_medium?: string; release_date?: string; nb_tracks?: number; record_type?: string }[];
+    };
+    return (data.data ?? []).map((a) => ({
+      id: a.id,
+      title: a.title,
+      cover: a.cover_medium ?? null,
+      releaseDate: a.release_date ?? null,
+      nbTracks: a.nb_tracks ?? 0,
+      type: a.record_type ?? "album",
+    }));
+  } catch {
+    return [];
+  }
+}
+
 // --- Genius (lyrics, annotations, credits, song relationships) ---
 
 const GENIUS_TOKEN = process.env.GENIUS_ACCESS_TOKEN;
