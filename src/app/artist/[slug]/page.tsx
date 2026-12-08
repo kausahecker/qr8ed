@@ -93,11 +93,11 @@ function ArtistContent() {
       )}
       {/* Hero background */}
       {(artist.imageLarge || artist.image) && (
-        <div className="relative -mt-[1px] h-64 sm:h-80 overflow-hidden">
+        <div className="relative -mt-[1px] h-80 sm:h-[28rem] overflow-hidden">
           <img
             src={artist.imageLarge || artist.image!}
             alt=""
-            className="absolute inset-0 h-full w-full object-cover object-top scale-105 blur-sm"
+            className="absolute inset-0 h-full w-full object-cover object-center blur-sm"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-background/40 via-background/60 to-background" />
           {artColors && (
@@ -114,7 +114,7 @@ function ArtistContent() {
         </div>
       )}
 
-      <div className={`flex flex-col items-center px-4 sm:px-6 ${artist.imageLarge || artist.image ? "-mt-32 sm:-mt-40 relative z-10" : "pt-10"}`}>
+      <div className={`flex flex-col items-center px-4 sm:px-6 ${artist.imageLarge || artist.image ? "-mt-36 sm:-mt-48 relative z-10" : "pt-10"}`}>
         <div className="w-full max-w-3xl">
 
           {/* Artist Header */}
