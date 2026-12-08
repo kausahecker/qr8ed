@@ -167,7 +167,7 @@ function parseLrc(lrc: string): LrcLine[] {
   return lines;
 }
 
-function usePlaybackPosition(trackName: string | null, artistName: string | null) {
+function usePlaybackPosition(trackName: string | null, artistName: string | null, isLive?: boolean) {
   const [position, setPosition] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isCurrentTrack, setIsCurrentTrack] = useState(false);
@@ -186,19 +186,23 @@ function usePlaybackPosition(trackName: string | null, artistName: string | null
         setIsCurrentTrack(false);
         return;
       }
-      const status = await window.deviceConnector.mediaStatus?.();
-      if (status && trackName && artistName) {
-        const match = normalize(status.title).includes(normalize(trackName))
-          && normalize(status.artist).includes(normalize(artistName));
-        setIsCurrentTrack(match);
-        if (!match) return;
+      if (!isLive) {
+        const status = await window.deviceConnector.mediaStatus?.();
+        if (status && trackName && artistName) {
+          const match = normalize(status.title).includes(normalize(trackName))
+            && normalize(status.artist).includes(normalize(artistName));
+          setIsCurrentTrack(match);
+          if (!match) return;
+        }
+      } else {
+        setIsCurrentTrack(true);
       }
       setPosition(ts.timeline.position);
       setIsPlaying(ts.playbackStatus === "playing");
       lastPollPosition.current = ts.timeline.position;
       lastPollTime.current = Date.now();
     } catch {}
-  }, [trackName, artistName]);
+  }, [trackName, artistName, isLive]);
 
   useEffect(() => {
     if (window.deviceConnector?.mediaTimestamp) {
@@ -215,15 +219,19 @@ function usePlaybackPosition(trackName: string | null, artistName: string | null
     if (typeof window === "undefined" || (window as unknown as { deviceConnector?: { mediaTimestamp?: unknown } }).deviceConnector?.mediaTimestamp) return;
     if (!sseState) return;
 
-    if (trackName && artistName && sseState.track && sseState.artist) {
-      const nt = normalize(trackName);
-      const na = normalize(artistName);
-      const st = normalize(sseState.track);
-      const sa = normalize(sseState.artist);
-      const match = (st.includes(nt) || nt.includes(st))
-        && (sa.includes(na) || na.includes(sa));
-      setIsCurrentTrack(match);
-      if (!match) return;
+    if (!isLive) {
+      if (trackName && artistName && sseState.track && sseState.artist) {
+        const nt = normalize(trackName);
+        const na = normalize(artistName);
+        const st = normalize(sseState.track);
+        const sa = normalize(sseState.artist);
+        const match = (st.includes(nt) || nt.includes(st))
+          && (sa.includes(na) || na.includes(sa));
+        setIsCurrentTrack(match);
+        if (!match) return;
+      } else {
+        setIsCurrentTrack(true);
+      }
     } else {
       setIsCurrentTrack(true);
     }
@@ -231,7 +239,7 @@ function usePlaybackPosition(trackName: string | null, artistName: string | null
     setIsPlaying(sseState.playbackStatus === "playing");
     lastPollPosition.current = sseState.position ?? 0;
     lastPollTime.current = Date.now();
-  }, [sseState, trackName, artistName]);
+  }, [sseState, trackName, artistName, isLive]);
 
   // Local timer to interpolate between updates for smooth scrolling
   useEffect(() => {
@@ -254,15 +262,17 @@ export default function SyncedLyrics({
   trackName,
   artistName,
   annotations,
+  isLive,
 }: {
   syncedLyrics: string;
   plainLyrics?: string | null;
   trackName: string;
   artistName: string;
   annotations?: { body: string; referentText: string; votes: number }[];
+  isLive?: boolean;
 }) {
   const lines = parseLrc(syncedLyrics);
-  const { position, isPlaying, isCurrentTrack } = usePlaybackPosition(trackName, artistName);
+  const { position, isPlaying, isCurrentTrack } = usePlaybackPosition(trackName, artistName, isLive);
   const containerRef = useRef<HTMLDivElement>(null);
   const activeLineRef = useRef<HTMLSpanElement>(null);
   const [userScrolled, setUserScrolled] = useState(false);

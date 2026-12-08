@@ -397,6 +397,7 @@ export default function Home() {
                   trackName={activeEntry.track}
                   artistName={activeEntry.artist}
                   annotations={annotations}
+                  isLive={isActivePlaying}
                 />
               ) : lyrics ? (
                 <div className="text-[13px] text-muted-foreground/80 leading-relaxed whitespace-pre-wrap select-text">
