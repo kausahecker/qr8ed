@@ -1,11 +1,11 @@
 "use client";
 
 import { useSession, signOut } from "next-auth/react";
-import { redirect } from "next/navigation";
+import { redirect, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useCallback } from "react";
-import { Menu, ChevronLeft, Music, Clock, Plus, X, Check, Camera, Disc, LogOut } from "lucide-react";
+import { Menu, ChevronLeft, Music, Clock, Plus, X, Check, Camera, Disc, LogOut, Trash2 } from "lucide-react";
 import Sidebar from "@/components/sidebar";
 import { useImageColors } from "@/lib/use-image-color";
 
@@ -65,8 +65,10 @@ export default function PlaylistContent() {
   const searchParams = useSearchParams();
   const source = searchParams.get("source") || "spotify";
 
+  const router = useRouter();
   const { data: session, status } = useSession();
   const [playlist, setPlaylist] = useState<PlaylistInfo | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [tracks, setTracks] = useState<Track[]>([]);
   const [trackTotal, setTrackTotal] = useState(0);
   const [tracksAvailable, setTracksAvailable] = useState(true);
@@ -100,6 +102,22 @@ export default function PlaylistContent() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ [field]: value }),
     });
+  };
+
+  const handleDelete = async () => {
+    if (!confirm("Delete this playlist from your library?")) return;
+    setDeleting(true);
+    try {
+      const body = isCustomResolved ? { id } : { spotifyId: id };
+      await fetch("/api/library", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      router.push("/library");
+    } catch {
+      setDeleting(false);
+    }
   };
 
   const handleNameSave = () => {
@@ -449,6 +467,14 @@ export default function PlaylistContent() {
                         Add Tracks
                       </button>
                     )}
+                    <button
+                      onClick={handleDelete}
+                      disabled={deleting}
+                      className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] ring-1 ring-white/10 px-5 py-2.5 text-xs font-medium text-muted-foreground transition-all hover:bg-destructive/20 hover:text-destructive hover:ring-destructive/30 hover:scale-[1.02] disabled:opacity-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      {deleting ? "Deleting..." : "Delete"}
+                    </button>
                   </div>
                 </div>
               </div>

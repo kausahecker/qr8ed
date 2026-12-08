@@ -22,13 +22,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Playlist not found" }, { status: 404 });
   }
 
-  if (source.spotifyId) {
-    const existing = await prisma.playlist.findUnique({
-      where: { userId_spotifyId: { userId: user.id, spotifyId: source.spotifyId } },
+  let existing = source.spotifyId
+    ? await prisma.playlist.findUnique({
+        where: { userId_spotifyId: { userId: user.id, spotifyId: source.spotifyId } },
+      })
+    : null;
+  if (!existing) {
+    existing = await prisma.playlist.findFirst({
+      where: { userId: user.id, name: source.name, image: source.image },
     });
-    if (existing) {
-      return NextResponse.json({ error: "Already in your library", existing: true }, { status: 409 });
-    }
+  }
+  if (existing) {
+    return NextResponse.json({ error: "Already in your library", existing: true }, { status: 409 });
   }
 
   const cloned = await prisma.playlist.create({
@@ -78,16 +83,24 @@ export async function DELETE(req: NextRequest) {
 
   const source = await prisma.playlist.findUnique({
     where: { id: playlistId },
-    select: { spotifyId: true },
+    select: { spotifyId: true, name: true, image: true },
   });
 
-  if (!source?.spotifyId) {
+  if (!source) {
     return NextResponse.json({ error: "Playlist not found" }, { status: 404 });
   }
 
-  const mine = await prisma.playlist.findUnique({
-    where: { userId_spotifyId: { userId: user.id, spotifyId: source.spotifyId } },
-  });
+  let mine = source.spotifyId
+    ? await prisma.playlist.findUnique({
+        where: { userId_spotifyId: { userId: user.id, spotifyId: source.spotifyId } },
+      })
+    : null;
+
+  if (!mine) {
+    mine = await prisma.playlist.findFirst({
+      where: { userId: user.id, name: source.name, image: source.image },
+    });
+  }
 
   if (!mine) {
     return NextResponse.json({ error: "Not in your library" }, { status: 404 });

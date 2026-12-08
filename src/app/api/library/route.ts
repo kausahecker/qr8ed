@@ -89,14 +89,16 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { id } = (await req.json()) as { id: string };
-  if (!id) {
+  const { id, spotifyId } = (await req.json()) as { id?: string; spotifyId?: string };
+  if (!id && !spotifyId) {
     return NextResponse.json({ error: "No playlist ID" }, { status: 400 });
   }
 
-  await prisma.playlist.deleteMany({
-    where: { userId: user.id, id },
-  });
+  if (id) {
+    await prisma.playlist.deleteMany({ where: { userId: user.id, id } });
+  } else if (spotifyId) {
+    await prisma.playlist.deleteMany({ where: { userId: user.id, spotifyId } });
+  }
 
   return NextResponse.json({ ok: true });
 }

@@ -38,10 +38,11 @@ export async function GET(
   });
 
   const myPlaylists = await prisma.playlist.findMany({
-    where: { userId: user.id, spotifyId: { not: null } },
-    select: { spotifyId: true },
+    where: { userId: user.id },
+    select: { spotifyId: true, name: true, image: true },
   });
-  const mySpotifyIds = new Set(myPlaylists.map((p) => p.spotifyId));
+  const mySpotifyIds = new Set(myPlaylists.filter((p) => p.spotifyId).map((p) => p.spotifyId));
+  const myPlaylistKeys = new Set(myPlaylists.map((p) => `${p.name}::${p.image ?? ""}`));
 
   return NextResponse.json({
     user: targetUser,
@@ -53,7 +54,7 @@ export async function GET(
       image: p.image,
       tracks: p.tracks,
       owner: p.owner,
-      savedByMe: p.spotifyId ? mySpotifyIds.has(p.spotifyId) : false,
+      savedByMe: (p.spotifyId && mySpotifyIds.has(p.spotifyId)) || myPlaylistKeys.has(`${p.name}::${p.image ?? ""}`),
     })),
   });
 }
