@@ -157,6 +157,7 @@ function TrackContent() {
   const [addedToPlaylist, setAddedToPlaylist] = useState<Set<string>>(new Set());
   const [creatingNew, setCreatingNew] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState("");
+  const [previewAvailable, setPreviewAvailable] = useState(false);
 
   const openPlaylistPicker = async () => {
     setShowPlaylistPicker(true);
@@ -270,6 +271,18 @@ function TrackContent() {
   }, [track, slug]);
 
   useEffect(() => {
+    if (!track?.previewUrl) { setPreviewAvailable(false); return; }
+    const a = new Audio();
+    a.src = track.previewUrl;
+    const onCanPlay = () => { setPreviewAvailable(true); a.removeEventListener("canplaythrough", onCanPlay); a.removeEventListener("error", onError); };
+    const onError = () => { setPreviewAvailable(false); a.removeEventListener("canplaythrough", onCanPlay); a.removeEventListener("error", onError); };
+    a.addEventListener("canplaythrough", onCanPlay);
+    a.addEventListener("error", onError);
+    a.load();
+    return () => { a.removeEventListener("canplaythrough", onCanPlay); a.removeEventListener("error", onError); };
+  }, [track?.previewUrl]);
+
+  useEffect(() => {
     return () => { audio?.pause(); };
   }, [audio]);
 
@@ -277,11 +290,12 @@ function TrackContent() {
     if (!track?.previewUrl) return;
     if (audio) {
       if (playing) { audio.pause(); setPlaying(false); }
-      else { audio.play(); setPlaying(true); }
+      else { audio.play().catch(() => setPlaying(false)); setPlaying(true); }
     } else {
       const a = new Audio(track.previewUrl);
       a.addEventListener("ended", () => setPlaying(false));
-      a.play();
+      a.addEventListener("error", () => setPlaying(false));
+      a.play().catch(() => setPlaying(false));
       setAudio(a);
       setPlaying(true);
     }
@@ -384,7 +398,7 @@ function TrackContent() {
               </div>
 
               {/* Play/Pause overlay */}
-              {track.previewUrl && (
+              {previewAvailable && (
                 <button
                   onClick={togglePreview}
                   className="absolute inset-0 flex items-center justify-center rounded-full bg-black/0 hover:bg-black/30 transition-colors group"
@@ -425,7 +439,7 @@ function TrackContent() {
               )}
 
               {/* Preview button (mobile / no-hover fallback) */}
-              {track.previewUrl && (
+              {previewAvailable && (
                 <button
                   onClick={togglePreview}
                   className="mt-5 sm:hidden inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-accent-hover shadow-md"
