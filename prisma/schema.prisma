@@ -156,6 +156,7 @@ model Track {
   geniusId    String?       @unique
   geniusUrl   String?
   lyrics      String?
+  syncedLyrics String?
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
   trackArtists TrackArtist[]

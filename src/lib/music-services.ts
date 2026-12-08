@@ -796,21 +796,26 @@ export async function getGeniusArtist(artistId: number): Promise<{
 
 // --- Genius lyrics scraping ---
 
-export async function getLrcLibLyrics(track: string, artist: string): Promise<string | null> {
+export async function getLrcLibLyrics(track: string, artist: string): Promise<{ plain: string | null; synced: string | null }> {
   try {
     const res = await fetch(
       `https://lrclib.net/api/search?track_name=${encodeURIComponent(track)}&artist_name=${encodeURIComponent(artist)}`,
       { headers: { "User-Agent": "qr8ed/1.0" } }
     );
-    if (!res.ok) return null;
+    if (!res.ok) return { plain: null, synced: null };
     const data = await res.json();
-    if (!Array.isArray(data) || data.length === 0) return null;
-    const best = data[0];
+    if (!Array.isArray(data) || data.length === 0) return { plain: null, synced: null };
+    // Prefer a result that has synced lyrics
+    const withSynced = data.find((d: { syncedLyrics?: string }) => d.syncedLyrics && typeof d.syncedLyrics === "string" && d.syncedLyrics.length > 20);
+    const best = withSynced ?? data[0];
     const plain = best.plainLyrics;
-    if (plain && typeof plain === "string" && plain.length > 20) return plain;
-    return null;
+    const synced = best.syncedLyrics;
+    return {
+      plain: plain && typeof plain === "string" && plain.length > 20 ? plain : null,
+      synced: synced && typeof synced === "string" && synced.length > 20 ? synced : null,
+    };
   } catch {
-    return null;
+    return { plain: null, synced: null };
   }
 }
 

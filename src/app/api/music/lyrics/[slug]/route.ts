@@ -10,52 +10,70 @@ export async function GET(
 
   const track = await prisma.track.findUnique({
     where: { slug },
-    select: { id: true, name: true, lyrics: true, geniusUrl: true, geniusId: true, artist: { select: { name: true } } },
+    select: { id: true, name: true, lyrics: true, syncedLyrics: true, geniusUrl: true, geniusId: true, artist: { select: { name: true } } },
   });
 
   if (!track) {
-    return NextResponse.json({ lyrics: null });
+    return NextResponse.json({ lyrics: null, syncedLyrics: null });
   }
 
-  // Return cached lyrics
-  if (track.lyrics) {
-    return NextResponse.json({ lyrics: track.lyrics }, { headers: { "Cache-Control": "private, max-age=86400" } });
+  // Return cached if we have both
+  if (track.lyrics && track.syncedLyrics) {
+    return NextResponse.json(
+      { lyrics: track.lyrics, syncedLyrics: track.syncedLyrics },
+      { headers: { "Cache-Control": "private, max-age=86400" } }
+    );
   }
 
-  // Try Genius first (primary source)
-  let geniusUrl = track.geniusUrl;
-  if (!geniusUrl) {
-    const search = await searchGenius(track.name, track.artist.name);
-    if (search.url) {
-      geniusUrl = search.url;
-      await prisma.track.update({
-        where: { slug },
-        data: {
-          geniusUrl: search.url,
-          ...(search.id ? { geniusId: String(search.id) } : {}),
-        },
-      }).catch(() => {});
+  let plainLyrics = track.lyrics;
+  let syncedLyrics = track.syncedLyrics;
+
+  // Always try LRCLIB for synced lyrics (even if we have plain lyrics from Genius)
+  if (!syncedLyrics) {
+    const lrcLib = await getLrcLibLyrics(track.name, track.artist.name);
+    if (lrcLib.synced) {
+      syncedLyrics = lrcLib.synced;
+      await prisma.track.update({ where: { id: track.id }, data: { syncedLyrics: lrcLib.synced } }).catch(() => {});
     }
-  }
-  if (geniusUrl) {
-    const genius = await getGeniusLyrics(geniusUrl);
-    if (genius) {
-      await prisma.track.update({ where: { id: track.id }, data: { lyrics: genius } }).catch(() => {});
-      return NextResponse.json({ lyrics: genius });
+    if (!plainLyrics && lrcLib.plain) {
+      plainLyrics = lrcLib.plain;
+      await prisma.track.update({ where: { id: track.id }, data: { lyrics: lrcLib.plain } }).catch(() => {});
     }
   }
 
-  // Fallback: LRCLIB
-  const lrcLib = await getLrcLibLyrics(track.name, track.artist.name);
-  if (lrcLib) {
-    await prisma.track.update({ where: { id: track.id }, data: { lyrics: lrcLib } }).catch(() => {});
-    return NextResponse.json({ lyrics: lrcLib });
+  // Try Genius for plain lyrics
+  if (!plainLyrics) {
+    let geniusUrl = track.geniusUrl;
+    if (!geniusUrl) {
+      const search = await searchGenius(track.name, track.artist.name);
+      if (search.url) {
+        geniusUrl = search.url;
+        await prisma.track.update({
+          where: { slug },
+          data: {
+            geniusUrl: search.url,
+            ...(search.id ? { geniusId: String(search.id) } : {}),
+          },
+        }).catch(() => {});
+      }
+    }
+    if (geniusUrl) {
+      const genius = await getGeniusLyrics(geniusUrl);
+      if (genius) {
+        plainLyrics = genius;
+        await prisma.track.update({ where: { id: track.id }, data: { lyrics: genius } }).catch(() => {});
+      }
+    }
   }
 
-  // Fallback: Google
-  const google = await getGoogleLyrics(track.name, track.artist.name);
-  if (google) {
-    await prisma.track.update({ where: { id: track.id }, data: { lyrics: google } }).catch(() => {});
+  // Fallback: Google for plain lyrics
+  if (!plainLyrics) {
+    const google = await getGoogleLyrics(track.name, track.artist.name);
+    if (google) {
+      plainLyrics = google;
+      await prisma.track.update({ where: { id: track.id }, data: { lyrics: google } }).catch(() => {});
+    }
   }
-  return NextResponse.json({ lyrics: google });
+
+  return NextResponse.json({ lyrics: plainLyrics, syncedLyrics });
 }

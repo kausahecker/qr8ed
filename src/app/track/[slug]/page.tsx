@@ -7,6 +7,7 @@ import AppShell from "@/components/app-shell";
 import ExternalLinksBar, { buildExternalLinks } from "@/components/external-links";
 import { useImageColors } from "@/lib/use-image-color";
 import { Music, Play, Pause, ExternalLink, Disc3, GitBranch, FileText } from "lucide-react";
+import SyncedLyrics from "@/components/synced-lyrics";
 
 type TrackData = {
   id: string;
@@ -144,6 +145,7 @@ function TrackContent() {
   const [genius, setGenius] = useState<GeniusData>(null);
   const [geniusLoading, setGeniusLoading] = useState(false);
   const [lyrics, setLyrics] = useState<string | null>(null);
+  const [syncedLyrics, setSyncedLyrics] = useState<string | null>(null);
   const [lyricsLoading, setLyricsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<"details" | "connections">("details");
   const artColors = useImageColors(track?.image ?? track?.album?.image);
@@ -185,14 +187,17 @@ function TrackContent() {
   }, [track?.geniusId]);
 
   useEffect(() => {
-    if (!track?.geniusUrl) return;
+    if (!track) return;
     setLyricsLoading(true);
     fetch(`/api/music/lyrics/${slug}`)
       .then((r) => r.ok ? r.json() : null)
-      .then((d) => { if (d?.lyrics) setLyrics(d.lyrics); })
+      .then((d) => {
+        if (d?.lyrics) setLyrics(d.lyrics);
+        if (d?.syncedLyrics) setSyncedLyrics(d.syncedLyrics);
+      })
       .catch(() => {})
       .finally(() => setLyricsLoading(false));
-  }, [track?.geniusUrl, slug]);
+  }, [track, slug]);
 
   useEffect(() => {
     return () => { audio?.pause(); };
@@ -416,11 +421,13 @@ function TrackContent() {
                 </div>
               )}
 
-              {lyrics && (
+              {(lyrics || syncedLyrics) && (
                 <div className="mt-12">
                   <div className="flex items-center gap-3 mb-4">
                     <div className="h-px flex-1 bg-border" />
-                    <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted">Liner Notes</h2>
+                    <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted">
+                      {syncedLyrics ? "Lyrics" : "Liner Notes"}
+                    </h2>
                     <div className="h-px flex-1 bg-border" />
                   </div>
                   <div
@@ -430,20 +437,40 @@ function TrackContent() {
                       border: "1px solid #2a2820",
                     }}
                   >
-                    <div className="whitespace-pre-wrap font-sans text-sm leading-relaxed" style={{ color: "#d4cfc0" }}>
-                      <AnnotatedLyrics
-                        lyrics={lyrics}
-                        annotations={genius?.annotations ?? []}
+                    {syncedLyrics ? (
+                      <SyncedLyrics
+                        syncedLyrics={syncedLyrics}
+                        plainLyrics={lyrics}
+                        trackName={track!.name}
+                        artistName={track!.artist.name}
+                        annotations={genius?.annotations}
                       />
-                    </div>
-                    {track?.geniusUrl && (
-                      <p className="mt-4 text-xs" style={{ color: "#6b6355" }}>
-                        Lyrics via{" "}
-                        <a href={track.geniusUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:opacity-80" style={{ color: "#b8a67e" }}>
-                          Genius
-                        </a>
-                      </p>
+                    ) : (
+                      <div className="whitespace-pre-wrap font-sans text-sm leading-relaxed" style={{ color: "#d4cfc0" }}>
+                        <AnnotatedLyrics
+                          lyrics={lyrics!}
+                          annotations={genius?.annotations ?? []}
+                        />
+                      </div>
                     )}
+                    <div className="flex items-center gap-2 mt-4">
+                      {track?.geniusUrl && (
+                        <p className="text-xs" style={{ color: "#6b6355" }}>
+                          Lyrics via{" "}
+                          <a href={track.geniusUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:opacity-80" style={{ color: "#b8a67e" }}>
+                            Genius
+                          </a>
+                        </p>
+                      )}
+                      {syncedLyrics && (
+                        <p className="text-xs" style={{ color: "#6b6355" }}>
+                          {track?.geniusUrl ? "· " : ""}Synced by{" "}
+                          <a href="https://lrclib.net" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:opacity-80" style={{ color: "#b8a67e" }}>
+                            LRCLIB
+                          </a>
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </div>
               )}
