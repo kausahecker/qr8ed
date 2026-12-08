@@ -2,11 +2,22 @@
 
 import { useEffect, useState } from "react";
 
+export type ImageColors = {
+  primary: string;
+  secondary: string;
+  tertiary: string;
+} | null;
+
 export function useImageColor(src: string | null | undefined): string | null {
-  const [color, setColor] = useState<string | null>(null);
+  const colors = useImageColors(src);
+  return colors ? colors.primary : null;
+}
+
+export function useImageColors(src: string | null | undefined): ImageColors {
+  const [colors, setColors] = useState<ImageColors>(null);
 
   useEffect(() => {
-    if (!src) { setColor(null); return; }
+    if (!src) { setColors(null); return; }
 
     const img = new Image();
     img.crossOrigin = "anonymous";
@@ -21,7 +32,7 @@ export function useImageColor(src: string | null | undefined): string | null {
         ctx.drawImage(img, 0, 0, size, size);
         const data = ctx.getImageData(0, 0, size, size).data;
 
-        const buckets = new Map<string, { r: number; g: number; b: number; count: number }>();
+        const buckets = new Map<string, { r: number; g: number; b: number; count: number; satSum: number }>();
 
         for (let i = 0; i < data.length; i += 4) {
           const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
@@ -44,33 +55,47 @@ export function useImageColor(src: string | null | undefined): string | null {
             bucket.g += g;
             bucket.b += b;
             bucket.count++;
+            bucket.satSum += saturation;
           } else {
-            buckets.set(key, { r, g, b, count: 1 });
+            buckets.set(key, { r, g, b, count: 1, satSum: saturation });
           }
         }
 
-        let best: { r: number; g: number; b: number; count: number } | null = null;
-        for (const bucket of buckets.values()) {
-          const sat = Math.max(bucket.r / bucket.count, bucket.g / bucket.count, bucket.b / bucket.count)
-            - Math.min(bucket.r / bucket.count, bucket.g / bucket.count, bucket.b / bucket.count);
-          const score = bucket.count * (1 + sat / 255);
-          if (!best || score > (best as typeof bucket & { score: number }).score) {
-            best = Object.assign(bucket, { score });
-          }
-        }
+        const scored = [...buckets.values()].map((b) => {
+          const avgSat = b.satSum / b.count;
+          return {
+            r: Math.round(b.r / b.count),
+            g: Math.round(b.g / b.count),
+            b: Math.round(b.b / b.count),
+            score: b.count * (1 + avgSat / 255),
+          };
+        });
 
-        if (best) {
-          const r = Math.round(best.r / best.count);
-          const g = Math.round(best.g / best.count);
-          const b = Math.round(best.b / best.count);
-          setColor(`${r}, ${g}, ${b}`);
-        }
+        scored.sort((a, b) => b.score - a.score);
+
+        if (scored.length === 0) return;
+
+        const toStr = (c: { r: number; g: number; b: number }) => `${c.r}, ${c.g}, ${c.b}`;
+
+        const primary = scored[0];
+        const secondary = scored.find((c) => colorDistance(c, primary) > 80) ?? scored[1] ?? primary;
+        const tertiary = scored.find((c) => colorDistance(c, primary) > 80 && colorDistance(c, secondary) > 60) ?? scored[2] ?? secondary;
+
+        setColors({
+          primary: toStr(primary),
+          secondary: toStr(secondary),
+          tertiary: toStr(tertiary),
+        });
       } catch {
-        // CORS or canvas tainted — ignore
+        // CORS or canvas tainted
       }
     };
     img.src = src;
   }, [src]);
 
-  return color;
+  return colors;
+}
+
+function colorDistance(a: { r: number; g: number; b: number }, b: { r: number; g: number; b: number }): number {
+  return Math.sqrt((a.r - b.r) ** 2 + (a.g - b.g) ** 2 + (a.b - b.b) ** 2);
 }

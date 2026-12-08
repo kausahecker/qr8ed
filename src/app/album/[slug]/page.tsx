@@ -5,7 +5,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Disc, Music, Play, Pause } from "lucide-react";
 import AppShell from "@/components/app-shell";
-import { useImageColor } from "@/lib/use-image-color";
+import { useImageColors } from "@/lib/use-image-color";
 
 type AlbumData = {
   id: string;
@@ -87,7 +87,7 @@ function AlbumContent() {
   const [playingTrack, setPlayingTrack] = useState<string | null>(null);
   const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
   const [progress, setProgress] = useState(0);
-  const artColor = useImageColor(album?.image);
+  const artColors = useImageColors(album?.image);
 
   useEffect(() => {
     const albumName = searchParams.get("album");
@@ -164,11 +164,15 @@ function AlbumContent() {
 
   return (
     <AppShell>
-      {artColor && (
+      {artColors && (
         <div
           className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-1000"
           style={{
-            background: `radial-gradient(ellipse 80% 50% at 50% 0%, rgba(${artColor}, 0.18) 0%, transparent 70%)`,
+            background: [
+              `radial-gradient(ellipse 60% 50% at 20% 0%, rgba(${artColors.primary}, 0.35) 0%, transparent 70%)`,
+              `radial-gradient(ellipse 50% 40% at 80% 0%, rgba(${artColors.secondary}, 0.3) 0%, transparent 70%)`,
+              `radial-gradient(ellipse 40% 30% at 50% 10%, rgba(${artColors.tertiary}, 0.2) 0%, transparent 60%)`,
+            ].join(", "),
           }}
         />
       )}

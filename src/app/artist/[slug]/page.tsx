@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import AppShell from "@/components/app-shell";
-import { useImageColor } from "@/lib/use-image-color";
+import { useImageColors } from "@/lib/use-image-color";
 import { Disc } from "lucide-react";
 
 type ArtistData = {
@@ -32,7 +32,7 @@ function ArtistContent() {
   const [artist, setArtist] = useState<ArtistData | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
-  const artColor = useImageColor(artist?.image ?? artist?.imageLarge);
+  const artColors = useImageColors(artist?.image ?? artist?.imageLarge);
 
   useEffect(() => {
     const artistName = searchParams.get("name");
@@ -83,11 +83,15 @@ function ArtistContent() {
 
   return (
     <AppShell>
-      {artColor && !(artist.imageLarge || artist.image) && (
+      {artColors && !(artist.imageLarge || artist.image) && (
         <div
           className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-1000"
           style={{
-            background: `radial-gradient(ellipse 80% 50% at 50% 0%, rgba(${artColor}, 0.18) 0%, transparent 70%)`,
+            background: [
+              `radial-gradient(ellipse 60% 50% at 20% 0%, rgba(${artColors.primary}, 0.35) 0%, transparent 70%)`,
+              `radial-gradient(ellipse 50% 40% at 80% 0%, rgba(${artColors.secondary}, 0.3) 0%, transparent 70%)`,
+              `radial-gradient(ellipse 40% 30% at 50% 10%, rgba(${artColors.tertiary}, 0.2) 0%, transparent 60%)`,
+            ].join(", "),
           }}
         />
       )}
@@ -100,11 +104,14 @@ function ArtistContent() {
             className="absolute inset-0 h-full w-full object-cover object-top scale-105 blur-sm"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-background/40 via-background/60 to-background" />
-          {artColor && (
+          {artColors && (
             <div
               className="absolute inset-0"
               style={{
-                background: `radial-gradient(ellipse 100% 100% at 50% 100%, rgba(${artColor}, 0.1) 0%, transparent 60%)`,
+                background: [
+                  `radial-gradient(ellipse 80% 80% at 30% 100%, rgba(${artColors.primary}, 0.2) 0%, transparent 60%)`,
+                  `radial-gradient(ellipse 60% 60% at 70% 100%, rgba(${artColors.secondary}, 0.15) 0%, transparent 50%)`,
+                ].join(", "),
               }}
             />
           )}

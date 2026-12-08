@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import AppShell from "@/components/app-shell";
-import { useImageColor } from "@/lib/use-image-color";
+import { useImageColors } from "@/lib/use-image-color";
 import { Music, Play, Pause, ExternalLink } from "lucide-react";
 
 type TrackData = {
@@ -52,7 +52,7 @@ function TrackContent() {
   const [lyrics, setLyrics] = useState<string | null>(null);
   const [lyricsLoading, setLyricsLoading] = useState(false);
   const [lyricsExpanded, setLyricsExpanded] = useState(false);
-  const artColor = useImageColor(track?.image ?? track?.album?.image);
+  const artColors = useImageColors(track?.image ?? track?.album?.image);
 
   useEffect(() => {
     const trackName = searchParams.get("track");
@@ -164,11 +164,15 @@ function TrackContent() {
 
   return (
     <AppShell>
-      {artColor && (
+      {artColors && (
         <div
           className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-1000"
           style={{
-            background: `radial-gradient(ellipse 80% 50% at 50% 0%, rgba(${artColor}, 0.18) 0%, transparent 70%)`,
+            background: [
+              `radial-gradient(ellipse 60% 50% at 20% 0%, rgba(${artColors.primary}, 0.35) 0%, transparent 70%)`,
+              `radial-gradient(ellipse 50% 40% at 80% 0%, rgba(${artColors.secondary}, 0.3) 0%, transparent 70%)`,
+              `radial-gradient(ellipse 40% 30% at 50% 10%, rgba(${artColors.tertiary}, 0.2) 0%, transparent 60%)`,
+            ].join(", "),
           }}
         />
       )}
