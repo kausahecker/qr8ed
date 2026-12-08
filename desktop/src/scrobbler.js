@@ -180,7 +180,6 @@ class Scrobbler {
     req.write(payload);
     req.end();
   }
-}
 
   executeMediaControl(action) {
     return new Promise((resolve) => {
