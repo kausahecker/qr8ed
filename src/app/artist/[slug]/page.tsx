@@ -93,7 +93,7 @@ function ArtistContent() {
       )}
       {/* Hero background */}
       {(artist.imageLarge || artist.image) && (
-        <div className="relative -mt-[1px] h-80 sm:h-[28rem] overflow-hidden">
+        <div className="relative -mt-[1px] h-96 sm:h-[32rem] overflow-hidden">
           <img
             src={artist.imageLarge || artist.image!}
             alt=""
@@ -114,7 +114,7 @@ function ArtistContent() {
         </div>
       )}
 
-      <div className={`flex flex-col items-center px-4 sm:px-6 ${artist.imageLarge || artist.image ? "-mt-36 sm:-mt-48 relative z-10" : "pt-10"}`}>
+      <div className={`flex flex-col items-center px-4 sm:px-6 ${artist.imageLarge || artist.image ? "-mt-44 sm:-mt-56 relative z-10" : "pt-10"}`}>
         <div className="w-full max-w-3xl">
 
           {/* Artist Header */}
