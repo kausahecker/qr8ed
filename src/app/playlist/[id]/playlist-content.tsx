@@ -151,12 +151,16 @@ export default function PlaylistContent() {
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         setInLibrary(true);
-        throw new Error(data.error || "Failed to delete");
+        setDeleting(false);
+        setError(data.error || "Failed to delete");
+        return;
       }
-      if (isCustomResolved) router.push("/library");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to delete playlist");
       setDeleting(false);
+      if (isCustomResolved) router.push("/library");
+    } catch {
+      setInLibrary(true);
+      setDeleting(false);
+      setError("Failed to delete playlist");
     }
   };
 
