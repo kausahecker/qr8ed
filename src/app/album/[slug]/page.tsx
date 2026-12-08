@@ -27,7 +27,7 @@ export default function AlbumPage() {
 
 function AlbumSleeve({ image, spinning }: { image: string | null; spinning?: boolean }) {
   return (
-    <div className="relative mx-auto sm:mx-0 group/sleeve w-56 h-56 sm:w-64 sm:h-64">
+    <div className="relative mx-auto sm:mx-0 group/sleeve w-56 h-56 sm:w-64 sm:h-64 mr-16 sm:mr-20">
       {/* Vinyl disc — sits behind the sleeve, pokes out right */}
       <div
         className={`absolute top-0 left-8 h-56 w-56 sm:h-64 sm:w-64 rounded-full shadow-2xl transition-all duration-500 ease-out group-hover/sleeve:left-28 sm:group-hover/sleeve:left-32 ${spinning ? "animate-[spin_4s_linear_infinite]" : ""}`}
@@ -159,7 +159,7 @@ function AlbumContent() {
           <div className="flex flex-col sm:flex-row gap-8 items-center sm:items-start mb-12">
             <AlbumSleeve image={album.image} spinning={!!playingTrack} />
 
-            <div className="flex-1 text-center sm:text-left sm:pt-4 sm:pl-8">
+            <div className="flex-1 text-center sm:text-left sm:pt-4 sm:pl-16">
               <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-2">{album.name}</h1>
 
               <p className="text-lg text-muted-foreground">
