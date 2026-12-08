@@ -4,7 +4,7 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import Link from "next/link";
 import {
   Search, X, User, Users, Send, ArrowLeft, UserPlus,
-  ChevronDown, MessageCircle, Bell, Music, BookmarkPlus, Check, Library,
+  ChevronDown, MessageCircle, Bell, Music, BookmarkPlus, Bookmark, Check, Library,
 } from "lucide-react";
 import AppShell from "@/components/app-shell";
 
@@ -222,22 +222,36 @@ export default function FriendsPage() {
       const res = await fetch(`/api/users/${friend.id}/library`);
       if (res.ok) {
         const d = await res.json();
-        setProfilePlaylists(d.playlists ?? []);
+        const playlists = d.playlists ?? [];
+        setProfilePlaylists(playlists);
+        setSavedPlaylists(new Set(playlists.filter((p: any) => p.savedByMe).map((p: any) => p.id)));
       }
     } catch {}
     setProfileLoading(false);
   }
 
-  async function savePlaylist(playlistId: string) {
+  async function toggleSavePlaylist(playlistId: string) {
+    const alreadySaved = savedPlaylists.has(playlistId);
     setSavingPlaylist((s) => new Set(s).add(playlistId));
     try {
-      const res = await fetch("/api/library/clone", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playlistId }),
-      });
-      if (res.ok || res.status === 409) {
-        setSavedPlaylists((s) => new Set(s).add(playlistId));
+      if (alreadySaved) {
+        const res = await fetch("/api/library/clone", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ playlistId }),
+        });
+        if (res.ok) {
+          setSavedPlaylists((s) => { const n = new Set(s); n.delete(playlistId); return n; });
+        }
+      } else {
+        const res = await fetch("/api/library/clone", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ playlistId }),
+        });
+        if (res.ok || res.status === 409) {
+          setSavedPlaylists((s) => new Set(s).add(playlistId));
+        }
       }
     } catch {}
     setSavingPlaylist((s) => { const n = new Set(s); n.delete(playlistId); return n; });
@@ -705,15 +719,15 @@ export default function FriendsPage() {
                               <p className="truncate text-[10px] text-muted">{p.tracks} track{p.tracks !== 1 && "s"}</p>
                             </Link>
                             <button
-                              onClick={(e) => { e.preventDefault(); e.stopPropagation(); savePlaylist(p.id); }}
-                              disabled={savingPlaylist.has(p.id) || savedPlaylists.has(p.id)}
-                              className="absolute top-1 right-1 z-10 rounded-full bg-black/80 backdrop-blur-sm p-2 text-white shadow-lg transition-all group-hover:opacity-100 hover:bg-accent hover:scale-110 disabled:opacity-70 disabled:group-hover:opacity-70"
-                              title={savedPlaylists.has(p.id) ? "Saved to library" : "Save to my library"}
+                              onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleSavePlaylist(p.id); }}
+                              disabled={savingPlaylist.has(p.id)}
+                              className={`absolute top-1 right-1 z-10 rounded-full backdrop-blur-sm p-2 shadow-lg transition-all group-hover:opacity-100 hover:scale-110 disabled:opacity-70 disabled:group-hover:opacity-70 ${savedPlaylists.has(p.id) ? "bg-accent text-white" : "bg-black/80 text-white hover:bg-accent"}`}
+                              title={savedPlaylists.has(p.id) ? "Remove from library" : "Save to my library"}
                             >
-                              {savedPlaylists.has(p.id) ? (
-                                <Check className="h-4 w-4" />
-                              ) : savingPlaylist.has(p.id) ? (
+                              {savingPlaylist.has(p.id) ? (
                                 <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                              ) : savedPlaylists.has(p.id) ? (
+                                <Bookmark className="h-4 w-4 fill-current" />
                               ) : (
                                 <BookmarkPlus className="h-4 w-4" />
                               )}
