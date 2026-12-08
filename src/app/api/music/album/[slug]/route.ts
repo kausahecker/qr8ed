@@ -64,9 +64,13 @@ export async function GET(
     }
   }
 
-  // --- 3. Populate tracks if album has none: Spotify first, then Deezer ---
+  // --- 3. Populate tracks: Spotify first, then Deezer ---
   // (must run before artist backfill so tracks exist when we try to add featured artists)
-  if (album.tracks.length === 0) {
+  const expectedTracks = album.totalTracks || 0;
+  const needsTrackPopulation = album.tracks.length === 0
+    || (expectedTracks > 0 && album.tracks.length < expectedTracks);
+
+  if (needsTrackPopulation) {
     let populated = false;
 
     // Try Spotify
@@ -110,7 +114,7 @@ export async function GET(
 
           const track = await prisma.track.upsert({
             where: { slug: trackSlug },
-            update: {},
+            update: { albumId: album.id },
             create: {
               name: st.name,
               slug: trackSlug,
@@ -188,7 +192,7 @@ export async function GET(
 
             const track = await prisma.track.upsert({
               where: { slug: trackSlug },
-              update: {},
+              update: { albumId: album.id },
               create: {
                 name: dt.title,
                 slug: trackSlug,
