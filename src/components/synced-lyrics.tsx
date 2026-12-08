@@ -3,6 +3,101 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 
 type LrcLine = { time: number; text: string };
+type Annotation = { body: string; referentText: string; votes: number };
+
+function AnnotatedLine({ text, annotations, isActive }: { text: string; annotations: Annotation[]; isActive: boolean }) {
+  if (!annotations.length) return <>{text}</>;
+
+  const matches: { start: number; end: number; index: number }[] = [];
+  annotations.forEach((ann, i) => {
+    if (!ann.referentText) return;
+    // Match whole referent or partial (line-level match)
+    const ref = ann.referentText.toLowerCase();
+    const lineLower = text.toLowerCase();
+    const idx = lineLower.indexOf(ref);
+    if (idx !== -1) {
+      matches.push({ start: idx, end: idx + ann.referentText.length, index: i });
+      return;
+    }
+    // Also try if this line is a substring of the referent
+    if (ref.includes(lineLower) && lineLower.length > 10) {
+      matches.push({ start: 0, end: text.length, index: i });
+    }
+  });
+  matches.sort((a, b) => a.start - b.start);
+
+  const cleaned: typeof matches = [];
+  for (const m of matches) {
+    if (cleaned.length === 0 || m.start >= cleaned[cleaned.length - 1].end) {
+      cleaned.push(m);
+    }
+  }
+
+  if (cleaned.length === 0) return <>{text}</>;
+
+  const segments: { text: string; annIdx: number | null }[] = [];
+  let cursor = 0;
+  for (const m of cleaned) {
+    if (m.start > cursor) segments.push({ text: text.slice(cursor, m.start), annIdx: null });
+    segments.push({ text: text.slice(m.start, m.end), annIdx: m.index });
+    cursor = m.end;
+  }
+  if (cursor < text.length) segments.push({ text: text.slice(cursor), annIdx: null });
+
+  return (
+    <>
+      {segments.map((seg, i) => {
+        if (seg.annIdx === null) return <span key={i}>{seg.text}</span>;
+        const ann = annotations[seg.annIdx];
+        return (
+          <span key={i} className="group/ann relative inline">
+            <span
+              className="border-b-2 transition-colors cursor-help"
+              style={{
+                borderColor: isActive ? "rgba(255,255,255,0.3)" : "rgba(184,166,126,0.3)",
+              }}
+              onMouseEnter={(e) => {
+                const el = e.currentTarget;
+                el.style.borderColor = isActive ? "#ffffff" : "#b8a67e";
+                el.style.backgroundColor = isActive ? "rgba(255,255,255,0.1)" : "rgba(184,166,126,0.15)";
+                el.style.borderRadius = "2px";
+              }}
+              onMouseLeave={(e) => {
+                const el = e.currentTarget;
+                el.style.borderColor = isActive ? "rgba(255,255,255,0.3)" : "rgba(184,166,126,0.3)";
+                el.style.backgroundColor = "transparent";
+                el.style.borderRadius = "";
+              }}
+            >
+              {seg.text}
+            </span>
+            <span
+              className="pointer-events-none opacity-0 group-hover/ann:pointer-events-auto group-hover/ann:opacity-100 transition-opacity duration-200 absolute left-0 top-full z-50 mt-1 w-72 sm:w-80 rounded-xl px-4 py-3 text-sm leading-relaxed shadow-xl"
+              style={{
+                backgroundColor: "#252118",
+                border: "1px solid #3a3425",
+                color: "#c4b896",
+                whiteSpace: "normal",
+                fontWeight: 400,
+                fontSize: "0.875rem",
+              }}
+            >
+              <span className="block text-xs font-semibold uppercase tracking-widest mb-1.5" style={{ color: "#b8a67e" }}>
+                Annotation
+              </span>
+              {ann.body.length > 400 ? ann.body.slice(0, 400) + "…" : ann.body}
+              {ann.votes > 0 && (
+                <span className="block text-xs mt-2" style={{ color: "#6b6355" }}>
+                  {ann.votes} upvote{ann.votes !== 1 ? "s" : ""}
+                </span>
+              )}
+            </span>
+          </span>
+        );
+      })}
+    </>
+  );
+}
 
 function parseLrc(lrc: string): LrcLine[] {
   const lines: LrcLine[] = [];
@@ -134,11 +229,20 @@ export default function SyncedLyrics({
   }, []);
 
   if (!isCurrentTrack) {
-    // Not playing this track — show static plain lyrics or synced text without highlighting
-    const staticText = plainLyrics || lines.map((l) => l.text).join("\n");
+    const staticLines = plainLyrics ? plainLyrics.split("\n") : lines.map((l) => l.text);
     return (
-      <div className="whitespace-pre-wrap font-sans text-sm leading-relaxed" style={{ color: "#d4cfc0" }}>
-        {staticText}
+      <div className="font-sans text-sm leading-relaxed space-y-0.5" style={{ color: "#d4cfc0" }}>
+        {staticLines.map((line, i) => (
+          <div key={i}>
+            {line.trim() === "" ? (
+              <div className="h-3" />
+            ) : annotations?.length ? (
+              <AnnotatedLine text={line} annotations={annotations} isActive={false} />
+            ) : (
+              line
+            )}
+          </div>
+        ))}
       </div>
     );
   }
@@ -170,21 +274,16 @@ export default function SyncedLyrics({
                 backgroundColor: isActive ? "rgba(255,255,255,0.05)" : "transparent",
               }}
             >
-              {line.text}
+              {annotations?.length ? (
+                <AnnotatedLine text={line.text} annotations={annotations} isActive={isActive} />
+              ) : (
+                line.text
+              )}
             </div>
           );
         })}
       </div>
 
-      {/* Live indicator */}
-      {isPlaying && (
-        <div className="sticky bottom-0 left-0 right-0 flex items-center justify-center gap-2 py-2 bg-gradient-to-t from-[#1a1915] to-transparent">
-          <div className="flex items-center gap-1">
-            <span className="block h-2 w-2 rounded-full bg-green-500 animate-pulse" />
-            <span className="text-[10px] uppercase tracking-widest text-green-500/80 font-medium">Live</span>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

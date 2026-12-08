@@ -6,11 +6,14 @@ import AppShell from "@/components/app-shell";
 import EntityLink from "@/components/entity-link";
 import SyncedLyrics from "@/components/synced-lyrics";
 
-const lyricsCache = new Map<string, { plain: string | null; synced: string | null }>();
+type Annotation = { body: string; referentText: string; votes: number };
+type LyricsData = { plain: string | null; synced: string | null; geniusId: string | null; annotations: Annotation[] };
+const lyricsCache = new Map<string, LyricsData>();
 
 function useLyrics(track: string | null, artist: string | null) {
   const [lyrics, setLyrics] = useState<string | null>(null);
   const [syncedLyrics, setSyncedLyrics] = useState<string | null>(null);
+  const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [loading, setLoading] = useState(false);
   const keyRef = useRef("");
 
@@ -18,6 +21,7 @@ function useLyrics(track: string | null, artist: string | null) {
     if (!track || !artist) {
       setLyrics(null);
       setSyncedLyrics(null);
+      setAnnotations([]);
       keyRef.current = "";
       return;
     }
@@ -29,6 +33,7 @@ function useLyrics(track: string | null, artist: string | null) {
     if (cached) {
       setLyrics(cached.plain);
       setSyncedLyrics(cached.synced);
+      setAnnotations(cached.annotations);
       setLoading(false);
       return;
     }
@@ -36,26 +41,43 @@ function useLyrics(track: string | null, artist: string | null) {
     setLoading(true);
     setLyrics(null);
     setSyncedLyrics(null);
+    setAnnotations([]);
 
     const params = new URLSearchParams({ track, artist, type: "track" });
     fetch(`/api/music/resolve?${params}`)
       .then((r) => r.json())
-      .then((d) => {
+      .then(async (d) => {
         if (!d.slug || keyRef.current !== key) return;
-        return fetch(`/api/music/lyrics/${d.slug}`).then((r) => r.json());
-      })
-      .then((d) => {
-        if (keyRef.current === key && d) {
-          lyricsCache.set(key, { plain: d.lyrics ?? null, synced: d.syncedLyrics ?? null });
-          if (d.lyrics) setLyrics(d.lyrics);
-          if (d.syncedLyrics) setSyncedLyrics(d.syncedLyrics);
+        const lyricsRes = await fetch(`/api/music/lyrics/${d.slug}`).then((r) => r.json());
+        if (keyRef.current !== key) return;
+
+        const plain = lyricsRes?.lyrics ?? null;
+        const synced = lyricsRes?.syncedLyrics ?? null;
+        const geniusId = lyricsRes?.geniusId ?? null;
+
+        // Fetch Genius annotations if we have a geniusId
+        let anns: Annotation[] = [];
+        if (geniusId) {
+          try {
+            const geniusRes = await fetch(`/api/music/genius/${geniusId}`).then((r) => r.ok ? r.json() : null);
+            if (geniusRes?.annotations && keyRef.current === key) {
+              anns = geniusRes.annotations;
+            }
+          } catch { /* ignore */ }
+        }
+
+        if (keyRef.current === key) {
+          lyricsCache.set(key, { plain, synced, geniusId, annotations: anns });
+          setLyrics(plain);
+          setSyncedLyrics(synced);
+          setAnnotations(anns);
         }
         setLoading(false);
       })
       .catch(() => setLoading(false));
   }, [track, artist]);
 
-  return { lyrics, syncedLyrics, loading };
+  return { lyrics, syncedLyrics, annotations, loading };
 }
 
 type ActivityEntry = {
@@ -153,7 +175,7 @@ export default function Home() {
       }
     : null;
 
-  const { lyrics, syncedLyrics, loading: lyricsLoading } = useLyrics(
+  const { lyrics, syncedLyrics, annotations, loading: lyricsLoading } = useLyrics(
     activeEntry?.track ?? null,
     activeEntry?.artist ?? null
   );
@@ -313,6 +335,7 @@ export default function Home() {
                     plainLyrics={lyrics}
                     trackName={activeEntry.track}
                     artistName={activeEntry.artist}
+                    annotations={annotations}
                   />
                 </div>
               ) : lyrics ? (

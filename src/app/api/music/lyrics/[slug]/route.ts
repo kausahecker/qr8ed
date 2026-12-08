@@ -14,13 +14,13 @@ export async function GET(
   });
 
   if (!track) {
-    return NextResponse.json({ lyrics: null, syncedLyrics: null });
+    return NextResponse.json({ lyrics: null, syncedLyrics: null, geniusId: null });
   }
 
   // Return cached if we have both
   if (track.lyrics && track.syncedLyrics) {
     return NextResponse.json(
-      { lyrics: track.lyrics, syncedLyrics: track.syncedLyrics },
+      { lyrics: track.lyrics, syncedLyrics: track.syncedLyrics, geniusId: track.geniusId },
       { headers: { "Cache-Control": "private, max-age=86400" } }
     );
   }
@@ -75,5 +75,7 @@ export async function GET(
     }
   }
 
-  return NextResponse.json({ lyrics: plainLyrics, syncedLyrics });
+  // Re-read geniusId in case it was set during this request
+  const updated = await prisma.track.findUnique({ where: { slug }, select: { geniusId: true } });
+  return NextResponse.json({ lyrics: plainLyrics, syncedLyrics, geniusId: updated?.geniusId ?? track.geniusId });
 }
