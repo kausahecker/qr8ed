@@ -18,6 +18,256 @@ export function makeArtistSlug(artist: string): string {
   return slugify(artist);
 }
 
+// --- Spotify (client credentials — no user auth needed) ---
+
+const SPOTIFY_CLIENT_ID = process.env.SPOTIFY_CLIENT_ID;
+const SPOTIFY_CLIENT_SECRET = process.env.SPOTIFY_CLIENT_SECRET;
+
+let spotifyToken: string | null = null;
+let spotifyTokenExpiry = 0;
+
+async function getSpotifyToken(): Promise<string | null> {
+  if (!SPOTIFY_CLIENT_ID || !SPOTIFY_CLIENT_SECRET) return null;
+  if (spotifyToken && Date.now() < spotifyTokenExpiry) return spotifyToken;
+  try {
+    const res = await fetch("https://accounts.spotify.com/api/token", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Authorization: `Basic ${Buffer.from(`${SPOTIFY_CLIENT_ID}:${SPOTIFY_CLIENT_SECRET}`).toString("base64")}`,
+      },
+      body: "grant_type=client_credentials",
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { access_token: string; expires_in: number };
+    spotifyToken = data.access_token;
+    spotifyTokenExpiry = Date.now() + (data.expires_in - 60) * 1000;
+    return spotifyToken;
+  } catch {
+    return null;
+  }
+}
+
+async function spotifyFetch(path: string): Promise<unknown | null> {
+  const token = await getSpotifyToken();
+  if (!token) return null;
+  try {
+    const res = await fetch(`https://api.spotify.com/v1${path}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function searchSpotifyTrack(
+  track: string,
+  artist: string
+): Promise<{
+  id: string | null;
+  url: string | null;
+  previewUrl: string | null;
+  image: string | null;
+  albumId: string | null;
+  albumUrl: string | null;
+  albumName: string | null;
+  albumImage: string | null;
+  albumReleaseDate: string | null;
+  albumTotalTracks: number | null;
+  artistId: string | null;
+  artistUrl: string | null;
+  artistImage: string | null;
+  artists: { id: string; name: string; url: string }[];
+  durationMs: number | null;
+}> {
+  const empty = { id: null, url: null, previewUrl: null, image: null, albumId: null, albumUrl: null, albumName: null, albumImage: null, albumReleaseDate: null, albumTotalTracks: null, artistId: null, artistUrl: null, artistImage: null, artists: [], durationMs: null };
+  const q = encodeURIComponent(`track:${track} artist:${artist}`);
+  const data = (await spotifyFetch(`/search?q=${q}&type=track&limit=1`)) as {
+    tracks?: { items?: { id: string; external_urls: { spotify: string }; preview_url: string | null; duration_ms: number; album: { id: string; external_urls: { spotify: string }; name: string; images: { url: string; width: number }[]; release_date: string; total_tracks: number }; artists: { id: string; name: string; external_urls: { spotify: string }; images?: { url: string; width: number }[] }[] }[] };
+  } | null;
+  const t = data?.tracks?.items?.[0];
+  if (!t) return empty;
+  const bestAlbumImage = t.album.images.sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url ?? null;
+  return {
+    id: t.id,
+    url: t.external_urls.spotify,
+    previewUrl: t.preview_url,
+    image: bestAlbumImage,
+    albumId: t.album.id,
+    albumUrl: t.album.external_urls.spotify,
+    albumName: t.album.name,
+    albumImage: bestAlbumImage,
+    albumReleaseDate: t.album.release_date,
+    albumTotalTracks: t.album.total_tracks,
+    artistId: t.artists[0]?.id ?? null,
+    artistUrl: t.artists[0]?.external_urls.spotify ?? null,
+    artistImage: null,
+    artists: t.artists.map((a) => ({ id: a.id, name: a.name, url: a.external_urls.spotify })),
+    durationMs: t.duration_ms,
+  };
+}
+
+export async function searchSpotifyArtist(
+  artistName: string
+): Promise<{
+  id: string | null;
+  url: string | null;
+  image: string | null;
+  imageLarge: string | null;
+  genres: string[];
+  followers: number;
+  popularity: number;
+}> {
+  const empty = { id: null, url: null, image: null, imageLarge: null, genres: [], followers: 0, popularity: 0 };
+  const q = encodeURIComponent(artistName);
+  const data = (await spotifyFetch(`/search?q=${q}&type=artist&limit=5`)) as {
+    artists?: { items?: { id: string; external_urls: { spotify: string }; images: { url: string; width: number }[]; genres: string[]; followers: { total: number }; popularity: number; name: string }[] };
+  } | null;
+  const items = data?.artists?.items;
+  if (!items || items.length === 0) return empty;
+  const a = items.find((i) => i.name.toLowerCase() === artistName.toLowerCase()) ?? items[0];
+  const sorted = [...a.images].sort((x, y) => (y.width || 0) - (x.width || 0));
+  return {
+    id: a.id,
+    url: a.external_urls.spotify,
+    image: sorted.find((i) => (i.width || 0) <= 320)?.url ?? sorted[sorted.length - 1]?.url ?? null,
+    imageLarge: sorted[0]?.url ?? null,
+    genres: a.genres,
+    followers: a.followers.total,
+    popularity: a.popularity,
+  };
+}
+
+export async function searchSpotifyAlbum(
+  albumName: string,
+  artistName: string
+): Promise<{
+  id: string | null;
+  url: string | null;
+  image: string | null;
+  releaseDate: string | null;
+  totalTracks: number | null;
+  albumType: string | null;
+  artists: { id: string; name: string; url: string }[];
+}> {
+  const empty = { id: null, url: null, image: null, releaseDate: null, totalTracks: null, albumType: null, artists: [] };
+  const q = encodeURIComponent(`album:${albumName} artist:${artistName}`);
+  const data = (await spotifyFetch(`/search?q=${q}&type=album&limit=1`)) as {
+    albums?: { items?: { id: string; external_urls: { spotify: string }; images: { url: string; width: number }[]; release_date: string; total_tracks: number; album_type: string; artists: { id: string; name: string; external_urls: { spotify: string } }[] }[] };
+  } | null;
+  const al = data?.albums?.items?.[0];
+  if (!al) return empty;
+  const bestImage = al.images.sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url ?? null;
+  return {
+    id: al.id,
+    url: al.external_urls.spotify,
+    image: bestImage,
+    releaseDate: al.release_date,
+    totalTracks: al.total_tracks,
+    albumType: al.album_type,
+    artists: al.artists.map((a) => ({ id: a.id, name: a.name, url: a.external_urls.spotify })),
+  };
+}
+
+export async function getSpotifyArtist(spotifyId: string): Promise<{
+  id: string;
+  url: string;
+  image: string | null;
+  imageLarge: string | null;
+  genres: string[];
+  followers: number;
+  popularity: number;
+} | null> {
+  const data = (await spotifyFetch(`/artists/${spotifyId}`)) as {
+    id: string; external_urls: { spotify: string }; images: { url: string; width: number }[]; genres: string[]; followers: { total: number }; popularity: number;
+  } | null;
+  if (!data) return null;
+  const sorted = [...data.images].sort((x, y) => (y.width || 0) - (x.width || 0));
+  return {
+    id: data.id,
+    url: data.external_urls.spotify,
+    image: sorted.find((i) => (i.width || 0) <= 320)?.url ?? sorted[sorted.length - 1]?.url ?? null,
+    imageLarge: sorted[0]?.url ?? null,
+    genres: data.genres,
+    followers: data.followers.total,
+    popularity: data.popularity,
+  };
+}
+
+export async function getSpotifyArtistAlbums(spotifyId: string): Promise<
+  { id: string; name: string; url: string; image: string | null; releaseDate: string; totalTracks: number; albumType: string }[]
+> {
+  const data = (await spotifyFetch(`/artists/${spotifyId}/albums?include_groups=album,single,compilation&limit=50`)) as {
+    items?: { id: string; name: string; external_urls: { spotify: string }; images: { url: string; width: number }[]; release_date: string; total_tracks: number; album_type: string }[];
+  } | null;
+  return (data?.items ?? []).map((a) => ({
+    id: a.id,
+    name: a.name,
+    url: a.external_urls.spotify,
+    image: a.images.sort((x, y) => (y.width || 0) - (x.width || 0))[0]?.url ?? null,
+    releaseDate: a.release_date,
+    totalTracks: a.total_tracks,
+    albumType: a.album_type,
+  }));
+}
+
+export async function getSpotifyAlbumTracks(spotifyId: string): Promise<
+  { id: string; name: string; url: string; durationMs: number; trackNumber: number; artists: { id: string; name: string; url: string }[] }[]
+> {
+  const data = (await spotifyFetch(`/albums/${spotifyId}/tracks?limit=50`)) as {
+    items?: { id: string; name: string; external_urls: { spotify: string }; duration_ms: number; track_number: number; artists: { id: string; name: string; external_urls: { spotify: string } }[] }[];
+  } | null;
+  return (data?.items ?? []).map((t) => ({
+    id: t.id,
+    name: t.name,
+    url: t.external_urls.spotify,
+    durationMs: t.duration_ms,
+    trackNumber: t.track_number,
+    artists: t.artists.map((a) => ({ id: a.id, name: a.name, url: a.external_urls.spotify })),
+  }));
+}
+
+export async function getSpotifyAlbum(spotifyId: string): Promise<{
+  id: string;
+  name: string;
+  url: string;
+  image: string | null;
+  releaseDate: string;
+  totalTracks: number;
+  albumType: string;
+  artists: { id: string; name: string; url: string }[];
+  tracks: { id: string; name: string; url: string; durationMs: number; trackNumber: number; artists: { id: string; name: string; url: string }[] }[];
+} | null> {
+  const data = (await spotifyFetch(`/albums/${spotifyId}`)) as {
+    id: string; name: string; external_urls: { spotify: string }; images: { url: string; width: number }[];
+    release_date: string; total_tracks: number; album_type: string;
+    artists: { id: string; name: string; external_urls: { spotify: string } }[];
+    tracks: { items: { id: string; name: string; external_urls: { spotify: string }; duration_ms: number; track_number: number; artists: { id: string; name: string; external_urls: { spotify: string } }[] }[] };
+  } | null;
+  if (!data) return null;
+  const bestImage = data.images.sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url ?? null;
+  return {
+    id: data.id,
+    name: data.name,
+    url: data.external_urls.spotify,
+    image: bestImage,
+    releaseDate: data.release_date,
+    totalTracks: data.total_tracks,
+    albumType: data.album_type,
+    artists: data.artists.map((a) => ({ id: a.id, name: a.name, url: a.external_urls.spotify })),
+    tracks: data.tracks.items.map((t) => ({
+      id: t.id,
+      name: t.name,
+      url: t.external_urls.spotify,
+      durationMs: t.duration_ms,
+      trackNumber: t.track_number,
+      artists: t.artists.map((a) => ({ id: a.id, name: a.name, url: a.external_urls.spotify })),
+    })),
+  };
+}
+
 // --- iTunes ---
 
 export async function searchItunes(
@@ -638,6 +888,7 @@ function cleanLyricsHtml(html: string): string {
 }
 
 // --- Unified enrichment: resolve a track name + artist into full metadata ---
+// Priority: Spotify first → iTunes/Genius for art & extras → Deezer/MusicBrainz as fallback
 
 export async function enrichTrack(
   trackName: string,
@@ -645,7 +896,12 @@ export async function enrichTrack(
 ): Promise<{
   image: string | null;
   previewUrl: string | null;
+  spotifyId: string | null;
   spotifyUrl: string | null;
+  spotifyArtistId: string | null;
+  spotifyArtistUrl: string | null;
+  spotifyAlbumId: string | null;
+  spotifyAlbumUrl: string | null;
   itunesUrl: string | null;
   deezerUrl: string | null;
   deezerIdExt: string | null;
@@ -664,28 +920,39 @@ export async function enrichTrack(
   geniusUrl: string | null;
   geniusArtistId: string | null;
   geniusArtistUrl: string | null;
-  spotifyArtistUrl: string | null;
-  spotifyAlbumUrl: string | null;
+  durationMs: number | null;
 }> {
-  const [itunes, deezer, mb, genius] = await Promise.all([
+  // 1. Spotify first (primary source)
+  const spotify = await searchSpotifyTrack(trackName, artistName);
+
+  // 2. iTunes + Genius in parallel (artwork & extras)
+  const [itunes, genius] = await Promise.all([
     searchItunes(trackName, artistName),
-    searchDeezer(trackName, artistName),
-    searchMusicBrainz(trackName, artistName),
     searchGenius(trackName, artistName),
   ]);
 
-  let image = itunes.artworkUrl ?? deezer.albumCover ?? null;
+  // 3. Deezer + MusicBrainz as fallback (only if Spotify missed)
+  const needDeezer = !spotify.id || !spotify.previewUrl;
+  const [deezer, mb] = await Promise.all([
+    needDeezer ? searchDeezer(trackName, artistName) : Promise.resolve({ id: null, previewUrl: null, artistId: null, albumId: null, albumCover: null, link: null, artistLink: null, albumLink: null }),
+    !spotify.id ? searchMusicBrainz(trackName, artistName) : Promise.resolve({ mbid: null, releaseGroupMbid: null, artistMbid: null }),
+  ]);
 
+  // Image priority: Spotify > iTunes > Deezer > CoverArtArchive
+  let image = spotify.image ?? itunes.artworkUrl ?? deezer.albumCover ?? null;
   if (!image && mb.releaseGroupMbid) {
     image = await getCoverArt(mb.releaseGroupMbid);
   }
 
-  const spotifySearchUrl = `https://open.spotify.com/search/${encodeURIComponent(`${trackName} ${artistName}`)}`;
-
   return {
     image,
-    previewUrl: deezer.previewUrl,
-    spotifyUrl: spotifySearchUrl,
+    previewUrl: spotify.previewUrl ?? deezer.previewUrl,
+    spotifyId: spotify.id,
+    spotifyUrl: spotify.url,
+    spotifyArtistId: spotify.artistId,
+    spotifyArtistUrl: spotify.artistUrl,
+    spotifyAlbumId: spotify.albumId,
+    spotifyAlbumUrl: spotify.albumUrl,
     itunesUrl: itunes.trackViewUrl,
     deezerUrl: deezer.link,
     deezerIdExt: deezer.id?.toString() ?? null,
@@ -704,7 +971,6 @@ export async function enrichTrack(
     geniusUrl: genius.url,
     geniusArtistId: genius.artistId?.toString() ?? null,
     geniusArtistUrl: genius.artistUrl,
-    spotifyArtistUrl: `https://open.spotify.com/search/${encodeURIComponent(artistName)}`,
-    spotifyAlbumUrl: null as string | null,
+    durationMs: spotify.durationMs,
   };
 }

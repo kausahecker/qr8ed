@@ -74,7 +74,9 @@ export async function GET(request: NextRequest) {
         artistId: artistRecord.id,
         albumId: albumRecord?.id ?? null,
         image: enriched.image,
+        durationMs: enriched.durationMs ?? 0,
         previewUrl: enriched.previewUrl,
+        spotifyId: enriched.spotifyId,
         spotifyUrl: enriched.spotifyUrl,
         itunesUrl: enriched.itunesUrl,
         deezerUrl: enriched.deezerUrl,
@@ -86,8 +88,11 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    if (artistRecord && (!artistRecord.deezerIdExt || !artistRecord.itunesId || !artistRecord.mbid || !artistRecord.geniusId)) {
-      const updateData: Record<string, string> = {};
+    // Backfill artist external IDs
+    {
+      const updateData: Record<string, string | string[]> = {};
+      if (!artistRecord.spotifyId && enriched.spotifyArtistId) updateData.spotifyId = enriched.spotifyArtistId;
+      if (!artistRecord.spotifyUrl && enriched.spotifyArtistUrl) updateData.spotifyUrl = enriched.spotifyArtistUrl;
       if (!artistRecord.deezerIdExt && enriched.deezerArtistId) updateData.deezerIdExt = enriched.deezerArtistId;
       if (!artistRecord.itunesId && enriched.itunesArtistId) updateData.itunesId = enriched.itunesArtistId;
       if (!artistRecord.mbid && enriched.artistMbid) updateData.mbid = enriched.artistMbid;
@@ -95,14 +100,16 @@ export async function GET(request: NextRequest) {
       if (!artistRecord.itunesUrl && enriched.itunesArtistUrl) updateData.itunesUrl = enriched.itunesArtistUrl;
       if (!artistRecord.geniusId && enriched.geniusArtistId) updateData.geniusId = enriched.geniusArtistId;
       if (!artistRecord.geniusUrl && enriched.geniusArtistUrl) updateData.geniusUrl = enriched.geniusArtistUrl;
-      if (!artistRecord.spotifyUrl && enriched.spotifyArtistUrl) updateData.spotifyUrl = enriched.spotifyArtistUrl;
       if (Object.keys(updateData).length > 0) {
         await prisma.artist.update({ where: { id: artistRecord.id }, data: updateData }).catch(() => {});
       }
     }
 
-    if (albumRecord && (!albumRecord.deezerIdExt || !albumRecord.itunesId)) {
+    // Backfill album external IDs
+    if (albumRecord) {
       const updateData: Record<string, string> = {};
+      if (!albumRecord.spotifyId && enriched.spotifyAlbumId) updateData.spotifyId = enriched.spotifyAlbumId;
+      if (!albumRecord.spotifyUrl && enriched.spotifyAlbumUrl) updateData.spotifyUrl = enriched.spotifyAlbumUrl;
       if (!albumRecord.deezerIdExt && enriched.deezerAlbumId) updateData.deezerIdExt = enriched.deezerAlbumId;
       if (!albumRecord.itunesId && enriched.itunesAlbumId) updateData.itunesId = enriched.itunesAlbumId;
       if (!albumRecord.deezerUrl && enriched.deezerAlbumUrl) updateData.deezerUrl = enriched.deezerAlbumUrl;
