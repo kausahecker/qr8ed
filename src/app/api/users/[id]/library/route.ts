@@ -42,7 +42,6 @@ export async function GET(
     select: { spotifyId: true, name: true, image: true },
   });
   const mySpotifyIds = new Set(myPlaylists.filter((p) => p.spotifyId).map((p) => p.spotifyId));
-  const myPlaylistKeys = new Set(myPlaylists.map((p) => `${p.name}::${p.image ?? ""}`));
 
   return NextResponse.json({
     user: targetUser,
@@ -54,7 +53,9 @@ export async function GET(
       image: p.image,
       tracks: p.tracks,
       owner: p.owner,
-      savedByMe: (p.spotifyId && mySpotifyIds.has(p.spotifyId)) || myPlaylistKeys.has(`${p.name}::${p.image ?? ""}`),
+      savedByMe:
+        (p.spotifyId && mySpotifyIds.has(p.spotifyId)) ||
+        mySpotifyIds.has(`saved_${p.id}`),
     })),
   });
 }

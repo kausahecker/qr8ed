@@ -231,25 +231,36 @@ export default function FriendsPage() {
   }
 
   async function toggleSavePlaylist(playlistId: string) {
+    const playlist = profilePlaylists.find((p: any) => p.id === playlistId);
+    if (!playlist) return;
     const alreadySaved = savedPlaylists.has(playlistId);
     setSavingPlaylist((s) => new Set(s).add(playlistId));
     try {
       if (alreadySaved) {
-        const res = await fetch("/api/library/clone", {
+        const deleteSpotifyId = playlist.spotifyId || `saved_${playlistId}`;
+        const res = await fetch("/api/library", {
           method: "DELETE",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ playlistId }),
+          body: JSON.stringify({ spotifyId: deleteSpotifyId }),
         });
         if (res.ok) {
           setSavedPlaylists((s) => { const n = new Set(s); n.delete(playlistId); return n; });
         }
       } else {
-        const res = await fetch("/api/library/clone", {
+        const res = await fetch("/api/library", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ playlistId }),
+          body: JSON.stringify({
+            playlists: [{
+              spotifyId: playlist.spotifyId ?? `saved_${playlistId}`,
+              name: playlist.name,
+              image: playlist.image,
+              tracks: playlist.tracks ?? 0,
+              owner: playlist.owner ?? "",
+            }],
+          }),
         });
-        if (res.ok || res.status === 409) {
+        if (res.ok) {
           setSavedPlaylists((s) => new Set(s).add(playlistId));
         }
       }
