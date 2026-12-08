@@ -4,7 +4,7 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import Link from "next/link";
 import {
   Search, X, User, Users, Send, ArrowLeft, UserPlus,
-  ChevronDown, MessageCircle, Bell,
+  ChevronDown, MessageCircle, Bell, Music, BookmarkPlus, Check, Library,
 } from "lucide-react";
 import AppShell from "@/components/app-shell";
 
@@ -29,6 +29,11 @@ type FriendActivity = {
 };
 type PendingRequest = { friendshipId: string; user: UserInfo; createdAt: string };
 type SearchResult = UserInfo & { friendship: { status: string; direction: "sent" | "received" } | null };
+
+type FriendPlaylist = {
+  id: string; spotifyId?: string; source?: string; name: string;
+  image?: string; tracks: number; owner: string;
+};
 
 type FriendEntry = {
   user: UserInfo;
@@ -56,6 +61,11 @@ export default function FriendsPage() {
   const [searching, setSearching] = useState(false);
   const [requestsOpen, setRequestsOpen] = useState(false);
   const [actionLoading, setActionLoading] = useState<Set<string>>(new Set());
+  const [showProfile, setShowProfile] = useState(false);
+  const [profilePlaylists, setProfilePlaylists] = useState<FriendPlaylist[]>([]);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [savedPlaylists, setSavedPlaylists] = useState<Set<string>>(new Set());
+  const [savingPlaylist, setSavingPlaylist] = useState<Set<string>>(new Set());
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const pollRef = useRef<ReturnType<typeof setInterval>>(undefined);
   const activeConvRef = useRef<string | null>(null);
@@ -159,6 +169,7 @@ export default function FriendsPage() {
 
   async function openChat(friend: UserInfo, convId: string | null) {
     setActiveFriend(friend);
+    setShowProfile(false);
     setSearchQuery("");
     setSearchResults([]);
     if (convId) {
@@ -200,6 +211,36 @@ export default function FriendsPage() {
       }
     } catch {}
     setSending(false);
+  }
+
+  async function openProfile(friend: UserInfo) {
+    setShowProfile(true);
+    setProfileLoading(true);
+    setProfilePlaylists([]);
+    setSavedPlaylists(new Set());
+    try {
+      const res = await fetch(`/api/users/${friend.id}/library`);
+      if (res.ok) {
+        const d = await res.json();
+        setProfilePlaylists(d.playlists ?? []);
+      }
+    } catch {}
+    setProfileLoading(false);
+  }
+
+  async function savePlaylist(playlistId: string) {
+    setSavingPlaylist((s) => new Set(s).add(playlistId));
+    try {
+      const res = await fetch("/api/library/clone", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ playlistId }),
+      });
+      if (res.ok || res.status === 409) {
+        setSavedPlaylists((s) => new Set(s).add(playlistId));
+      }
+    } catch {}
+    setSavingPlaylist((s) => { const n = new Set(s); n.delete(playlistId); return n; });
   }
 
   function handleSearch(q: string) {
@@ -540,88 +581,208 @@ export default function FriendsPage() {
             <>
               {/* Chat header */}
               <div className="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0">
-                <button onClick={() => { setActiveConv(null); setActiveFriend(null); }} className="rounded-lg p-1.5 text-muted-foreground hover:text-foreground transition-colors sm:hidden">
+                <button onClick={() => { if (showProfile) { setShowProfile(false); } else { setActiveConv(null); setActiveFriend(null); setShowProfile(false); } }} className="rounded-lg p-1.5 text-muted-foreground hover:text-foreground transition-colors sm:hidden">
                   <ArrowLeft className="h-5 w-5" />
                 </button>
-                {activeFriend.image ? (
-                  <img src={activeFriend.image} alt="" className="h-9 w-9 rounded-full ring-1 ring-border" referrerPolicy="no-referrer" />
-                ) : (
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-surface ring-1 ring-border text-muted">
-                    <User className="h-4 w-4" />
+                <button
+                  onClick={() => showProfile ? setShowProfile(false) : openProfile(activeFriend)}
+                  className="flex items-center gap-3 min-w-0 flex-1 text-left hover:opacity-80 transition-opacity"
+                >
+                  {activeFriend.image ? (
+                    <img src={activeFriend.image} alt="" className="h-9 w-9 rounded-full ring-1 ring-border shrink-0" referrerPolicy="no-referrer" />
+                  ) : (
+                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-surface ring-1 ring-border text-muted shrink-0">
+                      <User className="h-4 w-4" />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold">{activeFriend.name ?? "Unknown"}</p>
+                    {(() => {
+                      const act = activity.find((a) => a.user.id === activeFriend.id);
+                      if (act?.playing && act.track) {
+                        return (
+                          <p className="text-[11px] text-muted-foreground truncate flex items-center gap-1">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#1DB954] shrink-0" />
+                            {act.track.name} · {act.track.artist}
+                          </p>
+                        );
+                      }
+                      return null;
+                    })()}
                   </div>
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold">{activeFriend.name ?? "Unknown"}</p>
-                  {(() => {
-                    const act = activity.find((a) => a.user.id === activeFriend.id);
-                    if (act?.playing && act.track) {
-                      return (
-                        <p className="text-[11px] text-muted-foreground truncate flex items-center gap-1">
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#1DB954] shrink-0" />
-                          {act.track.name} · {act.track.artist}
-                        </p>
-                      );
-                    }
-                    return null;
-                  })()}
-                </div>
-              </div>
-
-              {/* Messages */}
-              <div className="flex-1 overflow-y-auto px-4 py-4">
-                {loadingMessages ? (
-                  <div className="flex justify-center py-16">
-                    <div className="h-6 w-6 animate-spin rounded-full border-2 border-muted border-t-accent" />
-                  </div>
-                ) : messages.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center h-full text-center">
-                    <p className="text-sm text-muted-foreground">No messages yet. Say hi!</p>
-                  </div>
-                ) : (
-                  <div className="flex flex-col gap-1">
-                    {messages.map((msg, i) => {
-                      const prevMsg = messages[i - 1];
-                      const showSender = !prevMsg || prevMsg.senderId !== msg.senderId ||
-                        new Date(msg.createdAt).getTime() - new Date(prevMsg.createdAt).getTime() > 300000;
-                      const showDate = !prevMsg || new Date(msg.createdAt).toDateString() !== new Date(prevMsg.createdAt).toDateString();
-                      return (
-                        <div key={msg.id}>
-                          {showDate && (
-                            <div className="flex justify-center my-4">
-                              <span className="text-[10px] text-muted-foreground bg-surface px-3 py-1 rounded-full">
-                                {new Date(msg.createdAt).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}
-                              </span>
-                            </div>
-                          )}
-                          <MessageBubble msg={msg} showSender={showSender} />
-                        </div>
-                      );
-                    })}
-                    <div ref={messagesEndRef} />
-                  </div>
-                )}
-              </div>
-
-              {/* Input */}
-              <form onSubmit={sendMessage} className="shrink-0 border-t border-border px-4 py-3">
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    placeholder="Type a message..."
-                    className="flex-1 rounded-xl ring-1 ring-border bg-surface py-2.5 px-4 text-sm text-foreground placeholder:text-muted outline-none transition-all focus:ring-accent"
-                    autoFocus
-                  />
+                </button>
+                {!showProfile && (
                   <button
-                    type="submit"
-                    disabled={!input.trim() || sending}
-                    className="rounded-xl bg-accent p-2.5 text-white transition-opacity hover:opacity-90 disabled:opacity-30"
+                    onClick={() => openProfile(activeFriend)}
+                    className="rounded-lg p-2 text-muted-foreground hover:text-foreground hover:bg-surface-hover transition-colors shrink-0"
+                    title={`View ${activeFriend.name}'s library`}
                   >
-                    <Send className="h-4 w-4" />
+                    <Library className="h-4.5 w-4.5" />
                   </button>
+                )}
+              </div>
+
+              {showProfile ? (
+                <div className="flex-1 overflow-y-auto">
+                  {/* Profile header */}
+                  <div className="flex flex-col items-center pt-8 pb-6 px-4 border-b border-border">
+                    {activeFriend.image ? (
+                      <img src={activeFriend.image} alt="" className="h-20 w-20 rounded-full ring-2 ring-border mb-3" referrerPolicy="no-referrer" />
+                    ) : (
+                      <div className="flex h-20 w-20 items-center justify-center rounded-full bg-surface ring-2 ring-border text-muted mb-3">
+                        <User className="h-10 w-10" />
+                      </div>
+                    )}
+                    <p className="text-lg font-bold">{activeFriend.name ?? "Unknown"}</p>
+                    {(() => {
+                      const act = activity.find((a) => a.user.id === activeFriend.id);
+                      if (act?.playing && act.track) {
+                        return (
+                          <p className="mt-1 text-xs text-muted-foreground flex items-center gap-1.5">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#1DB954] shrink-0" />
+                            Listening to {act.track.name} by {act.track.artist}
+                          </p>
+                        );
+                      }
+                      if (act?.lastPlayed) {
+                        return (
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            Last played {act.lastPlayed.name} by {act.lastPlayed.artist}
+                          </p>
+                        );
+                      }
+                      return <p className="mt-1 text-xs text-muted-foreground">Not listening</p>;
+                    })()}
+                    <button
+                      onClick={() => setShowProfile(false)}
+                      className="mt-4 flex items-center gap-1.5 rounded-lg ring-1 ring-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-surface-hover transition-colors"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      Back to chat
+                    </button>
+                  </div>
+
+                  {/* Library */}
+                  <div className="p-4">
+                    <h3 className="text-sm font-semibold mb-4 flex items-center gap-2">
+                      <Music className="h-4 w-4 text-muted-foreground" />
+                      {activeFriend.name?.split(" ")[0] ?? "Their"}&apos;s Library
+                    </h3>
+                    {profileLoading ? (
+                      <div className="flex justify-center py-12">
+                        <div className="h-6 w-6 animate-spin rounded-full border-2 border-muted border-t-accent" />
+                      </div>
+                    ) : profilePlaylists.length === 0 ? (
+                      <div className="flex flex-col items-center py-12 text-center">
+                        <Music className="h-10 w-10 text-muted opacity-40 mb-3" />
+                        <p className="text-sm text-muted-foreground">No playlists yet</p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                        {profilePlaylists.map((p) => (
+                          <div key={p.id} className="group relative">
+                            <Link href={p.spotifyId && !p.spotifyId.startsWith("local_") ? `/playlist/${p.spotifyId}` : `/playlist/${p.id}?source=${p.source || "custom"}`}>
+                              <div className="relative aspect-square overflow-hidden rounded-xl bg-surface ring-1 ring-border transition-all duration-200 group-hover:ring-accent/30 group-hover:shadow-lg group-hover:shadow-accent/5">
+                                {p.image ? (
+                                  <>
+                                    <img src={p.image} alt="" className="absolute inset-0 h-full w-full object-cover scale-110 blur-2xl saturate-150 opacity-80" />
+                                    <img src={p.image} alt="" className="relative h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                                  </>
+                                ) : (
+                                  <div className="flex h-full w-full items-center justify-center bg-surface text-muted">
+                                    <Music className="h-8 w-8 opacity-40" />
+                                  </div>
+                                )}
+                                {(p.source === "spotify" || p.spotifyId) && (
+                                  <div className="absolute bottom-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#1DB954] shadow-md">
+                                    <svg className="h-2.5 w-2.5" viewBox="0 0 24 24" fill="white">
+                                      <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z" />
+                                    </svg>
+                                  </div>
+                                )}
+                              </div>
+                              <p className="mt-2 truncate text-xs font-medium transition-colors group-hover:text-accent">{p.name}</p>
+                              <p className="truncate text-[10px] text-muted">{p.tracks} track{p.tracks !== 1 && "s"}</p>
+                            </Link>
+                            <button
+                              onClick={() => savePlaylist(p.id)}
+                              disabled={savingPlaylist.has(p.id) || savedPlaylists.has(p.id)}
+                              className="absolute top-1.5 right-1.5 rounded-full bg-black/70 backdrop-blur-sm p-1.5 text-white opacity-0 transition-all group-hover:opacity-100 hover:bg-accent disabled:opacity-70 disabled:group-hover:opacity-70"
+                              title={savedPlaylists.has(p.id) ? "Saved to library" : "Save to my library"}
+                            >
+                              {savedPlaylists.has(p.id) ? (
+                                <Check className="h-3 w-3" />
+                              ) : savingPlaylist.has(p.id) ? (
+                                <div className="h-3 w-3 animate-spin rounded-full border border-white border-t-transparent" />
+                              ) : (
+                                <BookmarkPlus className="h-3 w-3" />
+                              )}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </form>
+              ) : (
+                <>
+                  {/* Messages */}
+                  <div className="flex-1 overflow-y-auto px-4 py-4">
+                    {loadingMessages ? (
+                      <div className="flex justify-center py-16">
+                        <div className="h-6 w-6 animate-spin rounded-full border-2 border-muted border-t-accent" />
+                      </div>
+                    ) : messages.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center h-full text-center">
+                        <p className="text-sm text-muted-foreground">No messages yet. Say hi!</p>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-1">
+                        {messages.map((msg, i) => {
+                          const prevMsg = messages[i - 1];
+                          const showSender = !prevMsg || prevMsg.senderId !== msg.senderId ||
+                            new Date(msg.createdAt).getTime() - new Date(prevMsg.createdAt).getTime() > 300000;
+                          const showDate = !prevMsg || new Date(msg.createdAt).toDateString() !== new Date(prevMsg.createdAt).toDateString();
+                          return (
+                            <div key={msg.id}>
+                              {showDate && (
+                                <div className="flex justify-center my-4">
+                                  <span className="text-[10px] text-muted-foreground bg-surface px-3 py-1 rounded-full">
+                                    {new Date(msg.createdAt).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}
+                                  </span>
+                                </div>
+                              )}
+                              <MessageBubble msg={msg} showSender={showSender} />
+                            </div>
+                          );
+                        })}
+                        <div ref={messagesEndRef} />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Input */}
+                  <form onSubmit={sendMessage} className="shrink-0 border-t border-border px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={input}
+                        onChange={(e) => setInput(e.target.value)}
+                        placeholder="Type a message..."
+                        className="flex-1 rounded-xl ring-1 ring-border bg-surface py-2.5 px-4 text-sm text-foreground placeholder:text-muted outline-none transition-all focus:ring-accent"
+                        autoFocus
+                      />
+                      <button
+                        type="submit"
+                        disabled={!input.trim() || sending}
+                        className="rounded-xl bg-accent p-2.5 text-white transition-opacity hover:opacity-90 disabled:opacity-30"
+                      >
+                        <Send className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </form>
+                </>
+              )}
             </>
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center text-center px-4">
