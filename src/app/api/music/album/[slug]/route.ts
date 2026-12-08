@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getDeezerAlbum, makeArtistSlug, makeTrackSlug, searchDeezer } from "@/lib/music-services";
+import { getDeezerAlbum, getMusicBrainzReleaseCredits, makeArtistSlug, makeTrackSlug, searchDeezer } from "@/lib/music-services";
 
 export async function GET(
   _request: Request,
@@ -141,6 +141,49 @@ export async function GET(
         },
       });
       if (!album) return NextResponse.json({ error: "Album not found" }, { status: 404 });
+    }
+  }
+
+  // MusicBrainz fallback: fetch featured artists for tracks that only have a primary artist
+  const onlyPrimary = album.tracks.filter((t) => t.trackArtists.length <= 1);
+  if (onlyPrimary.length > 0 && album.tracks.length > 0) {
+    const mbCredits = await getMusicBrainzReleaseCredits(album.name, album.artist.name, album.mbid);
+    if (mbCredits.length > 0) {
+      let didBackfill = false;
+      for (const mc of mbCredits) {
+        const baseName = mc.title.replace(/\s*[\(\[].*?[\)\]]\s*/g, "").trim();
+        const dbTrack = onlyPrimary.find(
+          (t) => t.name.toLowerCase() === mc.title.toLowerCase() || t.name.toLowerCase() === baseName.toLowerCase()
+        );
+        if (!dbTrack) continue;
+        const featArtists = mc.artists.filter((_, i) => i > 0);
+        for (const fa of featArtists) {
+          const featSlug = makeArtistSlug(fa.name);
+          const featArtist = await prisma.artist.upsert({
+            where: { slug: featSlug },
+            update: {},
+            create: { name: fa.name, slug: featSlug },
+          }).catch(() => null);
+          if (featArtist) {
+            await prisma.trackArtist.upsert({
+              where: { trackId_artistId: { trackId: dbTrack.id, artistId: featArtist.id } },
+              update: {},
+              create: { trackId: dbTrack.id, artistId: featArtist.id, role: "featured" },
+            }).catch(() => {});
+            didBackfill = true;
+          }
+        }
+      }
+      if (didBackfill) {
+        album = await prisma.album.findUnique({
+          where: { slug },
+          include: {
+            artist: { select: { id: true, name: true, slug: true, image: true } },
+            tracks: { select: trackSelect, orderBy: { id: "asc" } },
+          },
+        });
+        if (!album) return NextResponse.json({ error: "Album not found" }, { status: 404 });
+      }
     }
   }
 

@@ -121,6 +121,61 @@ export async function getCoverArt(releaseGroupMbid: string): Promise<string | nu
   }
 }
 
+// --- MusicBrainz release artist credits (featured artists) ---
+
+export async function getMusicBrainzReleaseCredits(
+  albumName: string,
+  artistName: string,
+  releaseMbid?: string | null
+): Promise<{ title: string; artists: { name: string; joinphrase: string }[] }[]> {
+  try {
+    let releaseId = releaseMbid;
+    if (!releaseId) {
+      const query = encodeURIComponent(`release:"${albumName}" AND artist:"${artistName}"`);
+      const searchRes = await fetch(
+        `https://musicbrainz.org/ws/2/release?query=${query}&limit=3&fmt=json`,
+        { headers: { "User-Agent": "qr8ed/1.0 (https://qr8ed.vercel.app)" } }
+      );
+      if (!searchRes.ok) return [];
+      const searchData = (await searchRes.json()) as {
+        releases?: { id: string; title: string; "artist-credit"?: { name: string }[] }[];
+      };
+      const match = searchData.releases?.find(
+        (r) => r.title.toLowerCase() === albumName.toLowerCase()
+      ) ?? searchData.releases?.[0];
+      if (!match) return [];
+      releaseId = match.id;
+    }
+
+    const res = await fetch(
+      `https://musicbrainz.org/ws/2/release/${releaseId}?inc=recordings+artist-credits&fmt=json`,
+      { headers: { "User-Agent": "qr8ed/1.0 (https://qr8ed.vercel.app)" } }
+    );
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      media?: { tracks: { title: string; "artist-credit"?: { name: string; joinphrase?: string; artist: { id: string } }[] }[] }[];
+    };
+
+    const tracks: { title: string; artists: { name: string; joinphrase: string }[] }[] = [];
+    for (const medium of data.media ?? []) {
+      for (const t of medium.tracks) {
+        if (t["artist-credit"] && t["artist-credit"].length > 1) {
+          tracks.push({
+            title: t.title,
+            artists: t["artist-credit"].map((ac) => ({
+              name: ac.name,
+              joinphrase: ac.joinphrase ?? "",
+            })),
+          });
+        }
+      }
+    }
+    return tracks;
+  } catch {
+    return [];
+  }
+}
+
 // --- Deezer (previews + search) ---
 
 export async function searchDeezer(

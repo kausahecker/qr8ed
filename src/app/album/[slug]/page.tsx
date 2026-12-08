@@ -282,9 +282,9 @@ function TrackRow({ track, index, albumImage, albumArtist, playing, progress, on
   onPlay: () => void;
 }) {
   const image = albumImage;
-  const artists = track.trackArtists.length > 0
-    ? track.trackArtists.map((ta) => ta.artist)
-    : [track.artist ?? albumArtist];
+  const featured = track.trackArtists.filter((ta) => ta.role === "featured").map((ta) => ta.artist);
+  const primaryArtists = track.trackArtists.filter((ta) => ta.role === "primary").map((ta) => ta.artist);
+  const displayPrimary = primaryArtists.length > 0 ? primaryArtists : [track.artist ?? albumArtist];
   const hasPreview = !!track.previewUrl;
   const circumference = 2 * Math.PI * 16;
   const strokeOffset = circumference - progress * circumference;
@@ -344,12 +344,23 @@ function TrackRow({ track, index, albumImage, albumArtist, playing, progress, on
           {track.name}
         </Link>
         <p className="text-[11px] text-muted truncate leading-tight mt-0.5">
-          {artists.map((a, i) => (
+          {displayPrimary.map((a, i) => (
             <span key={a.slug}>
               {i > 0 && ", "}
               <Link href={`/artist/${a.slug}`} className="hover:text-accent transition-colors">{a.name}</Link>
             </span>
           ))}
+          {featured.length > 0 && (
+            <>
+              <span className="text-muted/60"> feat. </span>
+              {featured.map((a, i) => (
+                <span key={a.slug}>
+                  {i > 0 && ", "}
+                  <Link href={`/artist/${a.slug}`} className="hover:text-accent transition-colors">{a.name}</Link>
+                </span>
+              ))}
+            </>
+          )}
         </p>
       </div>
 
