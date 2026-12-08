@@ -215,65 +215,10 @@ ipcMain.handle("media-seek", (_event, positionSeconds) => {
 
 ipcMain.handle("get-active-audio-device", async () => {
   if (process.platform !== "win32") return null;
-  const script = `
-Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
-class MMDeviceEnumeratorClass {}
-[ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"),
- InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-interface IMMDeviceEnumerator {
-  int EnumAudioEndpoints(int dataFlow, int stateMask, out IntPtr devices);
-  int GetDefaultAudioEndpoint(int dataFlow, int role, out IntPtr device);
-}
-[ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"),
- InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-interface IMMDevice {
-  int Activate(ref Guid iid, int ctx, IntPtr p, out IntPtr iface);
-  int OpenPropertyStore(int access, out IntPtr props);
-  int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
-}
-[ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"),
- InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-interface IPropertyStore {
-  int GetCount(out int count);
-  int GetAt(int index, out Guid key);
-  int GetValue(ref PropertyKey key, out PropVariant val);
-}
-[StructLayout(LayoutKind.Sequential)]
-struct PropertyKey { public Guid fmtid; public int pid; }
-[StructLayout(LayoutKind.Sequential)]
-struct PropVariant {
-  public ushort vt; ushort r1; ushort r2; ushort r3;
-  public IntPtr data; IntPtr p2;
-}
-'@ -ErrorAction SilentlyContinue
-$enum = New-Object MMDeviceEnumeratorClass
-$e = [IMMDeviceEnumerator]$enum
-$dev = [IntPtr]::Zero
-$hr = $e.GetDefaultAudioEndpoint(0, 1, [ref]$dev)
-if ($hr -ne 0 -or $dev -eq [IntPtr]::Zero) { Write-Output '{}'; exit }
-$d = [IMMDevice][System.Runtime.InteropServices.Marshal]::GetObjectForIUnknown($dev)
-$id = ''
-$d.GetId([ref]$id)
-$ps = [IntPtr]::Zero
-$d.OpenPropertyStore(0, [ref]$ps)
-$store = [IPropertyStore][System.Runtime.InteropServices.Marshal]::GetObjectForIUnknown($ps)
-$nameKey = New-Object PropertyKey
-$nameKey.fmtid = [Guid]'A45C254E-DF1C-4EFD-8020-67D146A850E0'
-$nameKey.pid = 14
-$val = New-Object PropVariant
-$store.GetValue([ref]$nameKey, [ref]$val)
-$name = if ($val.vt -eq 31 -and $val.data -ne [IntPtr]::Zero) {
-  [System.Runtime.InteropServices.Marshal]::PtrToStringUni($val.data)
-} else { '' }
-$isBt = $id -match '\\{.*BTHENUM.*\\}|BTHHF|BTH'
-@{ name = $name; isBluetooth = [bool]$isBt; deviceId = $id } | ConvertTo-Json -Compress
-`.trim();
+  const scriptPath = path.join(__dirname, "get-audio-device.ps1");
   try {
     const { stdout } = await execAsync(
-      `powershell.exe -NoProfile -NonInteractive -Command "${script.replace(/"/g, '\\"').replace(/\n/g, "; ")}"`,
+      `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${scriptPath}"`,
       { timeout: 10000 }
     );
     const result = JSON.parse(stdout.trim());
