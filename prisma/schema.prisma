@@ -17,10 +17,11 @@ model User {
   mediaCommand     String?
   mediaState       String?
 
-  receivedRequests Friendship[] @relation("FriendshipReceiver")
-  sentRequests     Friendship[] @relation("FriendshipSender")
-  playlists        Playlist[]
-  scrobbles        Scrobble[]
+  receivedRequests  Friendship[]      @relation("FriendshipReceiver")
+  sentRequests      Friendship[]      @relation("FriendshipSender")
+  playlists         Playlist[]
+  scrobbles         Scrobble[]
+  bluetoothDevices  BluetoothDevice[]
 }
 
 model Playlist {
@@ -164,6 +165,23 @@ model Track {
 
   @@index([artistId])
   @@index([albumId])
+}
+
+model BluetoothDevice {
+  id           String   @id @default(cuid())
+  userId       String
+  mac          String
+  name         String
+  deviceType   String   @default("unknown") // headphones, earbuds, speaker, car, unknown
+  icon         String?
+  isAllowed    Boolean  @default(true)
+  lastSeen     DateTime @default(now())
+  firstSeen    DateTime @default(now())
+  scrobbleCount Int     @default(0)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, mac])
+  @@index([userId])
 }
 
 model TrackArtist {

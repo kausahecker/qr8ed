@@ -62,5 +62,17 @@ export async function POST(request: NextRequest) {
     },
   });
 
+  // Increment scrobble count on matching BT device
+  if (body.device) {
+    prisma.bluetoothDevice.updateMany({
+      where: {
+        userId: user.id,
+        name: { contains: body.device, mode: "insensitive" },
+        isAllowed: true,
+      },
+      data: { scrobbleCount: { increment: 1 }, lastSeen: new Date() },
+    }).catch(() => {});
+  }
+
   return NextResponse.json({ id: scrobble.id }, { status: 201 });
 }
