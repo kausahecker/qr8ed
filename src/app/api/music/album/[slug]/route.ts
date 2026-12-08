@@ -6,6 +6,7 @@ import {
   getDeezerAlbum,
   getMusicBrainzReleaseCredits,
   makeArtistSlug,
+  makeAlbumSlug,
   makeTrackSlug,
   searchDeezer,
   searchItunes,
@@ -33,6 +34,10 @@ export async function GET(
   const { slug } = await params;
 
   let album = await refetchAlbum(slug);
+
+  if (!album) {
+    album = await resolveAlbumFromSlug(slug);
+  }
 
   if (!album) {
     return NextResponse.json({ error: "Album not found" }, { status: 404 });
@@ -404,6 +409,49 @@ export async function GET(
   }
 
   return NextResponse.json({ album });
+}
+
+async function resolveAlbumFromSlug(slug: string) {
+  const query = slug.replace(/-/g, " ");
+  const sp = await searchSpotifyAlbum(query, "");
+  if (!sp.id || !sp.artists.length) return null;
+
+  const primaryArtist = sp.artists[0];
+  const artistSlug = makeArtistSlug(primaryArtist.name);
+  const artist = await prisma.artist.upsert({
+    where: { slug: artistSlug },
+    update: {
+      ...(primaryArtist.id ? { spotifyId: primaryArtist.id, spotifyUrl: primaryArtist.url } : {}),
+    },
+    create: {
+      name: primaryArtist.name,
+      slug: artistSlug,
+      spotifyId: primaryArtist.id,
+      spotifyUrl: primaryArtist.url,
+    },
+  });
+
+  await prisma.album.upsert({
+    where: { slug },
+    update: {
+      spotifyId: sp.id,
+      spotifyUrl: sp.url,
+      ...(sp.image ? { image: sp.image } : {}),
+    },
+    create: {
+      name: query,
+      slug,
+      artistId: artist.id,
+      image: sp.image,
+      releaseDate: sp.releaseDate,
+      totalTracks: sp.totalTracks ?? 0,
+      albumType: sp.albumType ?? undefined,
+      spotifyId: sp.id,
+      spotifyUrl: sp.url,
+    },
+  });
+
+  return refetchAlbum(slug);
 }
 
 // --- Helper: backfill trackArtists from an external source (Spotify or Deezer) ---

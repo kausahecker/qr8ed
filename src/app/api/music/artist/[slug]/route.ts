@@ -34,6 +34,25 @@ export async function GET(
   });
 
   if (!artist) {
+    const name = slug.replace(/-/g, " ");
+    const sp = await searchSpotifyArtist(name);
+    if (sp.id) {
+      await prisma.artist.upsert({
+        where: { slug },
+        update: { spotifyId: sp.id, spotifyUrl: sp.url, ...(sp.image ? { image: sp.image } : {}), ...(sp.imageLarge ? { imageLarge: sp.imageLarge } : {}), ...(sp.genres.length > 0 ? { genres: sp.genres } : {}) },
+        create: { name, slug, spotifyId: sp.id, spotifyUrl: sp.url, image: sp.image, imageLarge: sp.imageLarge, genres: sp.genres },
+      });
+      artist = await prisma.artist.findUnique({
+        where: { slug },
+        include: {
+          albums: { select: albumSelect, orderBy: { releaseDate: "desc" } },
+          _count: { select: { tracks: true } },
+        },
+      });
+    }
+  }
+
+  if (!artist) {
     return NextResponse.json({ error: "Artist not found" }, { status: 404 });
   }
 
