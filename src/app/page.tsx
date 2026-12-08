@@ -100,8 +100,24 @@ export default function Home() {
   const hoveredEntry = hoveredId
     ? history.find((h) => h.id === hoveredId) ?? null
     : null;
-  const activeEntry = hoveredEntry ?? currentlyPlaying ?? history[0] ?? null;
+  const rawActive = hoveredEntry ?? currentlyPlaying ?? history[0] ?? null;
   const isActivePlaying = !hoveredEntry && !!currentlyPlaying;
+
+  // If the active entry has no image, try to find it from a history entry for the same track
+  const activeEntry = rawActive
+    ? {
+        ...rawActive,
+        image:
+          rawActive.image ??
+          history.find(
+            (h) =>
+              h.image &&
+              h.track === rawActive.track &&
+              h.artist === rawActive.artist
+          )?.image ??
+          null,
+      }
+    : null;
 
   const { lyrics, loading: lyricsLoading } = useLyrics(
     activeEntry?.track ?? null,
@@ -130,8 +146,8 @@ export default function Home() {
                       : "w-11 h-11 ring-border/40 opacity-50"
                   }`}
                 >
-                  {currentlyPlaying.image ? (
-                    <img src={currentlyPlaying.image} alt="" className="w-full h-full object-cover" />
+                  {(currentlyPlaying.image ?? history.find((h) => h.image && h.track === currentlyPlaying.track && h.artist === currentlyPlaying.artist)?.image) ? (
+                    <img src={(currentlyPlaying.image ?? history.find((h) => h.image && h.track === currentlyPlaying.track && h.artist === currentlyPlaying.artist)?.image)!} alt="" className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center bg-accent/10">
                       <Music className="h-5 w-5 text-accent" />
