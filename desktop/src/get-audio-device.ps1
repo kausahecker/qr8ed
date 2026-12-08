@@ -71,6 +71,18 @@ if ($result -eq '{}') {
 $parts = $result -split '\|', 2
 $name = $parts[0]
 $id = $parts[1]
-$isBt = $id -match 'BTHENUM|BTHHF|BTH'
 
-@{ name = $name; isBluetooth = [bool]$isBt; deviceId = $id } | ConvertTo-Json -Compress
+$isBt = $false
+# Extract the device name from parentheses, e.g. "Headphones (BigHeadKaus)" -> "BigHeadKaus"
+if ($name -match '\((.+)\)') {
+    $innerName = $Matches[1]
+    $btDevices = Get-PnpDevice -Class Bluetooth -Status OK -ErrorAction SilentlyContinue |
+        Where-Object { $_.FriendlyName -eq $innerName }
+    if ($btDevices) { $isBt = $true }
+}
+# Fallback: check device ID for BT markers
+if (-not $isBt) {
+    $isBt = [bool]($id -match 'BTHENUM|BTHHF|BTH')
+}
+
+@{ name = $name; isBluetooth = $isBt; deviceId = $id } | ConvertTo-Json -Compress
