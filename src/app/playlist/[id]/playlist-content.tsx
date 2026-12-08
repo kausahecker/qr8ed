@@ -108,7 +108,7 @@ export default function PlaylistContent() {
 
   useEffect(() => {
     if (status !== "authenticated") return;
-    fetch("/api/library")
+    fetch("/api/library", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
         const mine = (d.playlists ?? []) as Array<{ id: string; spotifyId?: string }>;
@@ -123,20 +123,24 @@ export default function PlaylistContent() {
   const handleSaveToLibrary = async () => {
     if (!playlist) return;
     setSaving(true);
+    setInLibrary(true);
     try {
-      await fetch("/api/library", {
+      const res = await fetch("/api/library", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ playlists: [{ spotifyId: id, name: playlist.name, image: playlist.image, tracks: trackTotal, owner: playlist.owner }] }),
       });
-      setInLibrary(true);
-    } catch {}
+      if (!res.ok) setInLibrary(false);
+    } catch {
+      setInLibrary(false);
+    }
     setSaving(false);
   };
 
   const handleDelete = async () => {
     if (!confirm("Delete this playlist from your library?")) return;
     setDeleting(true);
+    setInLibrary(false);
     try {
       const body = isCustomResolved ? { id } : { spotifyId: id };
       const res = await fetch("/api/library", {
@@ -146,9 +150,9 @@ export default function PlaylistContent() {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
+        setInLibrary(true);
         throw new Error(data.error || "Failed to delete");
       }
-      setInLibrary(false);
       if (isCustomResolved) router.push("/library");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to delete playlist");

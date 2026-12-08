@@ -219,7 +219,7 @@ export default function FriendsPage() {
     setProfilePlaylists([]);
     setSavedPlaylists(new Set());
     try {
-      const res = await fetch(`/api/users/${friend.id}/library`);
+      const res = await fetch(`/api/users/${friend.id}/library`, { cache: "no-store" });
       if (res.ok) {
         const d = await res.json();
         const playlists = d.playlists ?? [];
@@ -234,6 +234,12 @@ export default function FriendsPage() {
     const playlist = profilePlaylists.find((p: any) => p.id === playlistId);
     if (!playlist) return;
     const alreadySaved = savedPlaylists.has(playlistId);
+    // Optimistic update — flip immediately, revert on failure
+    if (alreadySaved) {
+      setSavedPlaylists((s) => { const n = new Set(s); n.delete(playlistId); return n; });
+    } else {
+      setSavedPlaylists((s) => new Set(s).add(playlistId));
+    }
     setSavingPlaylist((s) => new Set(s).add(playlistId));
     try {
       if (alreadySaved) {
@@ -243,8 +249,8 @@ export default function FriendsPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ spotifyId: deleteSpotifyId }),
         });
-        if (res.ok) {
-          setSavedPlaylists((s) => { const n = new Set(s); n.delete(playlistId); return n; });
+        if (!res.ok) {
+          setSavedPlaylists((s) => new Set(s).add(playlistId));
         }
       } else {
         const res = await fetch("/api/library", {
@@ -260,11 +266,18 @@ export default function FriendsPage() {
             }],
           }),
         });
-        if (res.ok) {
-          setSavedPlaylists((s) => new Set(s).add(playlistId));
+        if (!res.ok) {
+          setSavedPlaylists((s) => { const n = new Set(s); n.delete(playlistId); return n; });
         }
       }
-    } catch {}
+    } catch {
+      // Revert on network error
+      if (alreadySaved) {
+        setSavedPlaylists((s) => new Set(s).add(playlistId));
+      } else {
+        setSavedPlaylists((s) => { const n = new Set(s); n.delete(playlistId); return n; });
+      }
+    }
     setSavingPlaylist((s) => { const n = new Set(s); n.delete(playlistId); return n; });
   }
 

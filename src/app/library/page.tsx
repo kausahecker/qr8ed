@@ -31,7 +31,7 @@ export default function LibraryPage() {
   const [createError, setCreateError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/library")
+    fetch("/api/library", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => setPlaylists(d.playlists ?? []))
       .catch(() => {})
