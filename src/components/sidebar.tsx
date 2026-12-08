@@ -73,7 +73,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab }: Side
 
           <button
             onClick={() => setMusicOpen(!musicOpen)}
-            className="mt-4 mb-1 px-3 w-full flex items-center justify-between group cursor-pointer"
+            className="mt-2 mb-0.5 px-3 w-full flex items-center justify-between group cursor-pointer"
           >
             <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted group-hover:text-muted-foreground transition-colors">
               <Music className="h-3.5 w-3.5" />
@@ -90,7 +90,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab }: Side
             </div>
           </div>
 
-          <div className="mt-4" />
+          <div className="mt-2" />
           {navItem("/friends", "friends", <Users className="h-4 w-4 shrink-0" />, "Friends")}
           {navItem("/connections", "connections", <Link2 className="h-4 w-4 shrink-0" />, "Connections")}
 
