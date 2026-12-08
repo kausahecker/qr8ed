@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Disc, Music, Play, Pause } from "lucide-react";
 import AppShell from "@/components/app-shell";
+import ExternalLinksBar, { buildExternalLinks } from "@/components/external-links";
 import { useImageColors } from "@/lib/use-image-color";
 
 type AlbumData = {
@@ -151,11 +152,7 @@ function AlbumContent() {
     </AppShell>
   );
 
-  const externalLinks = [
-    album.spotifyUrl && { name: "Spotify", url: album.spotifyUrl, color: "#1DB954" },
-    album.itunesUrl && { name: "Apple Music", url: album.itunesUrl, color: "#FC3C44" },
-    album.deezerUrl && { name: "Deezer", url: album.deezerUrl, color: "#A238FF" },
-  ].filter(Boolean) as { name: string; url: string; color: string }[];
+  const externalLinks = buildExternalLinks(album);
 
   const typeLabel = album.albumType === "single" ? "SINGLE" : album.albumType === "compilation" ? "COMPILATION" : "ALBUM";
   const trackCount = album.tracks.length || album.totalTracks;
@@ -201,22 +198,7 @@ function AlbumContent() {
               </div>
 
               {/* External links */}
-              {externalLinks.length > 0 && (
-                <div className="flex flex-wrap gap-2 mt-5 justify-center sm:justify-start">
-                  {externalLinks.map((link) => (
-                    <a
-                      key={link.name}
-                      href={link.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="rounded-full ring-1 px-4 py-1.5 text-xs font-medium transition-all hover:bg-white/5"
-                      style={{ color: link.color, borderColor: link.color + "40", boxShadow: `0 0 0 1px ${link.color}40` }}
-                    >
-                      {link.name}
-                    </a>
-                  ))}
-                </div>
-              )}
+              <ExternalLinksBar links={externalLinks} className="mt-5" />
             </div>
           </div>
 

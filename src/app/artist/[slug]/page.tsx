@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import AppShell from "@/components/app-shell";
+import ExternalLinksBar, { buildExternalLinks } from "@/components/external-links";
 import { useImageColors } from "@/lib/use-image-color";
 import { Disc } from "lucide-react";
 
@@ -74,12 +75,7 @@ function ArtistContent() {
     </AppShell>
   );
 
-  const externalLinks = [
-    artist.spotifyUrl && { name: "Spotify", url: artist.spotifyUrl, color: "#1DB954" },
-    artist.itunesUrl && { name: "Apple Music", url: artist.itunesUrl, color: "#FC3C44" },
-    artist.deezerUrl && { name: "Deezer", url: artist.deezerUrl, color: "#A238FF" },
-    artist.geniusUrl && { name: "Genius", url: artist.geniusUrl, color: "#FFFF64" },
-  ].filter(Boolean) as { name: string; url: string; color: string }[];
+  const externalLinks = buildExternalLinks(artist);
 
   return (
     <AppShell>
@@ -135,17 +131,7 @@ function ArtistContent() {
                   ))}
                 </div>
               )}
-              {externalLinks.length > 0 && (
-                <div className="flex flex-wrap gap-2 mt-4 justify-center sm:justify-start">
-                  {externalLinks.map((link) => (
-                    <a key={link.name} href={link.url} target="_blank" rel="noopener noreferrer"
-                      className="rounded-full px-4 py-1.5 text-xs font-medium ring-1 transition-colors hover:bg-white/[0.04] backdrop-blur-sm"
-                      style={{ color: link.color, borderColor: link.color + "30" }}>
-                      {link.name}
-                    </a>
-                  ))}
-                </div>
-              )}
+              <ExternalLinksBar links={externalLinks} className="mt-4" />
             </div>
           </div>
 

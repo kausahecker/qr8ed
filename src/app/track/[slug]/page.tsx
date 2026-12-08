@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import AppShell from "@/components/app-shell";
+import ExternalLinksBar, { buildExternalLinks } from "@/components/external-links";
 import { useImageColors } from "@/lib/use-image-color";
 import { Music, Play, Pause, ExternalLink } from "lucide-react";
 
@@ -140,12 +141,7 @@ function TrackContent() {
   );
 
   const displayImage = track.image ?? track.album?.image;
-  const externalLinks = [
-    track.spotifyUrl && { name: "Spotify", url: track.spotifyUrl, color: "#1DB954", bg: "#1DB95420" },
-    track.itunesUrl && { name: "Apple Music", url: track.itunesUrl, color: "#FC3C44", bg: "#FC3C4420" },
-    track.deezerUrl && { name: "Deezer", url: track.deezerUrl, color: "#A238FF", bg: "#A238FF20" },
-    track.geniusUrl && { name: "Genius", url: track.geniusUrl, color: "#FFFF64", bg: "#FFFF6420" },
-  ].filter(Boolean) as { name: string; url: string; color: string; bg: string }[];
+  const externalLinks = buildExternalLinks(track);
 
   const relationshipLabels: Record<string, string> = {
     samples: "Samples",
@@ -275,26 +271,7 @@ function TrackContent() {
               )}
 
               {/* External links as badges */}
-              {externalLinks.length > 0 && (
-                <div className="mt-6">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted mb-3">Available on</p>
-                  <div className="flex flex-wrap gap-2 justify-center sm:justify-start">
-                    {externalLinks.map((link) => (
-                      <a
-                        key={link.name}
-                        href={link.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all hover:scale-105"
-                        style={{ backgroundColor: link.bg, color: link.color, border: `1px solid ${link.color}30` }}
-                      >
-                        {link.name}
-                        <ExternalLink className="h-3 w-3 opacity-60" />
-                      </a>
-                    ))}
-                  </div>
-                </div>
-              )}
+              <ExternalLinksBar links={externalLinks} className="mt-6" />
             </div>
           </div>
 
