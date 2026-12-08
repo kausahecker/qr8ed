@@ -165,9 +165,9 @@ function TrackContent() {
           className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-1000"
           style={{
             background: [
-              `radial-gradient(ellipse 60% 50% at 20% 0%, rgba(${artColors.primary}, 0.35) 0%, transparent 70%)`,
-              `radial-gradient(ellipse 50% 40% at 80% 0%, rgba(${artColors.secondary}, 0.3) 0%, transparent 70%)`,
-              `radial-gradient(ellipse 40% 30% at 50% 10%, rgba(${artColors.tertiary}, 0.2) 0%, transparent 60%)`,
+              `radial-gradient(ellipse 80% 80% at 20% 0%, rgba(${artColors.primary}, 0.35) 0%, transparent 70%)`,
+              `radial-gradient(ellipse 70% 70% at 80% 0%, rgba(${artColors.secondary}, 0.3) 0%, transparent 70%)`,
+              `radial-gradient(ellipse 60% 60% at 50% 10%, rgba(${artColors.tertiary}, 0.2) 0%, transparent 60%)`,
             ].join(", "),
           }}
         />
