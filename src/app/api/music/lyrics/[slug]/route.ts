@@ -19,7 +19,7 @@ export async function GET(
 
   // Return cached lyrics
   if (track.lyrics) {
-    return NextResponse.json({ lyrics: track.lyrics });
+    return NextResponse.json({ lyrics: track.lyrics }, { headers: { "Cache-Control": "private, max-age=86400" } });
   }
 
   // Try Genius first (primary source)

@@ -5,6 +5,8 @@ import { Music } from "lucide-react";
 import AppShell from "@/components/app-shell";
 import EntityLink from "@/components/entity-link";
 
+const lyricsCache = new Map<string, string>();
+
 function useLyrics(track: string | null, artist: string | null) {
   const [lyrics, setLyrics] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -19,6 +21,14 @@ function useLyrics(track: string | null, artist: string | null) {
     const key = `${track}|${artist}`;
     if (key === keyRef.current) return;
     keyRef.current = key;
+
+    const cached = lyricsCache.get(key);
+    if (cached) {
+      setLyrics(cached);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setLyrics(null);
 
@@ -30,7 +40,10 @@ function useLyrics(track: string | null, artist: string | null) {
         return fetch(`/api/music/lyrics/${d.slug}`).then((r) => r.json());
       })
       .then((d) => {
-        if (d?.lyrics && keyRef.current === key) setLyrics(d.lyrics);
+        if (d?.lyrics && keyRef.current === key) {
+          lyricsCache.set(key, d.lyrics);
+          setLyrics(d.lyrics);
+        }
         setLoading(false);
       })
       .catch(() => setLoading(false));
