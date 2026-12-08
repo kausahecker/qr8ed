@@ -110,26 +110,45 @@ export default function NowPlayingSidebar() {
     return () => clearInterval(interval);
   }, [fetchActivity]);
 
-  // Desktop: poll SMTC status for rich media info
+  // Desktop: poll SMTC status for rich media info + push to server for web sync
   useEffect(() => {
     if (!window.deviceConnector) return;
-    const poll = () => {
-      window.deviceConnector!.getScrobblerStatus().then((s) => setDesktopSessions(s.sessions ?? []));
-      window.deviceConnector!.mediaStatus?.().then((s) => {
-        if (!s) return;
-        setMediaStatus(s);
-        setIsPlaying(s.playbackStatus === "playing");
-        if (s.timeline) {
-          setDuration(s.timeline.endTime);
-          if (!seekDragging) setPosition(s.timeline.position);
+    const poll = async () => {
+      const [sessions, status, vol] = await Promise.all([
+        window.deviceConnector!.getScrobblerStatus(),
+        window.deviceConnector!.mediaStatus?.() ?? null,
+        window.deviceConnector!.getVolume?.() ?? null,
+      ]);
+      setDesktopSessions(sessions.sessions ?? []);
+      if (status) {
+        setMediaStatus(status);
+        setIsPlaying(status.playbackStatus === "playing");
+        if (status.timeline) {
+          setDuration(status.timeline.endTime);
+          if (!seekDragging) setPosition(status.timeline.position);
         }
-      });
-      window.deviceConnector!.getVolume?.().then((v) => {
-        if (v != null && !volDragging) {
-          setVolume(Math.round(v));
-          setIsMuted(v === 0);
-        }
-      });
+        // Push state to server so the web version can display it
+        fetch("/api/media-status", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            track: status.title,
+            artist: status.artist,
+            album: status.album,
+            image: status.thumbnail,
+            playbackStatus: status.playbackStatus,
+            position: status.timeline?.position ?? 0,
+            duration: status.timeline?.endTime ?? 0,
+            volume: vol != null ? Math.round(vol) : null,
+            controls: status.controls,
+            app: status.app,
+          }),
+        }).catch(() => {});
+      }
+      if (vol != null && !volDragging) {
+        setVolume(Math.round(vol));
+        setIsMuted(vol === 0);
+      }
     };
     poll();
     const interval = setInterval(poll, 3000);
