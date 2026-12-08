@@ -1,7 +1,16 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import Link from "next/link";
 import AppShell from "@/components/app-shell";
+
+function slugify(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 200);
+}
 
 type FriendUser = { id: string; name: string | null; image: string | null };
 type PendingRequest = { friendshipId: string; user: FriendUser; createdAt: string };
@@ -291,12 +300,14 @@ function ActivityTab({ activity, friends }: { activity: FriendActivity[]; friend
                       <img src={a.track.image} alt="" className="h-5 w-5 rounded" />
                     )}
                     <p className="truncate text-xs text-muted">
-                      {a.track?.url ? (
-                        <a href={a.track.url} target="_blank" rel="noopener noreferrer" className="hover:text-accent">
-                          {a.track?.name}
-                        </a>
-                      ) : a.track?.name}
-                      {a.track?.artist && <span> &middot; {a.track.artist}</span>}
+                      {a.track?.name && (
+                        <Link href={`/track/${slugify(`${a.track.artist}-${a.track.name}`)}`} className="hover:text-accent hover:underline">
+                          {a.track.name}
+                        </Link>
+                      )}
+                      {a.track?.artist && (
+                        <span> &middot; <Link href={`/artist/${slugify(a.track.artist)}`} className="hover:text-accent hover:underline">{a.track.artist}</Link></span>
+                      )}
                     </p>
                   </div>
                 </div>
@@ -331,7 +342,10 @@ function ActivityTab({ activity, friends }: { activity: FriendActivity[]; friend
                         <img src={a.lastPlayed.image} alt="" className="h-5 w-5 rounded grayscale" />
                       )}
                       <p className="truncate text-xs text-muted">
-                        {a.lastPlayed.name}{a.lastPlayed.artist && ` · ${a.lastPlayed.artist}`}
+                        <Link href={`/track/${slugify(`${a.lastPlayed.artist}-${a.lastPlayed.name}`)}`} className="hover:text-accent hover:underline">{a.lastPlayed.name}</Link>
+                        {a.lastPlayed.artist && (
+                          <span> · <Link href={`/artist/${slugify(a.lastPlayed.artist)}`} className="hover:text-accent hover:underline">{a.lastPlayed.artist}</Link></span>
+                        )}
                       </p>
                     </div>
                   ) : (

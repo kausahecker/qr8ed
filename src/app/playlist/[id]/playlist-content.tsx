@@ -30,6 +30,14 @@ type Track = {
   spotifyId?: string;
 };
 
+function slugify(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 200);
+}
+
 function formatDuration(ms: number) {
   const mins = Math.floor(ms / 60000);
   const secs = Math.floor((ms % 60000) / 1000);
@@ -473,14 +481,14 @@ export default function PlaylistContent() {
                   </div>
                 )}
                 <div className="min-w-0 flex-1">
-                  {track.url ? (
-                    <a href={track.url} target="_blank" rel="noopener noreferrer" className="truncate text-sm font-medium group-hover:text-accent block">{track.name}</a>
-                  ) : (
-                    <p className="truncate text-sm font-medium">{track.name}</p>
-                  )}
-                  <p className="truncate text-xs text-muted">{track.artists}</p>
+                  <Link href={`/track/${slugify(`${track.artists.split(",")[0].trim()}-${track.name}`)}`} className="truncate text-sm font-medium group-hover:text-accent block">{track.name}</Link>
+                  <Link href={`/artist/${slugify(track.artists.split(",")[0].trim())}`} className="truncate text-xs text-muted hover:text-accent hover:underline block">{track.artists}</Link>
                 </div>
-                <span className="hidden sm:block w-40 truncate text-xs text-muted">{track.album}</span>
+                {track.album ? (
+                  <Link href={`/album/${slugify(`${track.artists.split(",")[0].trim()}-${track.album}`)}`} className="hidden sm:block w-40 truncate text-xs text-muted hover:text-accent hover:underline">{track.album}</Link>
+                ) : (
+                  <span className="hidden sm:block w-40 truncate text-xs text-muted">{track.album}</span>
+                )}
                 <span className="w-12 text-right text-xs text-muted">{formatDuration(track.duration_ms)}</span>
                 {isCustomResolved && (
                   <button
