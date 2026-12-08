@@ -9,7 +9,7 @@ export async function GET() {
   }
 
   const desktopScrobble = await prisma.scrobble.findFirst({
-    where: { userId: user.id, source: "device-connector" },
+    where: { userId: user.id, device: { not: null } },
     orderBy: { timestamp: "desc" },
     select: { timestamp: true, device: true },
   });
