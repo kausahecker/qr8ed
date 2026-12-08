@@ -49,6 +49,7 @@ export async function GET() {
                 name: latestScrobble.track,
                 artist: latestScrobble.artist,
                 album: latestScrobble.album,
+                image: latestScrobble.image,
                 app: latestScrobble.app,
                 device: latestScrobble.device,
               },
@@ -57,6 +58,8 @@ export async function GET() {
               lastPlayed: {
                 name: latestScrobble.track,
                 artist: latestScrobble.artist,
+                album: latestScrobble.album,
+                image: latestScrobble.image,
               },
             }),
       };
