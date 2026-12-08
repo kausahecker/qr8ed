@@ -85,6 +85,10 @@ export default function NowPlayingSidebar() {
   const [isMuted, setIsMuted] = useState(false);
   const [prevVolume, setPrevVolume] = useState(100);
   const positionTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [seekDragging, setSeekDragging] = useState(false);
+  const [volDragging, setVolDragging] = useState(false);
+  const seekRef = useRef<HTMLDivElement>(null);
+  const volRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const check = () => setIsDesktop(!!window.deviceConnector);
@@ -200,10 +204,7 @@ export default function NowPlayingSidebar() {
     if (action !== "volume") setTimeout(fetchActivity, 1500);
   }, [fetchActivity]);
 
-  const handleSeek = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    if (duration <= 0) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  const commitSeek = useCallback((pct: number) => {
     const newPos = pct * duration;
     setPosition(newPos);
     if (window.deviceConnector?.mediaSeek) {
@@ -217,14 +218,69 @@ export default function NowPlayingSidebar() {
     }
   }, [duration]);
 
-  const handleVolumeChange = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
+  const handleSeekDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    if (duration <= 0) return;
+    e.preventDefault();
+    setSeekDragging(true);
+    const rect = seekRef.current!.getBoundingClientRect();
     const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    setPosition(pct * duration);
+  }, [duration]);
+
+  useEffect(() => {
+    if (!seekDragging) return;
+    const onMove = (e: MouseEvent) => {
+      const rect = seekRef.current?.getBoundingClientRect();
+      if (!rect || duration <= 0) return;
+      const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      setPosition(pct * duration);
+    };
+    const onUp = (e: MouseEvent) => {
+      setSeekDragging(false);
+      const rect = seekRef.current?.getBoundingClientRect();
+      if (!rect || duration <= 0) return;
+      const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      commitSeek(pct);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => { window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); };
+  }, [seekDragging, duration, commitSeek]);
+
+  const commitVolume = useCallback((pct: number) => {
     const newVol = Math.round(pct * 100);
     setVolume(newVol);
     setIsMuted(newVol === 0);
     sendCommand("volume", newVol);
   }, [sendCommand]);
+
+  const handleVolDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setVolDragging(true);
+    const rect = volRef.current!.getBoundingClientRect();
+    const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    setVolume(Math.round(pct * 100));
+  }, []);
+
+  useEffect(() => {
+    if (!volDragging) return;
+    const onMove = (e: MouseEvent) => {
+      const rect = volRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      setVolume(Math.round(pct * 100));
+    };
+    const onUp = (e: MouseEvent) => {
+      setVolDragging(false);
+      const rect = volRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      commitVolume(pct);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => { window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); };
+  }, [volDragging, commitVolume]);
 
   const toggleMute = useCallback(() => {
     if (isMuted) {
@@ -317,12 +373,19 @@ export default function NowPlayingSidebar() {
       {duration > 0 && (
         <div className="mt-2 group">
           <div
-            className="relative h-1 w-full rounded-full bg-white/[0.08] cursor-pointer"
-            onClick={handleSeek}
+            ref={seekRef}
+            className="relative h-3 w-full flex items-center cursor-pointer"
+            onMouseDown={handleSeekDown}
           >
+            <div className="relative h-1 w-full rounded-full bg-white/[0.08]">
+              <div
+                className="absolute inset-y-0 left-0 rounded-full bg-foreground/70 group-hover:bg-accent transition-colors"
+                style={{ width: `${progress * 100}%` }}
+              />
+            </div>
             <div
-              className="absolute inset-y-0 left-0 rounded-full bg-foreground/70 group-hover:bg-accent transition-colors"
-              style={{ width: `${progress * 100}%` }}
+              className="absolute h-2.5 w-2.5 rounded-full bg-foreground shadow-md opacity-0 group-hover:opacity-100 transition-opacity -translate-x-1/2 pointer-events-none"
+              style={{ left: `${progress * 100}%` }}
             />
           </div>
           <div className="flex justify-between mt-0.5">
@@ -359,7 +422,7 @@ export default function NowPlayingSidebar() {
       </div>
 
       {/* Volume */}
-      <div className="flex items-center gap-1.5 mt-1.5 px-1">
+      <div className="flex items-center gap-1.5 mt-1.5 px-1 group/vol">
         <button
           onClick={toggleMute}
           className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
@@ -367,12 +430,19 @@ export default function NowPlayingSidebar() {
           <VolumeIcon className="h-3 w-3" />
         </button>
         <div
-          className="relative h-1 flex-1 rounded-full bg-white/[0.08] cursor-pointer group"
-          onClick={handleVolumeChange}
+          ref={volRef}
+          className="relative h-3 flex-1 flex items-center cursor-pointer"
+          onMouseDown={handleVolDown}
         >
+          <div className="relative h-1 w-full rounded-full bg-white/[0.08]">
+            <div
+              className="absolute inset-y-0 left-0 rounded-full bg-foreground/50 group-hover/vol:bg-accent transition-colors"
+              style={{ width: `${volume}%` }}
+            />
+          </div>
           <div
-            className="absolute inset-y-0 left-0 rounded-full bg-foreground/50 group-hover:bg-accent transition-colors"
-            style={{ width: `${volume}%` }}
+            className="absolute h-2 w-2 rounded-full bg-foreground shadow-md opacity-0 group-hover/vol:opacity-100 transition-opacity -translate-x-1/2 pointer-events-none"
+            style={{ left: `${volume}%` }}
           />
         </div>
       </div>
