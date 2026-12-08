@@ -23,7 +23,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     redirect("/login");
   }
 
-  const activeTab = pathname === "/discover" ? "discover" : pathname === "/connections" ? "connections" : pathname === "/friends" ? "friends" : pathname === "/devices" ? "devices" : pathname === "/download" ? "download" : pathname === "/library" ? "library" : pathname === "/" ? "home" : "library";
+  const activeTab = pathname === "/discover" ? "discover" : pathname === "/connections" ? "connections" : pathname === "/friends" ? "friends" : pathname === "/chat" ? "chat" : pathname === "/devices" ? "devices" : pathname === "/download" ? "download" : pathname === "/library" ? "library" : pathname === "/" ? "home" : "library";
 
   return (
     <div className="flex flex-col h-screen overflow-hidden">
