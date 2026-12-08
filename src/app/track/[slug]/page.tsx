@@ -43,19 +43,11 @@ export default function TrackPage() {
 function AnnotatedLyrics({
   lyrics,
   annotations,
-  activeAnnotation,
-  onAnnotationClick,
 }: {
   lyrics: string;
   annotations: { body: string; referentText: string; votes: number }[];
-  activeAnnotation: number | null;
-  onAnnotationClick: (i: number) => void;
 }) {
   if (!annotations.length) return <>{lyrics}</>;
-
-  type Segment = { text: string; annotationIndex: number | null };
-  const segments: Segment[] = [];
-  let remaining = lyrics;
 
   const matches: { start: number; end: number; index: number }[] = [];
   annotations.forEach((ann, i) => {
@@ -67,7 +59,6 @@ function AnnotatedLyrics({
   });
   matches.sort((a, b) => a.start - b.start);
 
-  // Remove overlaps
   const cleaned: typeof matches = [];
   for (const m of matches) {
     if (cleaned.length === 0 || m.start >= cleaned[cleaned.length - 1].end) {
@@ -75,6 +66,8 @@ function AnnotatedLyrics({
     }
   }
 
+  type Segment = { text: string; annotationIndex: number | null };
+  const segments: Segment[] = [];
   let cursor = 0;
   for (const m of cleaned) {
     if (m.start > cursor) {
@@ -92,42 +85,47 @@ function AnnotatedLyrics({
       {segments.map((seg, i) => {
         if (seg.annotationIndex === null) return <span key={i}>{seg.text}</span>;
         const ann = annotations[seg.annotationIndex];
-        const isActive = activeAnnotation === seg.annotationIndex;
         return (
-          <span key={i} className="relative inline">
+          <span key={i} className="group/ann relative inline">
             <span
-              onClick={() => onAnnotationClick(seg.annotationIndex!)}
-              className="cursor-pointer border-b-2 transition-colors"
+              className="border-b-2 transition-colors cursor-help"
               style={{
-                borderColor: isActive ? "#b8a67e" : "rgba(184,166,126,0.3)",
-                backgroundColor: isActive ? "rgba(184,166,126,0.15)" : "transparent",
-                borderRadius: isActive ? "2px" : undefined,
+                borderColor: "rgba(184,166,126,0.3)",
+              }}
+              onMouseEnter={(e) => {
+                const el = e.currentTarget;
+                el.style.borderColor = "#b8a67e";
+                el.style.backgroundColor = "rgba(184,166,126,0.15)";
+                el.style.borderRadius = "2px";
+              }}
+              onMouseLeave={(e) => {
+                const el = e.currentTarget;
+                el.style.borderColor = "rgba(184,166,126,0.3)";
+                el.style.backgroundColor = "transparent";
+                el.style.borderRadius = "";
               }}
             >
               {seg.text}
             </span>
-            {isActive && (
-              <span
-                className="block mt-2 mb-3 rounded-xl px-4 py-3 text-sm leading-relaxed not-italic"
-                style={{
-                  backgroundColor: "#252118",
-                  border: "1px solid #3a3425",
-                  color: "#c4b896",
-                  whiteSpace: "normal",
-                }}
-                onClick={(e) => e.stopPropagation()}
-              >
-                <span className="block text-xs font-semibold uppercase tracking-widest mb-1.5" style={{ color: "#b8a67e" }}>
-                  Annotation
-                </span>
-                {ann.body.length > 400 ? ann.body.slice(0, 400) + "…" : ann.body}
-                {ann.votes > 0 && (
-                  <span className="block text-xs mt-2" style={{ color: "#6b6355" }}>
-                    {ann.votes} upvote{ann.votes !== 1 ? "s" : ""}
-                  </span>
-                )}
+            <span
+              className="pointer-events-none opacity-0 group-hover/ann:pointer-events-auto group-hover/ann:opacity-100 transition-opacity duration-200 absolute left-0 top-full z-50 mt-1 w-72 sm:w-80 rounded-xl px-4 py-3 text-sm leading-relaxed shadow-xl"
+              style={{
+                backgroundColor: "#252118",
+                border: "1px solid #3a3425",
+                color: "#c4b896",
+                whiteSpace: "normal",
+              }}
+            >
+              <span className="block text-xs font-semibold uppercase tracking-widest mb-1.5" style={{ color: "#b8a67e" }}>
+                Annotation
               </span>
-            )}
+              {ann.body.length > 400 ? ann.body.slice(0, 400) + "…" : ann.body}
+              {ann.votes > 0 && (
+                <span className="block text-xs mt-2" style={{ color: "#6b6355" }}>
+                  {ann.votes} upvote{ann.votes !== 1 ? "s" : ""}
+                </span>
+              )}
+            </span>
           </span>
         );
       })}
@@ -147,7 +145,6 @@ function TrackContent() {
   const [geniusLoading, setGeniusLoading] = useState(false);
   const [lyrics, setLyrics] = useState<string | null>(null);
   const [lyricsLoading, setLyricsLoading] = useState(false);
-  const [activeAnnotation, setActiveAnnotation] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<"details" | "connections">("details");
   const artColors = useImageColors(track?.image ?? track?.album?.image);
 
@@ -437,8 +434,6 @@ function TrackContent() {
                       <AnnotatedLyrics
                         lyrics={lyrics}
                         annotations={genius?.annotations ?? []}
-                        activeAnnotation={activeAnnotation}
-                        onAnnotationClick={(i) => setActiveAnnotation(activeAnnotation === i ? null : i)}
                       />
                     </div>
                     {track?.geniusUrl && (
