@@ -44,11 +44,11 @@ function AnnotatedText({ text, annotations }: { text: string; annotations: Annot
             </span>
             <span
               className="pointer-events-none opacity-0 group-hover/ann:pointer-events-auto group-hover/ann:opacity-100 transition-opacity duration-200 absolute left-0 top-full z-50 mt-1 w-72 sm:w-80 rounded-xl px-4 py-3 text-sm leading-relaxed shadow-xl"
-              style={{ backgroundColor: "#252118", border: "1px solid #3a3425", color: "#c4b896", whiteSpace: "normal" }}
+              style={{ backgroundColor: "#1a1510", border: "1px solid #3a3425", color: "#e8e0d0", whiteSpace: "normal" }}
             >
               <span className="block text-xs font-semibold uppercase tracking-widest mb-1.5" style={{ color: "#b8a67e" }}>Annotation</span>
               {ann.body.length > 400 ? ann.body.slice(0, 400) + "…" : ann.body}
-              {ann.votes > 0 && <span className="block text-xs mt-2" style={{ color: "#6b6355" }}>{ann.votes} upvote{ann.votes !== 1 ? "s" : ""}</span>}
+              {ann.votes > 0 && <span className="block text-xs mt-2" style={{ color: "#8a7d6a" }}>{ann.votes} upvote{ann.votes !== 1 ? "s" : ""}</span>}
             </span>
           </span>
         );
@@ -126,9 +126,9 @@ function AnnotatedLine({ text, annotations, isActive }: { text: string; annotati
             <span
               className="pointer-events-none opacity-0 group-hover/ann:pointer-events-auto group-hover/ann:opacity-100 transition-opacity duration-200 absolute left-0 top-full z-50 mt-1 w-72 sm:w-80 rounded-xl px-4 py-3 text-sm leading-relaxed shadow-xl"
               style={{
-                backgroundColor: "#252118",
+                backgroundColor: "#1a1510",
                 border: "1px solid #3a3425",
-                color: "#c4b896",
+                color: "#e8e0d0",
                 whiteSpace: "normal",
                 fontWeight: 400,
                 fontSize: "0.875rem",
