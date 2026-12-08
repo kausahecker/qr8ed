@@ -5,6 +5,7 @@ import { Music, Headphones, Speaker, Car, Smartphone, Radio, Monitor } from "luc
 import AppShell from "@/components/app-shell";
 import EntityLink from "@/components/entity-link";
 import SyncedLyrics from "@/components/synced-lyrics";
+import { useMediaSSE } from "@/lib/use-media-sse";
 
 type Annotation = { body: string; referentText: string; votes: number };
 type LyricsData = { plain: string | null; synced: string | null; geniusId: string | null; annotations: Annotation[] };
@@ -132,6 +133,7 @@ export default function Home() {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [pinnedId, setPinnedId] = useState<string | null>(null);
   const [audioDevice, setAudioDevice] = useState<string | null>(null);
+  const sseState = useMediaSSE();
 
   const fetchActivity = useCallback(() => {
     fetch("/api/scrobble/activity")
@@ -175,39 +177,23 @@ export default function Home() {
       return () => clearInterval(interval);
     }
 
-    // Web: subscribe to SSE for real-time media state
-    let es: EventSource | null = null;
-    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-
-    const connect = () => {
-      es = new EventSource("/api/media-stream?channel=state");
-      es.addEventListener("media-state", (e) => {
-        try {
-          const state = JSON.parse(e.data);
-          setAudioDevice(state.audioDevice ?? null);
-          // If we get a track from SSE that doesn't match current playing, refresh activity
-          if (state.track && state.playbackStatus === "playing") {
-            setPlaying((prev) => {
-              const current = prev[0];
-              if (current && current.track === state.track && current.artist === state.artist) return prev;
-              fetchActivity();
-              return prev;
-            });
-          }
-        } catch {}
-      });
-      es.onerror = () => {
-        es?.close();
-        reconnectTimer = setTimeout(connect, 3000);
-      };
-    };
-    connect();
-
-    return () => {
-      es?.close();
-      if (reconnectTimer) clearTimeout(reconnectTimer);
-    };
+    // Web: SSE handled by shared useMediaSSE hook below
   }, [fetchActivity]);
+
+  // Web: react to shared SSE media state
+  useEffect(() => {
+    const connector = (window as { deviceConnector?: unknown }).deviceConnector;
+    if (connector || !sseState) return;
+    setAudioDevice(sseState.audioDevice ?? null);
+    if (sseState.track && sseState.playbackStatus === "playing") {
+      setPlaying((prev) => {
+        const current = prev[0];
+        if (current && current.track === sseState.track && current.artist === sseState.artist) return prev;
+        fetchActivity();
+        return prev;
+      });
+    }
+  }, [sseState, fetchActivity]);
 
   const currentlyPlaying = playing.length > 0 ? playing[0] : null;
 

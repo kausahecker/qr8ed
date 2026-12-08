@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef, useCallback } from "react";
+import { useMediaSSE } from "@/lib/use-media-sse";
 
 type LrcLine = { time: number; text: string };
 type Annotation = { body: string; referentText: string; votes: number };
@@ -207,45 +208,30 @@ function usePlaybackPosition(trackName: string | null, artistName: string | null
     }
   }, [poll]);
 
-  // Web: subscribe to SSE for real-time position from desktop
+  // Web: use shared SSE media state for real-time position from desktop
+  const sseState = useMediaSSE();
+
   useEffect(() => {
-    if (typeof window === "undefined" || window.deviceConnector?.mediaTimestamp) return;
+    if (typeof window === "undefined" || (window as unknown as { deviceConnector?: { mediaTimestamp?: unknown } }).deviceConnector?.mediaTimestamp) return;
+    if (!sseState) return;
 
-    let es: EventSource | null = null;
-    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-
-    const connect = () => {
-      es = new EventSource("/api/media-stream?channel=state");
-
-      es.addEventListener("media-state", (e) => {
-        try {
-          const state = JSON.parse(e.data);
-          if (trackName && artistName && state.track && state.artist) {
-            const match = normalize(state.track).includes(normalize(trackName))
-              && normalize(state.artist).includes(normalize(artistName));
-            setIsCurrentTrack(match);
-            if (!match) return;
-          }
-          setPosition(state.position ?? 0);
-          setIsPlaying(state.playbackStatus === "playing");
-          lastPollPosition.current = state.position ?? 0;
-          lastPollTime.current = Date.now();
-        } catch {}
-      });
-
-      es.onerror = () => {
-        es?.close();
-        reconnectTimer = setTimeout(connect, 3000);
-      };
-    };
-
-    connect();
-
-    return () => {
-      es?.close();
-      if (reconnectTimer) clearTimeout(reconnectTimer);
-    };
-  }, [trackName, artistName]);
+    if (trackName && artistName && sseState.track && sseState.artist) {
+      const nt = normalize(trackName);
+      const na = normalize(artistName);
+      const st = normalize(sseState.track);
+      const sa = normalize(sseState.artist);
+      const match = (st.includes(nt) || nt.includes(st))
+        && (sa.includes(na) || na.includes(sa));
+      setIsCurrentTrack(match);
+      if (!match) return;
+    } else {
+      setIsCurrentTrack(true);
+    }
+    setPosition(sseState.position ?? 0);
+    setIsPlaying(sseState.playbackStatus === "playing");
+    lastPollPosition.current = sseState.position ?? 0;
+    lastPollTime.current = Date.now();
+  }, [sseState, trackName, artistName]);
 
   // Local timer to interpolate between updates for smooth scrolling
   useEffect(() => {

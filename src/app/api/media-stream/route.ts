@@ -1,8 +1,6 @@
 import { getAuthUser } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/db";
 
-export const dynamic = "force-dynamic";
-export const runtime = "nodejs";
 export const maxDuration = 60;
 
 export async function GET(request: Request) {

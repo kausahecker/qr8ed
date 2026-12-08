@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { Music, Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Volume1 } from "lucide-react";
 import EntityLink from "@/components/entity-link";
+import { useMediaSSE } from "@/lib/use-media-sse";
 
 type PlayingSession = {
   track: string;
@@ -176,44 +177,21 @@ export default function NowPlayingSidebar() {
     return () => clearInterval(interval);
   }, [seekDragging]);
 
-  // Web: subscribe to SSE stream for real-time media state from desktop
+  // Web: use shared SSE for real-time media state from desktop
+  const sseState = useMediaSSE();
+
   useEffect(() => {
-    if (window.deviceConnector) return;
-    let es: EventSource | null = null;
-    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-
-    const connect = () => {
-      es = new EventSource("/api/media-stream?channel=state");
-
-      es.addEventListener("media-state", (e) => {
-        try {
-          const state = JSON.parse(e.data);
-          setRemoteState(state);
-          setIsPlaying(state.playbackStatus === "playing");
-          if (!seekDragging) setPosition(state.position ?? 0);
-          setDuration(state.duration ?? 0);
-          setAudioDevice(state.audioDevice ?? null);
-          if (state.volume != null && !volDragging) {
-            setVolume(Math.round(state.volume));
-            setIsMuted(state.volume === 0);
-          }
-        } catch {}
-      });
-
-      es.onerror = () => {
-        es?.close();
-        // Reconnect after 3s on error
-        reconnectTimer = setTimeout(connect, 3000);
-      };
-    };
-
-    connect();
-
-    return () => {
-      es?.close();
-      if (reconnectTimer) clearTimeout(reconnectTimer);
-    };
-  }, [seekDragging, volDragging]);
+    if (window.deviceConnector || !sseState) return;
+    setRemoteState(sseState);
+    setIsPlaying(sseState.playbackStatus === "playing");
+    if (!seekDragging) setPosition(sseState.position ?? 0);
+    setDuration(sseState.duration ?? 0);
+    setAudioDevice(sseState.audioDevice ?? null);
+    if (sseState.volume != null && !volDragging) {
+      setVolume(Math.round(sseState.volume));
+      setIsMuted(sseState.volume === 0);
+    }
+  }, [sseState, seekDragging, volDragging]);
 
   // Tick position forward when playing (only when no native timestamp polling)
   useEffect(() => {

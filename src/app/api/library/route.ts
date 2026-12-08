@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-helpers";
 
-export const dynamic = "force-dynamic";
-
 export async function GET() {
   const user = await getAuthUser();
   if (!user) {
