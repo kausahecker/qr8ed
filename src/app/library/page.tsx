@@ -151,11 +151,14 @@ export default function LibraryPage() {
                 <Link href={p.spotifyId && !p.spotifyId.startsWith("local_") ? `/playlist/${p.spotifyId}` : `/playlist/${p.id}?source=${p.source || "custom"}`}>
                   <div className="relative aspect-square overflow-hidden rounded-xl bg-surface ring-1 ring-border transition-all duration-200 group-hover:ring-accent/30 group-hover:shadow-lg group-hover:shadow-accent/5">
                     {p.image ? (
-                      <img
-                        src={p.image}
-                        alt=""
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                      />
+                      <>
+                        <img src={p.image} alt="" className="absolute inset-0 h-full w-full object-cover scale-110 blur-2xl saturate-150 opacity-80" />
+                        <img
+                          src={p.image}
+                          alt=""
+                          className="relative h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                      </>
                     ) : (
                       <div className="flex h-full w-full items-center justify-center bg-surface text-muted">
                         <Music className="h-10 w-10 opacity-40" />

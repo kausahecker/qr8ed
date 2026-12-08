@@ -320,9 +320,12 @@ export default function PlaylistContent() {
               <div className="relative flex flex-col sm:flex-row items-center sm:items-end gap-6 p-6 sm:p-8 pb-6">
                 {/* Album cover */}
                 <div className="shrink-0 relative group/img">
-                  <div className="h-40 w-40 sm:h-52 sm:w-52 rounded-xl overflow-hidden shadow-2xl ring-1 ring-white/[0.08]">
+                  <div className="h-40 w-40 sm:h-52 sm:w-52 rounded-xl overflow-hidden shadow-2xl ring-1 ring-white/[0.08] relative">
                     {playlist.image ? (
-                      <img src={playlist.image} alt="" className="h-full w-full object-cover" />
+                      <>
+                        <img src={playlist.image} alt="" className="absolute inset-0 h-full w-full object-cover scale-110 blur-2xl saturate-150 opacity-80" />
+                        <img src={playlist.image} alt="" className="relative h-full w-full object-cover" />
+                      </>
                     ) : (
                       <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-surface via-surface to-accent/10">
                         <Music className="h-16 w-16 text-muted" />
