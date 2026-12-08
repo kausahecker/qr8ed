@@ -375,18 +375,82 @@ export async function getGeniusArtist(artistId: number): Promise<{
 export async function getGeniusLyrics(geniusUrl: string): Promise<string | null> {
   try {
     const res = await fetch(geniusUrl, {
-      headers: { "User-Agent": "Mozilla/5.0 (compatible; qr8ed/1.0)" },
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+      },
     });
     if (!res.ok) return null;
     const html = await res.text();
 
-    const containerMatch = html.match(/data-lyrics-container="true"[^>]*>([\s\S]*?)(?=<div class="(?:RightSidebar|SongPage))/);
-    if (!containerMatch) {
-      const fallback = html.match(/<div class="Lyrics__Container[^"]*"[^>]*>([\s\S]*?)<\/div>\s*(?:<div class="Lyrics__Footer|<div class="RightSidebar)/);
-      if (!fallback) return null;
-      return cleanLyricsHtml(fallback[1]);
+    // Genius splits lyrics across multiple data-lyrics-container divs
+    const containers: string[] = [];
+    const re = /data-lyrics-container="true"[^>]*>([\s\S]*?)<\/div>/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(html)) !== null) {
+      containers.push(m[1]);
     }
-    return cleanLyricsHtml(containerMatch[1]);
+    if (containers.length > 0) {
+      return cleanLyricsHtml(containers.join("\n"));
+    }
+
+    // Legacy fallback for older Genius HTML
+    const fallback = html.match(/<div class="Lyrics__Container[^"]*"[^>]*>([\s\S]*?)<\/div>\s*(?:<div class="Lyrics__Footer|<div class="RightSidebar)/);
+    if (fallback) return cleanLyricsHtml(fallback[1]);
+
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function getGoogleLyrics(track: string, artist: string): Promise<string | null> {
+  try {
+    const query = `${track} ${artist} lyrics`;
+    const res = await fetch(
+      `https://www.google.com/search?q=${encodeURIComponent(query)}`,
+      {
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        },
+      }
+    );
+    if (!res.ok) return null;
+    const html = await res.text();
+
+    // Google shows lyrics in a div with data-lyricid or in spans within lyrics card
+    const lyricsMatch = html.match(
+      /<div[^>]*data-lyricid[^>]*>([\s\S]*?)<\/div>/
+    );
+    if (lyricsMatch) {
+      return cleanLyricsHtml(lyricsMatch[1]);
+    }
+
+    // Google also puts lyrics in jscontroller="MjVLYe" containers
+    const jsMatch = html.match(
+      /jscontroller="MjVLYe"[^>]*>([\s\S]*?)<\/div>\s*<\/div>\s*<\/div>/
+    );
+    if (jsMatch) {
+      return cleanLyricsHtml(jsMatch[1]);
+    }
+
+    // Try extracting from the lyrics knowledge panel spans
+    const spanMatches: string[] = [];
+    const spanRe =
+      /<span class="[^"]*"[^>]*jsname="[^"]*"[^>]*>([\s\S]*?)<\/span>/g;
+    let sm: RegExpExecArray | null;
+    while ((sm = spanRe.exec(html)) !== null) {
+      const text = sm[1].replace(/<[^>]+>/g, "").trim();
+      if (text.length > 0) spanMatches.push(text);
+    }
+    // Google lyrics sections usually have many spans with individual lines
+    if (spanMatches.length > 10) {
+      const lyrics = spanMatches.join("\n");
+      if (lyrics.length > 100) return lyrics;
+    }
+
+    return null;
   } catch {
     return null;
   }

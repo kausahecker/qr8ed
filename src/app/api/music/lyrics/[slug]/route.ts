@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getGeniusLyrics } from "@/lib/music-services";
+import { getGeniusLyrics, getGoogleLyrics } from "@/lib/music-services";
 
 export async function GET(
   _request: Request,
@@ -10,13 +10,20 @@ export async function GET(
 
   const track = await prisma.track.findUnique({
     where: { slug },
-    select: { geniusUrl: true },
+    select: { name: true, geniusUrl: true, artist: { select: { name: true } } },
   });
 
-  if (!track?.geniusUrl) {
+  if (!track) {
     return NextResponse.json({ lyrics: null });
   }
 
-  const lyrics = await getGeniusLyrics(track.geniusUrl);
+  // Try Genius first
+  if (track.geniusUrl) {
+    const lyrics = await getGeniusLyrics(track.geniusUrl);
+    if (lyrics) return NextResponse.json({ lyrics });
+  }
+
+  // Fallback to Google lyrics
+  const lyrics = await getGoogleLyrics(track.name, track.artist.name);
   return NextResponse.json({ lyrics });
 }
