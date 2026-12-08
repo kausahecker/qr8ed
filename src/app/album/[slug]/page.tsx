@@ -253,7 +253,7 @@ function TrackCard({ track, albumImage, albumArtist, playing, onPlay }: {
   playing: boolean;
   onPlay: () => void;
 }) {
-  const image = track.image ?? albumImage;
+  const image = albumImage;
   const artist = track.artist ?? albumArtist;
   const hasPreview = !!track.previewUrl;
 
