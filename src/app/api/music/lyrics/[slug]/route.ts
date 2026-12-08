@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getGeniusLyrics, getGoogleLyrics } from "@/lib/music-services";
+import { getLrcLibLyrics, getGeniusLyrics, getGoogleLyrics } from "@/lib/music-services";
 
 export async function GET(
   _request: Request,
@@ -17,13 +17,17 @@ export async function GET(
     return NextResponse.json({ lyrics: null });
   }
 
-  // Try Genius first
+  // Try LRCLIB first (most reliable, free API)
+  const lrcLib = await getLrcLibLyrics(track.name, track.artist.name);
+  if (lrcLib) return NextResponse.json({ lyrics: lrcLib });
+
+  // Try Genius
   if (track.geniusUrl) {
-    const lyrics = await getGeniusLyrics(track.geniusUrl);
-    if (lyrics) return NextResponse.json({ lyrics });
+    const genius = await getGeniusLyrics(track.geniusUrl);
+    if (genius) return NextResponse.json({ lyrics: genius });
   }
 
   // Fallback to Google lyrics
-  const lyrics = await getGoogleLyrics(track.name, track.artist.name);
-  return NextResponse.json({ lyrics });
+  const google = await getGoogleLyrics(track.name, track.artist.name);
+  return NextResponse.json({ lyrics: google });
 }

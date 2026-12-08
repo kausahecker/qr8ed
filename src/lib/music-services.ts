@@ -372,6 +372,24 @@ export async function getGeniusArtist(artistId: number): Promise<{
 
 // --- Genius lyrics scraping ---
 
+export async function getLrcLibLyrics(track: string, artist: string): Promise<string | null> {
+  try {
+    const res = await fetch(
+      `https://lrclib.net/api/search?track_name=${encodeURIComponent(track)}&artist_name=${encodeURIComponent(artist)}`,
+      { headers: { "User-Agent": "qr8ed/1.0" } }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!Array.isArray(data) || data.length === 0) return null;
+    const best = data[0];
+    const plain = best.plainLyrics;
+    if (plain && typeof plain === "string" && plain.length > 20) return plain;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getGeniusLyrics(geniusUrl: string): Promise<string | null> {
   try {
     const res = await fetch(geniusUrl, {

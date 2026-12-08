@@ -75,7 +75,7 @@ export default function Home() {
   const [playing, setPlaying] = useState<ActivityEntry[]>([]);
   const [history, setHistory] = useState<ActivityEntry[]>([]);
   const [loading, setLoading] = useState(true);
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const fetchActivity = useCallback(() => {
     fetch("/api/scrobble/activity")
@@ -105,11 +105,11 @@ export default function Home() {
   const currentlyPlaying = playing.length > 0 ? playing[0] : null;
 
   // The "active" entry: hovered history item, or currently playing, or most recent history
-  const hoveredEntry = hoveredId
-    ? history.find((h) => h.id === hoveredId) ?? null
+  const selectedEntry = selectedId
+    ? history.find((h) => h.id === selectedId) ?? null
     : null;
-  const rawActive = hoveredEntry ?? currentlyPlaying ?? history[0] ?? null;
-  const isActivePlaying = !hoveredEntry && !!currentlyPlaying;
+  const rawActive = selectedEntry ?? currentlyPlaying ?? history[0] ?? null;
+  const isActivePlaying = !selectedEntry && !!currentlyPlaying;
 
   // If the active entry has no image, try to find it from a history entry for the same track
   const activeEntry = rawActive
@@ -138,18 +138,17 @@ export default function Home() {
         {/* Vertical album art timeline */}
         <div
           className="flex flex-col items-center gap-1.5 py-4 px-3 overflow-y-auto scrollbar-hide shrink-0 border-r border-border/30"
-          onMouseLeave={() => setHoveredId(null)}
         >
           {/* Currently playing indicator */}
           {currentlyPlaying && (
             <>
               <div
                 className="relative cursor-pointer"
-                onMouseEnter={() => setHoveredId(null)}
+                onClick={() => setSelectedId(null)}
               >
                 <div
                   className={`relative rounded-lg overflow-hidden ring-1 transition-all duration-300 ${
-                    !hoveredEntry
+                    !selectedEntry
                       ? "w-14 h-14 ring-[#1DB954]/50 shadow-lg shadow-[#1DB954]/10"
                       : "w-11 h-11 ring-border/40 opacity-50"
                   }`}
@@ -178,11 +177,11 @@ export default function Home() {
             <div
               key={h.id}
               className="relative cursor-pointer"
-              onMouseEnter={() => setHoveredId(h.id)}
+              onClick={() => setSelectedId(selectedId === h.id ? null : h.id)}
             >
               <div
                 className={`relative rounded-lg overflow-hidden ring-1 transition-all duration-300 ${
-                  hoveredId === h.id
+                  selectedId === h.id
                     ? "w-14 h-14 ring-accent/50 shadow-lg shadow-accent/10"
                     : "w-11 h-11 ring-border/30 opacity-60 hover:opacity-80"
                 }`}
