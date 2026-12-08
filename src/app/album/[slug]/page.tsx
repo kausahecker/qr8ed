@@ -159,12 +159,7 @@ function AlbumContent() {
           <div className="flex flex-col sm:flex-row gap-8 items-center sm:items-start mb-12">
             <AlbumSleeve image={album.image} spinning={!!playingTrack} />
 
-            <div className="flex-1 text-center sm:text-left sm:pt-4">
-              {/* Type stamp */}
-              <span className="inline-block rounded-sm border border-accent/40 bg-accent/10 px-2 py-0.5 text-[10px] font-bold tracking-widest text-accent uppercase mb-3">
-                {typeLabel}
-              </span>
-
+            <div className="flex-1 text-center sm:text-left sm:pt-4 sm:pl-8">
               <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-2">{album.name}</h1>
 
               <p className="text-lg text-muted-foreground">
