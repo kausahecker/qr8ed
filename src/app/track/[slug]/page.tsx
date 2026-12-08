@@ -6,7 +6,7 @@ import Link from "next/link";
 import AppShell from "@/components/app-shell";
 import ExternalLinksBar, { buildExternalLinks } from "@/components/external-links";
 import { useImageColors } from "@/lib/use-image-color";
-import { Music, Play, Pause, ExternalLink, Disc3, GitBranch, FileText } from "lucide-react";
+import { Music, Play, Pause, ExternalLink, Disc3, GitBranch, FileText, ListPlus, Check, Plus, X, Loader2 } from "lucide-react";
 import SyncedLyrics from "@/components/synced-lyrics";
 
 type TrackData = {
@@ -149,6 +149,76 @@ function TrackContent() {
   const [lyricsLoading, setLyricsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<"details" | "connections">("details");
   const artColors = useImageColors(track?.image ?? track?.album?.image);
+
+  const [showPlaylistPicker, setShowPlaylistPicker] = useState(false);
+  const [customPlaylists, setCustomPlaylists] = useState<{ id: string; name: string; image: string | null; source: string }[]>([]);
+  const [playlistsLoading, setPlaylistsLoading] = useState(false);
+  const [addingToPlaylist, setAddingToPlaylist] = useState<string | null>(null);
+  const [addedToPlaylist, setAddedToPlaylist] = useState<Set<string>>(new Set());
+  const [creatingNew, setCreatingNew] = useState(false);
+  const [newPlaylistName, setNewPlaylistName] = useState("");
+
+  const openPlaylistPicker = async () => {
+    setShowPlaylistPicker(true);
+    if (customPlaylists.length > 0) return;
+    setPlaylistsLoading(true);
+    try {
+      const res = await fetch("/api/library");
+      if (res.ok) {
+        const d = await res.json();
+        setCustomPlaylists(
+          (d.playlists ?? []).filter((p: { source: string }) => p.source === "custom")
+        );
+      }
+    } catch {}
+    setPlaylistsLoading(false);
+  };
+
+  const handleAddToPlaylist = async (playlistId: string) => {
+    if (!track || addingToPlaylist) return;
+    setAddingToPlaylist(playlistId);
+    try {
+      const res = await fetch(`/api/playlists/${playlistId}/tracks`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tracks: [{
+            trackName: track.name,
+            artist: track.artist.name,
+            album: track.album?.name,
+            image: track.image ?? track.album?.image,
+            duration: track.durationMs,
+            spotifyId: track.id,
+            url: track.spotifyUrl,
+          }],
+        }),
+      });
+      if (res.ok) {
+        setAddedToPlaylist((prev) => new Set(prev).add(playlistId));
+      }
+    } catch {}
+    setAddingToPlaylist(null);
+  };
+
+  const handleCreateAndAdd = async () => {
+    if (!newPlaylistName.trim() || !track) return;
+    setCreatingNew(true);
+    try {
+      const res = await fetch("/api/library", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newPlaylistName.trim() }),
+      });
+      if (res.ok) {
+        const d = await res.json();
+        const newPl = { id: d.playlist.id, name: d.playlist.name, image: null, source: "custom" };
+        setCustomPlaylists((prev) => [newPl, ...prev]);
+        await handleAddToPlaylist(newPl.id);
+        setNewPlaylistName("");
+      }
+    } catch {}
+    setCreatingNew(false);
+  };
 
   useEffect(() => {
     const trackName = searchParams.get("track");
@@ -365,10 +435,106 @@ function TrackContent() {
                 </button>
               )}
 
-              {/* External links as badges */}
-              <ExternalLinksBar links={externalLinks} className="mt-6" />
+              {/* Add to playlist + External links */}
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <button
+                  onClick={openPlaylistPicker}
+                  className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium ring-1 ring-border text-muted-foreground hover:text-foreground hover:bg-white/[0.04] transition-all"
+                >
+                  <ListPlus className="h-4 w-4" />
+                  Add to Playlist
+                </button>
+              </div>
+              <ExternalLinksBar links={externalLinks} className="mt-3" />
             </div>
           </div>
+
+          {/* === PLAYLIST PICKER MODAL === */}
+          {showPlaylistPicker && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center">
+              <div className="absolute inset-0 bg-black/70 backdrop-blur-md" onClick={() => setShowPlaylistPicker(false)} />
+              <div className="relative z-10 w-full max-w-sm mx-4 rounded-2xl bg-surface ring-1 ring-border shadow-2xl overflow-hidden">
+                <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+                  <div className="flex items-center gap-2">
+                    <ListPlus className="h-4 w-4 text-accent" />
+                    <h3 className="text-sm font-bold tracking-tight">Add to Playlist</h3>
+                  </div>
+                  <button onClick={() => setShowPlaylistPicker(false)} className="text-muted-foreground hover:text-foreground transition-colors p-1.5 rounded-lg hover:bg-white/[0.04]">
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {/* Create new playlist inline */}
+                <div className="px-4 pt-4 pb-2">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      placeholder="New playlist name..."
+                      value={newPlaylistName}
+                      onChange={(e) => setNewPlaylistName(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === "Enter") handleCreateAndAdd(); }}
+                      className="flex-1 rounded-xl bg-background py-2 px-3 text-sm text-foreground placeholder:text-muted ring-1 ring-border outline-none transition-all focus:ring-accent"
+                    />
+                    <button
+                      onClick={handleCreateAndAdd}
+                      disabled={!newPlaylistName.trim() || creatingNew}
+                      className="shrink-0 rounded-xl bg-accent px-3 py-2 text-sm font-medium text-white transition-all hover:opacity-90 disabled:opacity-30"
+                    >
+                      {creatingNew ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Playlist list */}
+                <div className="px-4 pb-4">
+                  {playlistsLoading && (
+                    <div className="flex justify-center py-8">
+                      <Loader2 className="h-5 w-5 animate-spin text-accent" />
+                    </div>
+                  )}
+                  {!playlistsLoading && customPlaylists.length === 0 && (
+                    <div className="flex flex-col items-center py-8 text-muted">
+                      <Music className="h-8 w-8 mb-2" />
+                      <p className="text-xs">No custom playlists yet</p>
+                      <p className="text-xs mt-1">Create one above</p>
+                    </div>
+                  )}
+                  {customPlaylists.length > 0 && (
+                    <div className="max-h-64 overflow-y-auto space-y-0.5 mt-2">
+                      {customPlaylists.map((pl) => {
+                        const added = addedToPlaylist.has(pl.id);
+                        const adding = addingToPlaylist === pl.id;
+                        return (
+                          <button
+                            key={pl.id}
+                            onClick={() => !added && handleAddToPlaylist(pl.id)}
+                            disabled={added || adding}
+                            className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-white/[0.03] transition-colors text-left disabled:opacity-60"
+                          >
+                            {pl.image ? (
+                              <img src={pl.image} alt="" className="h-10 w-10 rounded-lg shrink-0 ring-1 ring-white/[0.06] shadow-md object-cover" />
+                            ) : (
+                              <div className="h-10 w-10 rounded-lg shrink-0 bg-surface-hover flex items-center justify-center ring-1 ring-white/[0.06]">
+                                <Music className="h-4 w-4 text-muted" />
+                              </div>
+                            )}
+                            <span className="flex-1 truncate text-sm font-medium">{pl.name}</span>
+                            {adding ? (
+                              <Loader2 className="h-4 w-4 animate-spin text-accent shrink-0" />
+                            ) : added ? (
+                              <Check className="h-4 w-4 text-green-400 shrink-0" />
+                            ) : (
+                              <Plus className="h-4 w-4 text-muted shrink-0" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* === TAB BAR === */}
           {genius?.song && genius.song.relationships.length > 0 && (
