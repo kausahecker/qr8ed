@@ -94,11 +94,16 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "No playlist ID" }, { status: 400 });
   }
 
-  if (id) {
-    await prisma.playlist.deleteMany({ where: { userId: user.id, id } });
-  } else if (spotifyId) {
-    await prisma.playlist.deleteMany({ where: { userId: user.id, spotifyId } });
+  const playlist = id
+    ? await prisma.playlist.findFirst({ where: { userId: user.id, id } })
+    : await prisma.playlist.findFirst({ where: { userId: user.id, spotifyId: spotifyId! } });
+
+  if (!playlist) {
+    return NextResponse.json({ error: "Playlist not found in your library" }, { status: 404 });
   }
+
+  await prisma.playlistTrack.deleteMany({ where: { playlistId: playlist.id } });
+  await prisma.playlist.delete({ where: { id: playlist.id } });
 
   return NextResponse.json({ ok: true });
 }

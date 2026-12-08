@@ -109,13 +109,18 @@ export default function PlaylistContent() {
     setDeleting(true);
     try {
       const body = isCustomResolved ? { id } : { spotifyId: id };
-      await fetch("/api/library", {
+      const res = await fetch("/api/library", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Failed to delete");
+      }
       router.push("/library");
-    } catch {
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to delete playlist");
       setDeleting(false);
     }
   };

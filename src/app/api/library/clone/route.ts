@@ -106,6 +106,7 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "Not in your library" }, { status: 404 });
   }
 
+  await prisma.playlistTrack.deleteMany({ where: { playlistId: mine.id } });
   await prisma.playlist.delete({ where: { id: mine.id } });
 
   return NextResponse.json({ removed: true });
