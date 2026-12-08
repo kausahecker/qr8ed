@@ -67,6 +67,7 @@ export async function searchSpotifyTrack(
   artist: string
 ): Promise<{
   id: string | null;
+  name: string | null;
   url: string | null;
   previewUrl: string | null;
   image: string | null;
@@ -82,10 +83,10 @@ export async function searchSpotifyTrack(
   artists: { id: string; name: string; url: string }[];
   durationMs: number | null;
 }> {
-  const empty = { id: null, url: null, previewUrl: null, image: null, albumId: null, albumUrl: null, albumName: null, albumImage: null, albumReleaseDate: null, albumTotalTracks: null, artistId: null, artistUrl: null, artistImage: null, artists: [], durationMs: null };
+  const empty = { id: null, name: null, url: null, previewUrl: null, image: null, albumId: null, albumUrl: null, albumName: null, albumImage: null, albumReleaseDate: null, albumTotalTracks: null, artistId: null, artistUrl: null, artistImage: null, artists: [], durationMs: null };
   const q = encodeURIComponent(`track:${track} artist:${artist}`);
   const data = (await spotifyFetch(`/search?q=${q}&type=track&limit=1`)) as {
-    tracks?: { items?: { id: string; external_urls: { spotify: string }; preview_url: string | null; duration_ms: number; album: { id: string; external_urls: { spotify: string }; name: string; images: { url: string; width: number }[]; release_date: string; total_tracks: number }; artists: { id: string; name: string; external_urls: { spotify: string }; images?: { url: string; width: number }[] }[] }[] };
+    tracks?: { items?: { id: string; name: string; external_urls: { spotify: string }; preview_url: string | null; duration_ms: number; album: { id: string; external_urls: { spotify: string }; name: string; images: { url: string; width: number }[]; release_date: string; total_tracks: number }; artists: { id: string; name: string; external_urls: { spotify: string }; images?: { url: string; width: number }[] }[] }[] };
   } | null;
   const t = data?.tracks?.items?.[0];
   if (!t) return empty;
@@ -94,6 +95,7 @@ export async function searchSpotifyTrack(
   const artists = t.artists ?? [];
   return {
     id: t.id,
+    name: t.name ?? null,
     url: t.external_urls?.spotify ?? null,
     previewUrl: t.preview_url ?? null,
     image: bestAlbumImage,

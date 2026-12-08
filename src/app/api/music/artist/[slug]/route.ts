@@ -10,6 +10,8 @@ import {
   getDeezerArtistAlbums,
   getDeezerAlbum,
   searchDeezer,
+  searchItunes,
+  searchGenius,
   makeTrackSlug,
   makeAlbumSlug,
 } from "@/lib/music-services";
@@ -112,6 +114,23 @@ export async function GET(
           Object.assign(artist, updates);
         }
       }
+    }
+  }
+
+  // --- 2b. Backfill iTunes + Genius artist URLs ---
+  if (!artist.itunesUrl || !artist.geniusUrl) {
+    const [itunes, genius] = await Promise.all([
+      !artist.itunesUrl ? searchItunes(artist.name, artist.name) : Promise.resolve({ artworkUrl: null, trackViewUrl: null, collectionId: null, collectionViewUrl: null, artistId: null, artistViewUrl: null }),
+      !artist.geniusUrl ? searchGenius(artist.name, artist.name) : Promise.resolve({ id: null, url: null, artistId: null, artistUrl: null }),
+    ]);
+    const artistUpdates: Record<string, string> = {};
+    if (!artist.itunesUrl && itunes.artistViewUrl) artistUpdates.itunesUrl = itunes.artistViewUrl;
+    if (!artist.itunesId && itunes.artistId) artistUpdates.itunesId = String(itunes.artistId);
+    if (!artist.geniusUrl && genius.artistUrl) artistUpdates.geniusUrl = genius.artistUrl;
+    if (!artist.geniusId && genius.artistId) artistUpdates.geniusId = String(genius.artistId);
+    if (Object.keys(artistUpdates).length > 0) {
+      await prisma.artist.update({ where: { id: artist.id }, data: artistUpdates }).catch(() => {});
+      Object.assign(artist, artistUpdates);
     }
   }
 

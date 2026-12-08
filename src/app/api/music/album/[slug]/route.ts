@@ -60,12 +60,22 @@ export async function GET(
     }
   }
 
-  // --- 2. iTunes fallback for artwork ---
-  if (!album.image) {
-    const itunes = await searchItunes(album.name, album.artist.name);
-    if (itunes.artworkUrl) {
-      await prisma.album.update({ where: { id: album.id }, data: { image: itunes.artworkUrl } }).catch(() => {});
-      (album as typeof album & { image: string }).image = itunes.artworkUrl;
+  // --- 2. Backfill missing sources (iTunes, Deezer) ---
+  const albumMissingSources = !album.itunesUrl || !album.deezerUrl;
+  if (albumMissingSources || !album.image) {
+    const [itunes, deezerSearch] = await Promise.all([
+      (!album.itunesUrl || !album.image) ? searchItunes(album.name, album.artist.name) : Promise.resolve({ artworkUrl: null, trackViewUrl: null, collectionViewUrl: null, artistViewUrl: null, collectionId: null, artistId: null }),
+      !album.deezerUrl ? searchDeezer(album.name, album.artist.name) : Promise.resolve({ id: null, previewUrl: null, artistId: null, albumId: null, albumCover: null, link: null, artistLink: null, albumLink: null }),
+    ]);
+    const albumUpdates: Record<string, string> = {};
+    if (!album.image && itunes.artworkUrl) albumUpdates.image = itunes.artworkUrl;
+    if (!album.itunesUrl && itunes.collectionViewUrl) albumUpdates.itunesUrl = itunes.collectionViewUrl;
+    if (!album.itunesId && itunes.collectionId) albumUpdates.itunesId = String(itunes.collectionId);
+    if (!album.deezerUrl && deezerSearch.albumLink) albumUpdates.deezerUrl = deezerSearch.albumLink;
+    if (!album.deezerIdExt && deezerSearch.albumId) albumUpdates.deezerIdExt = String(deezerSearch.albumId);
+    if (Object.keys(albumUpdates).length > 0) {
+      await prisma.album.update({ where: { id: album.id }, data: albumUpdates }).catch(() => {});
+      Object.assign(album, albumUpdates);
     }
   }
 
