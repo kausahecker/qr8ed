@@ -241,7 +241,7 @@ export default function SyncedLyrics({
   const lines = parseLrc(syncedLyrics);
   const { position, isPlaying, isCurrentTrack } = usePlaybackPosition(trackName, artistName);
   const containerRef = useRef<HTMLDivElement>(null);
-  const activeLineRef = useRef<HTMLDivElement>(null);
+  const activeLineRef = useRef<HTMLSpanElement>(null);
   const [userScrolled, setUserScrolled] = useState(false);
   const scrollTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -281,30 +281,32 @@ export default function SyncedLyrics({
     <div
       ref={containerRef}
       onScroll={handleScroll}
-      className="relative max-h-[60vh] overflow-y-auto overflow-x-hidden font-sans text-sm leading-relaxed scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent"
-      style={{ scrollBehavior: "smooth" }}
+      className="relative max-h-[60vh] overflow-y-auto overflow-x-hidden whitespace-pre-wrap font-sans text-sm leading-relaxed scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent"
+      style={{ scrollBehavior: "smooth", color: "#d4cfc0" }}
     >
       {lines.map((line, i) => {
         const isActive = i === currentIndex;
         const isPast = i < currentIndex;
 
         return (
-          <div
-            key={i}
-            ref={isActive ? activeLineRef : undefined}
-            className="transition-colors duration-300 ease-out"
-            style={{
-              color: isActive ? "#ffffff" : isPast ? "#6b6355" : "#d4cfc0",
-              fontWeight: isActive ? 600 : 400,
-              opacity: isActive ? 1 : isPast ? 0.5 : 0.7,
-            }}
-          >
-            {annotations?.length ? (
-              <AnnotatedLine text={line.text} annotations={annotations} isActive={isActive} />
-            ) : (
-              line.text
-            )}
-          </div>
+          <span key={i}>
+            <span
+              ref={isActive ? activeLineRef : undefined}
+              className="transition-colors duration-300 ease-out"
+              style={{
+                color: isActive ? "#ffffff" : isPast ? "#6b6355" : "#d4cfc0",
+                fontWeight: isActive ? 600 : 400,
+                opacity: isActive ? 1 : isPast ? 0.5 : 0.7,
+              }}
+            >
+              {annotations?.length ? (
+                <AnnotatedLine text={line.text} annotations={annotations} isActive={isActive} />
+              ) : (
+                line.text
+              )}
+            </span>
+            {i < lines.length - 1 ? "\n" : ""}
+          </span>
         );
       })}
     </div>
