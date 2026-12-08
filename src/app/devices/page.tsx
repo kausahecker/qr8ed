@@ -270,14 +270,16 @@ export default function DevicesPage() {
               Bluetooth audio devices that qr8ed tracks your listening on
             </p>
           </div>
-          <button
-            onClick={scanDevices}
-            disabled={scanning}
-            className="flex items-center gap-2 rounded-lg ring-1 ring-accent/30 px-3 py-2 text-[12px] font-medium text-accent transition-colors hover:bg-accent/10 disabled:opacity-50"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${scanning ? "animate-spin" : ""}`} />
-            {scanning ? "Scanning…" : "Scan for Devices"}
-          </button>
+          {isDesktop && (
+            <button
+              onClick={scanDevices}
+              disabled={scanning}
+              className="flex items-center gap-2 rounded-lg ring-1 ring-accent/30 px-3 py-2 text-[12px] font-medium text-accent transition-colors hover:bg-accent/10 disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${scanning ? "animate-spin" : ""}`} />
+              {scanning ? "Scanning…" : "Scan for Devices"}
+            </button>
+          )}
         </div>
 
         {loading ? (
@@ -294,7 +296,7 @@ export default function DevicesPage() {
             <p className="text-xs text-muted-foreground max-w-xs mb-4">
               {isDesktop
                 ? "Click \"Scan for Devices\" to detect paired Bluetooth audio devices on this computer."
-                : "Open qr8ed on the desktop app to scan for Bluetooth audio devices."}
+                : "Scan for devices from the desktop app — once added, you can manage them here on the web too."}
             </p>
             {isDesktop && (
               <button

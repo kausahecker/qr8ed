@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
-import { Music } from "lucide-react";
+import { Music, Headphones, Speaker, Car, Smartphone, Radio } from "lucide-react";
 import AppShell from "@/components/app-shell";
 import EntityLink from "@/components/entity-link";
 import SyncedLyrics from "@/components/synced-lyrics";
@@ -100,6 +100,19 @@ const SOURCE_LABELS: Record<string, string> = {
 
 function sourceLabel(source: string) {
   return SOURCE_LABELS[source] ?? source;
+}
+
+function DeviceIcon({ name, className }: { name: string; className?: string }) {
+  const cn = className ?? "h-3 w-3";
+  const lower = name.toLowerCase();
+  if (lower.includes("buds") || lower.includes("earbud") || lower.includes("airpod") || lower.includes("headphone") || lower.includes("hesh") || lower.includes("anc"))
+    return <Headphones className={cn} />;
+  if (lower.includes("speaker") || lower.includes("flip") || lower.includes("jbl") || lower.includes("sonos") || lower.includes("echo") || lower.includes("move"))
+    return <Speaker className={cn} />;
+  if (lower.includes("car")) return <Car className={cn} />;
+  if (lower.includes("phone") || lower.includes("oneplus") || lower.includes("samsung") || lower.includes("pixel"))
+    return <Smartphone className={cn} />;
+  return <Radio className={cn} />;
 }
 
 function timeAgo(ts: string) {
@@ -226,9 +239,10 @@ export default function Home() {
           {history.map((h) => (
             <div
               key={h.id}
-              className="relative cursor-pointer"
+              className="relative cursor-pointer group"
               onMouseEnter={() => { if (!pinnedId) setHoveredId(h.id); }}
               onClick={() => setPinnedId(pinnedId === h.id ? null : h.id)}
+              title={h.device ? `${h.track} — ${h.device}` : h.track}
             >
               <div
                 className={`relative rounded-lg overflow-hidden ring-1 transition-all duration-300 ${
@@ -245,7 +259,12 @@ export default function Home() {
                   </div>
                 )}
               </div>
-              {pinnedId === h.id && (
+              {h.device && (
+                <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-surface ring-1 ring-border/50 text-muted-foreground">
+                  <DeviceIcon name={h.device} className="h-2.5 w-2.5" />
+                </span>
+              )}
+              {pinnedId === h.id && !h.device && (
                 <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-accent" />
               )}
             </div>
@@ -313,7 +332,12 @@ export default function Home() {
                     {!activeEntry.app && activeEntry.source && (
                       <span>{sourceLabel(activeEntry.source)}</span>
                     )}
-                    {activeEntry.device && <span>{activeEntry.device}</span>}
+                    {activeEntry.device && (
+                      <span className="flex items-center gap-1">
+                        <DeviceIcon name={activeEntry.device} className="h-3 w-3" />
+                        {activeEntry.device}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>

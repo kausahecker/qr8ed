@@ -93,7 +93,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab }: Side
           <div className="mt-2" />
           {navItem("/friends", "friends", <Users className="h-4 w-4 shrink-0" />, "Friends")}
           {navItem("/connections", "connections", <Link2 className="h-4 w-4 shrink-0" />, "Connections")}
-          {isDesktop && navItem("/devices", "devices", <Bluetooth className="h-4 w-4 shrink-0" />, "Devices")}
+          {navItem("/devices", "devices", <Bluetooth className="h-4 w-4 shrink-0" />, "Devices")}
 
           {isDesktop ? (
             <button
