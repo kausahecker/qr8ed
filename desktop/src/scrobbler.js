@@ -10,7 +10,7 @@ try {
 }
 
 const POLL_INTERVAL = 5000;
-const COMMAND_POLL_INTERVAL = 1000;
+const COMMAND_POLL_INTERVAL = 5000; // Slower fallback — SSE is primary
 
 const APP_NAMES = {
   "spotify.exe": "Spotify",
@@ -54,6 +54,8 @@ class Scrobbler {
     this._timer = null;
     this._commandTimer = null;
     this._monitor = null;
+    this._sseRequest = null;
+    this._sseReconnectTimer = null;
     this.deviceName = os.hostname();
   }
 
@@ -71,6 +73,7 @@ class Scrobbler {
     }
 
     this._poll();
+    this._connectSSE();
     this._pollCommandsLoop();
   }
 
@@ -87,6 +90,14 @@ class Scrobbler {
     if (this._monitor) {
       this._monitor.stop();
       this._monitor = null;
+    }
+    if (this._sseRequest) {
+      this._sseRequest.destroy();
+      this._sseRequest = null;
+    }
+    if (this._sseReconnectTimer) {
+      clearTimeout(this._sseReconnectTimer);
+      this._sseReconnectTimer = null;
     }
   }
 
@@ -238,6 +249,79 @@ class Scrobbler {
     } catch (e) {
       return { success: false, error: e.message };
     }
+  }
+
+  _connectSSE() {
+    if (!this.running || !this.token || !this.serverUrl) return;
+
+    const url = new URL(`${this.serverUrl}/api/media-stream?channel=commands`);
+    const mod = url.protocol === "https:" ? https : http;
+
+    const req = mod.request(
+      {
+        hostname: url.hostname,
+        port: url.port,
+        path: `${url.pathname}${url.search}`,
+        method: "GET",
+        headers: {
+          Cookie: `${this.cookieName}=${this.token}`,
+          Accept: "text/event-stream",
+          "Cache-Control": "no-cache",
+        },
+      },
+      (res) => {
+        if (res.statusCode !== 200) {
+          res.resume();
+          this._scheduleSSEReconnect();
+          return;
+        }
+
+        let buffer = "";
+        res.on("data", (chunk) => {
+          buffer += chunk.toString();
+          const parts = buffer.split("\n\n");
+          buffer = parts.pop() || "";
+          for (const part of parts) {
+            if (part.startsWith(":")) continue;
+            const eventMatch = part.match(/^event:\s*(.+)$/m);
+            const dataMatch = part.match(/^data:\s*(.+)$/m);
+            if (eventMatch?.[1] === "media-command" && dataMatch) {
+              try {
+                const cmd = JSON.parse(dataMatch[1]);
+                if (cmd.action === "volume" && cmd.value != null) {
+                  this.executeMediaControl(`volume:${cmd.value}`);
+                } else if (cmd.action === "seek" && cmd.value != null) {
+                  this.executeMediaControl(`seek:${cmd.value}`);
+                } else {
+                  this.executeMediaControl(cmd.action);
+                }
+              } catch {}
+            }
+          }
+        });
+
+        res.on("end", () => {
+          this._scheduleSSEReconnect();
+        });
+
+        res.on("error", () => {
+          this._scheduleSSEReconnect();
+        });
+      }
+    );
+
+    req.on("error", () => {
+      this._scheduleSSEReconnect();
+    });
+
+    req.end();
+    this._sseRequest = req;
+  }
+
+  _scheduleSSEReconnect() {
+    if (!this.running) return;
+    this._sseRequest = null;
+    this._sseReconnectTimer = setTimeout(() => this._connectSSE(), 5000);
   }
 
   _poll() {

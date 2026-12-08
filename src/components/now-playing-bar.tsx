@@ -176,33 +176,44 @@ export default function NowPlayingSidebar() {
     return () => clearInterval(interval);
   }, [seekDragging]);
 
-  // Web: poll remote media state from desktop app via API
+  // Web: subscribe to SSE stream for real-time media state from desktop
   useEffect(() => {
     if (window.deviceConnector) return;
-    const poll = () => {
-      fetch("/api/media-status")
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.state) {
-            setRemoteState(d.state);
-            setIsPlaying(d.state.playbackStatus === "playing");
-            setPosition(d.state.position ?? 0);
-            setDuration(d.state.duration ?? 0);
-            setAudioDevice(d.state.audioDevice ?? null);
-            if (d.state.volume != null) {
-              setVolume(Math.round(d.state.volume));
-              setIsMuted(d.state.volume === 0);
-            }
-          } else {
-            setRemoteState(null);
+    let es: EventSource | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const connect = () => {
+      es = new EventSource("/api/media-stream?channel=state");
+
+      es.addEventListener("media-state", (e) => {
+        try {
+          const state = JSON.parse(e.data);
+          setRemoteState(state);
+          setIsPlaying(state.playbackStatus === "playing");
+          if (!seekDragging) setPosition(state.position ?? 0);
+          setDuration(state.duration ?? 0);
+          setAudioDevice(state.audioDevice ?? null);
+          if (state.volume != null && !volDragging) {
+            setVolume(Math.round(state.volume));
+            setIsMuted(state.volume === 0);
           }
-        })
-        .catch(() => {});
+        } catch {}
+      });
+
+      es.onerror = () => {
+        es?.close();
+        // Reconnect after 3s on error
+        reconnectTimer = setTimeout(connect, 3000);
+      };
     };
-    poll();
-    const interval = setInterval(poll, 3000);
-    return () => clearInterval(interval);
-  }, []);
+
+    connect();
+
+    return () => {
+      es?.close();
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+    };
+  }, [seekDragging, volDragging]);
 
   // Tick position forward when playing (only when no native timestamp polling)
   useEffect(() => {

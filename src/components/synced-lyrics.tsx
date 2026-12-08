@@ -176,13 +176,10 @@ function usePlaybackPosition(trackName: string | null, artistName: string | null
 
   const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
+  // Desktop: poll native SMTC for precise timestamps
   const poll = useCallback(async () => {
     try {
-      // Only sync on desktop app (via native SMTC) — not on web
-      if (typeof window === "undefined" || !window.deviceConnector?.mediaTimestamp) {
-        setIsCurrentTrack(false);
-        return;
-      }
+      if (typeof window === "undefined" || !window.deviceConnector?.mediaTimestamp) return;
       const ts = await window.deviceConnector.mediaTimestamp();
       if (!ts?.isAvailable || !ts.timeline) {
         setIsCurrentTrack(false);
@@ -199,18 +196,58 @@ function usePlaybackPosition(trackName: string | null, artistName: string | null
       setIsPlaying(ts.playbackStatus === "playing");
       lastPollPosition.current = ts.timeline.position;
       lastPollTime.current = Date.now();
-    } catch {
-      // ignore
-    }
+    } catch {}
   }, [trackName, artistName]);
 
   useEffect(() => {
-    poll();
-    const interval = setInterval(poll, 2000);
-    return () => clearInterval(interval);
+    if (window.deviceConnector?.mediaTimestamp) {
+      poll();
+      const interval = setInterval(poll, 2000);
+      return () => clearInterval(interval);
+    }
   }, [poll]);
 
-  // Local timer to interpolate between polls
+  // Web: subscribe to SSE for real-time position from desktop
+  useEffect(() => {
+    if (typeof window === "undefined" || window.deviceConnector?.mediaTimestamp) return;
+
+    let es: EventSource | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const connect = () => {
+      es = new EventSource("/api/media-stream?channel=state");
+
+      es.addEventListener("media-state", (e) => {
+        try {
+          const state = JSON.parse(e.data);
+          if (trackName && artistName && state.track && state.artist) {
+            const match = normalize(state.track).includes(normalize(trackName))
+              && normalize(state.artist).includes(normalize(artistName));
+            setIsCurrentTrack(match);
+            if (!match) return;
+          }
+          setPosition(state.position ?? 0);
+          setIsPlaying(state.playbackStatus === "playing");
+          lastPollPosition.current = state.position ?? 0;
+          lastPollTime.current = Date.now();
+        } catch {}
+      });
+
+      es.onerror = () => {
+        es?.close();
+        reconnectTimer = setTimeout(connect, 3000);
+      };
+    };
+
+    connect();
+
+    return () => {
+      es?.close();
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+    };
+  }, [trackName, artistName]);
+
+  // Local timer to interpolate between updates for smooth scrolling
   useEffect(() => {
     if (localTimer.current) clearInterval(localTimer.current);
     if (isPlaying && isCurrentTrack) {

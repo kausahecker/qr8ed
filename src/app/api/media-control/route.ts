@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-helpers";
+import { publishCommand } from "@/lib/media-events";
 
-// POST: send a media control command (stored for desktop to pick up)
+// POST: send a media control command
 export async function POST(request: NextRequest) {
   const user = await getAuthUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -13,6 +14,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });
   }
 
+  // Push to SSE subscribers (desktop) instantly
+  publishCommand(user.id, { action, value: body?.value, ts: Date.now() });
+
+  // Persist to DB as fallback for desktop polling
   let cmd = `${action}:${Date.now()}`;
   if (action === "volume" && body?.value != null) {
     cmd = `volume:${body.value}:${Date.now()}`;

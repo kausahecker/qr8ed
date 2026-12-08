@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-helpers";
+import { publishState } from "@/lib/media-events";
 
 // POST: Windows app pushes its current playback state
 export async function POST(request: NextRequest) {
@@ -25,6 +26,10 @@ export async function POST(request: NextRequest) {
     ts: Date.now(),
   };
 
+  // Push to SSE subscribers instantly
+  publishState(user.id, state);
+
+  // Persist to DB as fallback for new connections
   await prisma.user.update({
     where: { id: user.id },
     data: { mediaState: JSON.stringify(state) },
