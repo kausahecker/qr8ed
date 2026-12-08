@@ -10,6 +10,7 @@ try {
 }
 
 const POLL_INTERVAL = 5000;
+const COMMAND_POLL_INTERVAL = 1000;
 
 const APP_NAMES = {
   "spotify.exe": "Spotify",
@@ -49,6 +50,7 @@ class Scrobbler {
     this.onTrackChange = null;
     this.onStatusUpdate = null;
     this._timer = null;
+    this._commandTimer = null;
     this._monitor = null;
     this.deviceName = os.hostname();
   }
@@ -67,6 +69,7 @@ class Scrobbler {
     }
 
     this._poll();
+    this._pollCommandsLoop();
   }
 
   stop() {
@@ -74,6 +77,10 @@ class Scrobbler {
     if (this._timer) {
       clearTimeout(this._timer);
       this._timer = null;
+    }
+    if (this._commandTimer) {
+      clearTimeout(this._commandTimer);
+      this._commandTimer = null;
     }
     if (this._monitor) {
       this._monitor.stop();
@@ -238,10 +245,17 @@ class Scrobbler {
       if (smtc) {
         this._updateFromSmtc();
       }
-      this._pollCommands();
     }
 
     this._timer = setTimeout(() => this._poll(), POLL_INTERVAL);
+  }
+
+  _pollCommandsLoop() {
+    if (!this.running) return;
+    if (this.token) {
+      this._pollCommands();
+    }
+    this._commandTimer = setTimeout(() => this._pollCommandsLoop(), COMMAND_POLL_INTERVAL);
   }
 
   _sendScrobble(info) {
