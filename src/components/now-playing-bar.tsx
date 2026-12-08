@@ -47,6 +47,7 @@ type RemoteMediaState = {
   volume: number | null;
   controls: Record<string, boolean> | null;
   app: string | null;
+  audioDevice: string | null;
   ts: number;
 };
 
@@ -61,6 +62,7 @@ declare global {
       mediaSeek: (pos: number) => Promise<{ success: boolean }>;
       mediaVolume?: (level: number) => Promise<{ success: boolean }>;
       getVolume?: () => Promise<number | null>;
+      getActiveAudioDevice?: () => Promise<{ name: string; isBluetooth: boolean; deviceType: string } | null>;
       platform: string;
     };
   }
@@ -85,6 +87,7 @@ export default function NowPlayingSidebar() {
   const [isMuted, setIsMuted] = useState(false);
   const [prevVolume, setPrevVolume] = useState(100);
   const positionTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [audioDevice, setAudioDevice] = useState<string | null>(null);
   const [seekDragging, setSeekDragging] = useState(false);
   const [volDragging, setVolDragging] = useState(false);
   const seekRef = useRef<HTMLDivElement>(null);
@@ -114,12 +117,15 @@ export default function NowPlayingSidebar() {
   useEffect(() => {
     if (!window.deviceConnector) return;
     const poll = async () => {
-      const [sessions, status, vol] = await Promise.all([
+      const [sessions, status, vol, audioDev] = await Promise.all([
         window.deviceConnector!.getScrobblerStatus(),
         window.deviceConnector!.mediaStatus?.() ?? null,
         window.deviceConnector!.getVolume?.() ?? null,
+        window.deviceConnector!.getActiveAudioDevice?.() ?? null,
       ]);
       setDesktopSessions(sessions.sessions ?? []);
+      const audioDevName = audioDev?.isBluetooth ? audioDev.name : null;
+      setAudioDevice(audioDevName);
       if (status) {
         setMediaStatus(status);
         setIsPlaying(status.playbackStatus === "playing");
@@ -127,7 +133,6 @@ export default function NowPlayingSidebar() {
           setDuration(status.timeline.endTime);
           if (!seekDragging) setPosition(status.timeline.position);
         }
-        // Push state to server so the web version can display it
         fetch("/api/media-status", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -142,6 +147,7 @@ export default function NowPlayingSidebar() {
             volume: vol != null ? Math.round(vol) : null,
             controls: status.controls,
             app: status.app,
+            audioDevice: audioDevName,
           }),
         }).catch(() => {});
       }
@@ -182,6 +188,7 @@ export default function NowPlayingSidebar() {
             setIsPlaying(d.state.playbackStatus === "playing");
             setPosition(d.state.position ?? 0);
             setDuration(d.state.duration ?? 0);
+            setAudioDevice(d.state.audioDevice ?? null);
             if (d.state.volume != null) {
               setVolume(Math.round(d.state.volume));
               setIsMuted(d.state.volume === 0);
@@ -484,10 +491,11 @@ export default function NowPlayingSidebar() {
         </div>
       </div>
 
-      {/* Source */}
-      <p className="text-center text-[9px] text-muted/40 mt-1 font-mono">
+      {/* Source & audio device */}
+      <p className="text-center text-[9px] text-muted/40 mt-1 font-mono truncate">
         {current.app ?? current.device ?? ""}
-        {!isDesktop && remoteState ? " · via desktop" : !isDesktop ? " · via desktop" : ""}
+        {audioDevice ? ` · ${audioDevice}` : isDesktop ? " · This PC" : ""}
+        {!isDesktop && remoteState ? " · via desktop" : ""}
       </p>
     </div>
   );

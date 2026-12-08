@@ -21,6 +21,7 @@ export async function POST(request: NextRequest) {
     volume: body.volume ?? null,
     controls: body.controls ?? null,
     app: body.app ?? null,
+    audioDevice: body.audioDevice ?? null,
     ts: Date.now(),
   };
 

@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { useState, useEffect } from "react";
-import { Home, Music, Library, Compass, Users, Link2, Download, ExternalLink, ChevronDown, Bluetooth } from "lucide-react";
+import { Home, Music, Library, Compass, Users, Link2, Download, ExternalLink, ChevronDown } from "lucide-react";
 import NowPlayingSidebar from "@/components/now-playing-bar";
 
 type SidebarProps = {
@@ -26,7 +26,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab }: Side
   }, []);
   const isPlaylistPage = pathname.startsWith("/playlist/");
 
-  const currentTab = activeTab ?? (pathname === "/discover" ? "discover" : pathname === "/connections" ? "connections" : pathname === "/friends" ? "friends" : pathname === "/devices" ? "devices" : pathname === "/download" ? "download" : pathname === "/library" || isPlaylistPage ? "library" : pathname === "/" ? "home" : "");
+  const currentTab = activeTab ?? (pathname === "/discover" ? "discover" : pathname === "/connections" ? "connections" : pathname === "/friends" ? "friends" : pathname === "/download" ? "download" : pathname === "/library" || isPlaylistPage ? "library" : pathname === "/" ? "home" : "");
 
   const navItem = (href: string, tab: string, icon: React.ReactNode, label: string, sub?: boolean) => {
     const active = currentTab === tab;
@@ -93,7 +93,6 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab }: Side
           <div className="mt-2" />
           {navItem("/friends", "friends", <Users className="h-4 w-4 shrink-0" />, "Friends")}
           {navItem("/connections", "connections", <Link2 className="h-4 w-4 shrink-0" />, "Connections")}
-          {navItem("/devices", "devices", <Bluetooth className="h-4 w-4 shrink-0" />, "Devices")}
 
           {isDesktop ? (
             <button
