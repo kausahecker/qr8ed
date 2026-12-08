@@ -88,18 +88,37 @@ export async function searchSpotifyTrack(
   };
   const empty = { id: null, name: null, url: null, previewUrl: null, image: null, albumId: null, albumUrl: null, albumName: null, albumImage: null, albumReleaseDate: null, albumTotalTracks: null, artistId: null, artistUrl: null, artistImage: null, artists: [], durationMs: null };
 
+  const JUNK_PATTERNS = /karaoke|tribute|originally performed|cover version|made famous|in the style of|instrumental version.*karaoke/i;
+
+  function pickBestTrack(items: NonNullable<NonNullable<SpotifyTrackSearchResult["tracks"]>["items"]>, artistHint: string) {
+    if (items.length === 0) return null;
+    const lowerArtist = artistHint.toLowerCase();
+    const scored = items.map((item) => {
+      let score = 0;
+      const trackArtists = item.artists.map((a) => a.name.toLowerCase());
+      if (trackArtists.some((a) => a === lowerArtist)) score += 10;
+      else if (trackArtists.some((a) => a.includes(lowerArtist) || lowerArtist.includes(a))) score += 5;
+      if (JUNK_PATTERNS.test(item.name) || trackArtists.some((a) => JUNK_PATTERNS.test(a))) score -= 20;
+      if (JUNK_PATTERNS.test(item.album?.name ?? "")) score -= 15;
+      return { item, score };
+    });
+    scored.sort((a, b) => b.score - a.score);
+    if (scored[0].score < -10) return null;
+    return scored[0].item;
+  }
+
   // Try structured search first
   const q = artist
     ? encodeURIComponent(`track:${track} artist:${artist}`)
     : encodeURIComponent(`track:${track}`);
-  let data = (await spotifyFetch(`/search?q=${q}&type=track&limit=1`)) as SpotifyTrackSearchResult | null;
-  let t = data?.tracks?.items?.[0];
+  let data = (await spotifyFetch(`/search?q=${q}&type=track&limit=10`)) as SpotifyTrackSearchResult | null;
+  let t = pickBestTrack(data?.tracks?.items ?? [], artist);
 
   // Fall back to free-text search
   if (!t) {
     const freeQ = encodeURIComponent(artist ? `${track} ${artist}` : track);
-    data = (await spotifyFetch(`/search?q=${freeQ}&type=track&limit=1`)) as SpotifyTrackSearchResult | null;
-    t = data?.tracks?.items?.[0];
+    data = (await spotifyFetch(`/search?q=${freeQ}&type=track&limit=10`)) as SpotifyTrackSearchResult | null;
+    t = pickBestTrack(data?.tracks?.items ?? [], artist);
   }
 
   if (!t) return empty;
