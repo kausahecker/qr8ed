@@ -370,30 +370,32 @@ export default function NowPlayingSidebar() {
       </div>
 
       {/* Progress bar */}
-      {duration > 0 && (
-        <div className="mt-2 group">
-          <div
-            ref={seekRef}
-            className="relative h-3 w-full flex items-center cursor-pointer"
-            onMouseDown={handleSeekDown}
-          >
-            <div className="relative h-1 w-full rounded-full bg-white/[0.08]">
-              <div
-                className="absolute inset-y-0 left-0 rounded-full bg-foreground/70 group-hover:bg-accent transition-colors"
-                style={{ width: `${progress * 100}%` }}
-              />
-            </div>
+      <div className="mt-2 group">
+        <div
+          ref={seekRef}
+          className={`relative h-3 w-full flex items-center ${duration > 0 ? "cursor-pointer" : "cursor-default"}`}
+          onMouseDown={duration > 0 ? handleSeekDown : undefined}
+        >
+          <div className="relative h-1 w-full rounded-full bg-white/[0.08]">
+            <div
+              className="absolute inset-y-0 left-0 rounded-full bg-foreground/70 group-hover:bg-accent transition-colors"
+              style={{ width: `${progress * 100}%` }}
+            />
+          </div>
+          {duration > 0 && (
             <div
               className="absolute h-2.5 w-2.5 rounded-full bg-foreground shadow-md opacity-0 group-hover:opacity-100 transition-opacity -translate-x-1/2 pointer-events-none"
               style={{ left: `${progress * 100}%` }}
             />
-          </div>
+          )}
+        </div>
+        {duration > 0 && (
           <div className="flex justify-between mt-0.5">
             <span className="text-[9px] font-mono text-muted/50">{formatTime(position)}</span>
             <span className="text-[9px] font-mono text-muted/50">{formatTime(duration)}</span>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Controls */}
       <div className="flex items-center justify-center gap-3 mt-1">
