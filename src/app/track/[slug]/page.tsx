@@ -52,6 +52,7 @@ function TrackContent() {
   const [lyrics, setLyrics] = useState<string | null>(null);
   const [lyricsLoading, setLyricsLoading] = useState(false);
   const [lyricsExpanded, setLyricsExpanded] = useState(false);
+  const artColor = useImageColor(track?.image ?? track?.album?.image);
 
   useEffect(() => {
     const trackName = searchParams.get("track");
@@ -139,7 +140,6 @@ function TrackContent() {
   );
 
   const displayImage = track.image ?? track.album?.image;
-  const artColor = useImageColor(displayImage);
   const externalLinks = [
     track.spotifyUrl && { name: "Spotify", url: track.spotifyUrl, color: "#1DB954", bg: "#1DB95420" },
     track.itunesUrl && { name: "Apple Music", url: track.itunesUrl, color: "#FC3C44", bg: "#FC3C4420" },

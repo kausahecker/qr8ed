@@ -87,6 +87,7 @@ function AlbumContent() {
   const [playingTrack, setPlayingTrack] = useState<string | null>(null);
   const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
   const [progress, setProgress] = useState(0);
+  const artColor = useImageColor(album?.image);
 
   useEffect(() => {
     const albumName = searchParams.get("album");
@@ -156,7 +157,6 @@ function AlbumContent() {
     album.deezerUrl && { name: "Deezer", url: album.deezerUrl, color: "#A238FF" },
   ].filter(Boolean) as { name: string; url: string; color: string }[];
 
-  const artColor = useImageColor(album.image);
   const typeLabel = album.albumType === "single" ? "SINGLE" : album.albumType === "compilation" ? "COMPILATION" : "ALBUM";
   const trackCount = album.tracks.length || album.totalTracks;
   const midpoint = Math.ceil(album.tracks.length / 2);
