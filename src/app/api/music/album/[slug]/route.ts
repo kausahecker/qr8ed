@@ -244,5 +244,37 @@ export async function GET(
     }
   }
 
+  // Fallback for singles with no tracks: find or create a track matching the album name
+  if (album.tracks.length === 0 && album.totalTracks <= 2) {
+    const trackSlug = makeTrackSlug(album.name, album.artist.name);
+    let track = await prisma.track.findUnique({ where: { slug: trackSlug } });
+    if (track) {
+      if (!track.albumId) {
+        await prisma.track.update({ where: { id: track.id }, data: { albumId: album.id } }).catch(() => {});
+      }
+    } else {
+      track = await prisma.track.create({
+        data: {
+          name: album.name,
+          slug: trackSlug,
+          artistId: album.artist.id,
+          albumId: album.id,
+          image: album.image,
+          durationMs: 0,
+        },
+      }).catch(() => null);
+    }
+    if (track) {
+      album = await prisma.album.findUnique({
+        where: { slug },
+        include: {
+          artist: { select: { id: true, name: true, slug: true, image: true } },
+          tracks: { select: trackSelect, orderBy: { id: "asc" } },
+        },
+      });
+      if (!album) return NextResponse.json({ error: "Album not found" }, { status: 404 });
+    }
+  }
+
   return NextResponse.json({ album });
 }
