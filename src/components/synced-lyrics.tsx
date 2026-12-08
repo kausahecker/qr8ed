@@ -5,6 +5,58 @@ import { useEffect, useState, useRef, useCallback } from "react";
 type LrcLine = { time: number; text: string };
 type Annotation = { body: string; referentText: string; votes: number };
 
+function AnnotatedText({ text, annotations }: { text: string; annotations: Annotation[] }) {
+  if (!annotations.length) return <>{text}</>;
+  const matches: { start: number; end: number; index: number }[] = [];
+  annotations.forEach((ann, i) => {
+    if (!ann.referentText) return;
+    const idx = text.toLowerCase().indexOf(ann.referentText.toLowerCase());
+    if (idx !== -1) matches.push({ start: idx, end: idx + ann.referentText.length, index: i });
+  });
+  matches.sort((a, b) => a.start - b.start);
+  const cleaned: typeof matches = [];
+  for (const m of matches) {
+    if (cleaned.length === 0 || m.start >= cleaned[cleaned.length - 1].end) cleaned.push(m);
+  }
+  if (cleaned.length === 0) return <>{text}</>;
+  const segments: { text: string; annIdx: number | null }[] = [];
+  let cursor = 0;
+  for (const m of cleaned) {
+    if (m.start > cursor) segments.push({ text: text.slice(cursor, m.start), annIdx: null });
+    segments.push({ text: text.slice(m.start, m.end), annIdx: m.index });
+    cursor = m.end;
+  }
+  if (cursor < text.length) segments.push({ text: text.slice(cursor), annIdx: null });
+  return (
+    <>
+      {segments.map((seg, i) => {
+        if (seg.annIdx === null) return <span key={i}>{seg.text}</span>;
+        const ann = annotations[seg.annIdx];
+        return (
+          <span key={i} className="group/ann relative inline">
+            <span
+              className="border-b-2 transition-colors cursor-help"
+              style={{ borderColor: "rgba(184,166,126,0.3)" }}
+              onMouseEnter={(e) => { e.currentTarget.style.borderColor = "#b8a67e"; e.currentTarget.style.backgroundColor = "rgba(184,166,126,0.15)"; e.currentTarget.style.borderRadius = "2px"; }}
+              onMouseLeave={(e) => { e.currentTarget.style.borderColor = "rgba(184,166,126,0.3)"; e.currentTarget.style.backgroundColor = "transparent"; e.currentTarget.style.borderRadius = ""; }}
+            >
+              {seg.text}
+            </span>
+            <span
+              className="pointer-events-none opacity-0 group-hover/ann:pointer-events-auto group-hover/ann:opacity-100 transition-opacity duration-200 absolute left-0 top-full z-50 mt-1 w-72 sm:w-80 rounded-xl px-4 py-3 text-sm leading-relaxed shadow-xl"
+              style={{ backgroundColor: "#252118", border: "1px solid #3a3425", color: "#c4b896", whiteSpace: "normal" }}
+            >
+              <span className="block text-xs font-semibold uppercase tracking-widest mb-1.5" style={{ color: "#b8a67e" }}>Annotation</span>
+              {ann.body.length > 400 ? ann.body.slice(0, 400) + "…" : ann.body}
+              {ann.votes > 0 && <span className="block text-xs mt-2" style={{ color: "#6b6355" }}>{ann.votes} upvote{ann.votes !== 1 ? "s" : ""}</span>}
+            </span>
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
 function AnnotatedLine({ text, annotations, isActive }: { text: string; annotations: Annotation[]; isActive: boolean }) {
   if (!annotations.length) return <>{text}</>;
 
@@ -126,42 +178,26 @@ function usePlaybackPosition(trackName: string | null, artistName: string | null
 
   const poll = useCallback(async () => {
     try {
-      // Desktop: use native SMTC
-      if (typeof window !== "undefined" && window.deviceConnector?.mediaTimestamp) {
-        const ts = await window.deviceConnector.mediaTimestamp();
-        if (!ts?.isAvailable || !ts.timeline) {
-          setIsCurrentTrack(false);
-          return;
-        }
-        const status = await window.deviceConnector.mediaStatus?.();
-        if (status && trackName && artistName) {
-          const match = normalize(status.title).includes(normalize(trackName))
-            && normalize(status.artist).includes(normalize(artistName));
-          setIsCurrentTrack(match);
-          if (!match) return;
-        }
-        setPosition(ts.timeline.position);
-        setIsPlaying(ts.playbackStatus === "playing");
-        lastPollPosition.current = ts.timeline.position;
-        lastPollTime.current = Date.now();
-        return;
-      }
-
-      // Web: poll server
-      const res = await fetch("/api/media-status");
-      const { state } = await res.json();
-      if (!state || !trackName || !artistName) {
+      // Only sync on desktop app (via native SMTC) — not on web
+      if (typeof window === "undefined" || !window.deviceConnector?.mediaTimestamp) {
         setIsCurrentTrack(false);
         return;
       }
-      const match = state.track && state.artist
-        && normalize(state.track).includes(normalize(trackName))
-        && normalize(state.artist).includes(normalize(artistName));
-      setIsCurrentTrack(match);
-      if (!match) return;
-      setPosition(state.position ?? 0);
-      setIsPlaying(state.playbackStatus === "playing");
-      lastPollPosition.current = state.position ?? 0;
+      const ts = await window.deviceConnector.mediaTimestamp();
+      if (!ts?.isAvailable || !ts.timeline) {
+        setIsCurrentTrack(false);
+        return;
+      }
+      const status = await window.deviceConnector.mediaStatus?.();
+      if (status && trackName && artistName) {
+        const match = normalize(status.title).includes(normalize(trackName))
+          && normalize(status.artist).includes(normalize(artistName));
+        setIsCurrentTrack(match);
+        if (!match) return;
+      }
+      setPosition(ts.timeline.position);
+      setIsPlaying(ts.playbackStatus === "playing");
+      lastPollPosition.current = ts.timeline.position;
       lastPollTime.current = Date.now();
     } catch {
       // ignore
@@ -229,20 +265,14 @@ export default function SyncedLyrics({
   }, []);
 
   if (!isCurrentTrack) {
-    const staticLines = plainLyrics ? plainLyrics.split("\n") : lines.map((l) => l.text);
+    const staticText = plainLyrics || lines.map((l) => l.text).join("\n");
     return (
-      <div className="font-sans text-sm leading-relaxed space-y-0.5" style={{ color: "#d4cfc0" }}>
-        {staticLines.map((line, i) => (
-          <div key={i}>
-            {line.trim() === "" ? (
-              <div className="h-3" />
-            ) : annotations?.length ? (
-              <AnnotatedLine text={line} annotations={annotations} isActive={false} />
-            ) : (
-              line
-            )}
-          </div>
-        ))}
+      <div className="whitespace-pre-wrap font-sans text-sm leading-relaxed" style={{ color: "#d4cfc0" }}>
+        {annotations?.length ? (
+          <AnnotatedText text={staticText} annotations={annotations} />
+        ) : (
+          staticText
+        )}
       </div>
     );
   }
@@ -251,7 +281,7 @@ export default function SyncedLyrics({
     <div
       ref={containerRef}
       onScroll={handleScroll}
-      className="relative max-h-[60vh] overflow-y-auto overflow-x-hidden font-sans text-sm leading-relaxed space-y-0.5 scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent"
+      className="relative max-h-[60vh] overflow-y-auto overflow-x-hidden font-sans text-sm leading-relaxed scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent"
       style={{ scrollBehavior: "smooth" }}
     >
       {lines.map((line, i) => {
