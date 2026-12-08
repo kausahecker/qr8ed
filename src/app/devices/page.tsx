@@ -308,7 +308,7 @@ export default function DevicesPage() {
           )}
         </div>
 
-        {isDesktop && activeDevice && !alreadyAdded && (
+        {isDesktop && activeDevice && activeDevice.isBluetooth && !alreadyAdded && (
           <div className="mb-6 rounded-xl ring-1 ring-accent/30 bg-accent/5 p-4 max-w-lg">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -334,7 +334,7 @@ export default function DevicesPage() {
           </div>
         )}
 
-        {isDesktop && activeDevice && alreadyAdded && (
+        {isDesktop && activeDevice && activeDevice.isBluetooth && alreadyAdded && (
           <div className="mb-6 rounded-xl ring-1 ring-green-500/20 bg-green-500/5 p-3 max-w-lg">
             <div className="flex items-center gap-2 text-[12px] text-green-400">
               <Check className="h-3.5 w-3.5" />
@@ -357,9 +357,7 @@ export default function DevicesPage() {
             <h3 className="text-sm font-medium mb-1">No devices yet</h3>
             <p className="text-xs text-muted-foreground max-w-xs">
               {isDesktop
-                ? activeDevice
-                  ? "Your connected device is shown above — click \"Add Device\" to start tracking it."
-                  : "Connect a Bluetooth audio device to your computer, then come back here to add it."
+                ? "Connect a Bluetooth audio device to your computer, then come back here to add it."
                 : "Open qr8ed on the desktop app while a Bluetooth device is connected to add it. Once added, you can manage devices here."}
             </p>
           </div>
@@ -378,9 +376,8 @@ export default function DevicesPage() {
             <div className="mt-4 rounded-xl ring-1 ring-border/50 bg-surface/50 p-4">
               <p className="text-[11px] text-muted-foreground leading-relaxed">
                 <span className="font-semibold text-muted">How it works:</span>{" "}
-                Connect a Bluetooth audio device to your computer, then add it here.
+                Connect a Bluetooth audio device to your computer, then open this page on the desktop app to add it.
                 When a tracked device is active during playback, your scrobbles are tagged with that device.
-                You can change the device type or disable tracking for any device.
               </p>
             </div>
           </div>
