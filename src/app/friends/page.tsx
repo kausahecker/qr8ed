@@ -4,7 +4,7 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import Link from "next/link";
 import {
   Search, X, User, Users, Send, ArrowLeft, UserPlus,
-  ChevronDown, MessageCircle, Bell, Music, BookmarkPlus, Bookmark, Check, Library,
+  ChevronDown, MessageCircle, Bell, Music, Check, Library,
 } from "lucide-react";
 import AppShell from "@/components/app-shell";
 
@@ -64,14 +64,11 @@ export default function FriendsPage() {
   const [showProfile, setShowProfile] = useState(false);
   const [profilePlaylists, setProfilePlaylists] = useState<FriendPlaylist[]>([]);
   const [profileLoading, setProfileLoading] = useState(false);
-  const [savedPlaylists, setSavedPlaylists] = useState<Set<string>>(new Set());
-  const [savingPlaylist, setSavingPlaylist] = useState<Set<string>>(new Set());
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const pollRef = useRef<ReturnType<typeof setInterval>>(undefined);
   const activeConvRef = useRef<string | null>(null);
   const searchTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
   const requestsRef = useRef<HTMLDivElement>(null);
-  const profileFriendRef = useRef<UserInfo | null>(null);
 
   useEffect(() => { activeConvRef.current = activeConv; }, [activeConv]);
 
@@ -214,99 +211,18 @@ export default function FriendsPage() {
     setSending(false);
   }
 
-  async function refreshProfileSaved(friendId: string) {
-    try {
-      const res = await fetch(`/api/users/${friendId}/library`, { cache: "no-store" });
-      if (res.ok) {
-        const d = await res.json();
-        const playlists = d.playlists ?? [];
-        setProfilePlaylists(playlists);
-        setSavedPlaylists(new Set(playlists.filter((p: any) => p.savedByMe).map((p: any) => p.id)));
-      }
-    } catch {}
-  }
-
   async function openProfile(friend: UserInfo) {
     setShowProfile(true);
     setProfileLoading(true);
     setProfilePlaylists([]);
-    setSavedPlaylists(new Set());
-    profileFriendRef.current = friend;
-    await refreshProfileSaved(friend.id);
-    setProfileLoading(false);
-  }
-
-  useEffect(() => {
-    function onRefresh() {
-      if (profileFriendRef.current && showProfile) {
-        refreshProfileSaved(profileFriendRef.current.id);
-      }
-    }
-    function onPageShow(e: PageTransitionEvent) {
-      if (e.persisted) onRefresh();
-    }
-    function onVisibility() {
-      if (document.visibilityState === "visible") onRefresh();
-    }
-    window.addEventListener("focus", onRefresh);
-    window.addEventListener("pageshow", onPageShow);
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      window.removeEventListener("focus", onRefresh);
-      window.removeEventListener("pageshow", onPageShow);
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, [showProfile]);
-
-  async function toggleSavePlaylist(playlistId: string) {
-    const playlist = profilePlaylists.find((p: any) => p.id === playlistId);
-    if (!playlist) return;
-    const alreadySaved = savedPlaylists.has(playlistId);
-    // Optimistic update — flip immediately, revert on failure
-    if (alreadySaved) {
-      setSavedPlaylists((s) => { const n = new Set(s); n.delete(playlistId); return n; });
-    } else {
-      setSavedPlaylists((s) => new Set(s).add(playlistId));
-    }
-    setSavingPlaylist((s) => new Set(s).add(playlistId));
     try {
-      if (alreadySaved) {
-        const deleteSpotifyId = playlist.spotifyId || `saved_${playlistId}`;
-        const res = await fetch("/api/library", {
-          method: "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ spotifyId: deleteSpotifyId }),
-        });
-        if (!res.ok) {
-          setSavedPlaylists((s) => new Set(s).add(playlistId));
-        }
-      } else {
-        const res = await fetch("/api/library", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            playlists: [{
-              spotifyId: playlist.spotifyId ?? `saved_${playlistId}`,
-              name: playlist.name,
-              image: playlist.image,
-              tracks: playlist.tracks ?? 0,
-              owner: playlist.owner ?? "",
-            }],
-          }),
-        });
-        if (!res.ok) {
-          setSavedPlaylists((s) => { const n = new Set(s); n.delete(playlistId); return n; });
-        }
+      const res = await fetch(`/api/users/${friend.id}/library`, { cache: "no-store" });
+      if (res.ok) {
+        const d = await res.json();
+        setProfilePlaylists(d.playlists ?? []);
       }
-    } catch {
-      // Revert on network error
-      if (alreadySaved) {
-        setSavedPlaylists((s) => new Set(s).add(playlistId));
-      } else {
-        setSavedPlaylists((s) => { const n = new Set(s); n.delete(playlistId); return n; });
-      }
-    }
-    setSavingPlaylist((s) => { const n = new Set(s); n.delete(playlistId); return n; });
+    } catch {}
+    setProfileLoading(false);
   }
 
   function handleSearch(q: string) {
@@ -770,20 +686,6 @@ export default function FriendsPage() {
                               <p className="mt-2 truncate text-xs font-medium transition-colors group-hover:text-accent">{p.name}</p>
                               <p className="truncate text-[10px] text-muted">{p.tracks} track{p.tracks !== 1 && "s"}</p>
                             </Link>
-                            <button
-                              onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleSavePlaylist(p.id); }}
-                              disabled={savingPlaylist.has(p.id)}
-                              className={`absolute top-1 right-1 z-10 rounded-full backdrop-blur-sm p-2 shadow-lg transition-all group-hover:opacity-100 hover:scale-110 disabled:opacity-70 disabled:group-hover:opacity-70 ${savedPlaylists.has(p.id) ? "bg-accent text-white" : "bg-black/80 text-white hover:bg-accent"}`}
-                              title={savedPlaylists.has(p.id) ? "Remove from library" : "Save to my library"}
-                            >
-                              {savingPlaylist.has(p.id) ? (
-                                <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                              ) : savedPlaylists.has(p.id) ? (
-                                <Bookmark className="h-4 w-4 fill-current" />
-                              ) : (
-                                <BookmarkPlus className="h-4 w-4" />
-                              )}
-                            </button>
                           </div>
                         ))}
                       </div>

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-helpers";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -37,12 +39,6 @@ export async function GET(
     select: { id: true, name: true, image: true },
   });
 
-  const myPlaylists = await prisma.playlist.findMany({
-    where: { userId: user.id },
-    select: { spotifyId: true, name: true, image: true },
-  });
-  const mySpotifyIds = new Set(myPlaylists.filter((p) => p.spotifyId).map((p) => p.spotifyId));
-
   return NextResponse.json({
     user: targetUser,
     playlists: playlists.map((p) => ({
@@ -53,9 +49,6 @@ export async function GET(
       image: p.image,
       tracks: p.tracks,
       owner: p.owner,
-      savedByMe:
-        (p.spotifyId && mySpotifyIds.has(p.spotifyId)) ||
-        mySpotifyIds.has(`saved_${p.id}`),
     })),
   });
 }
