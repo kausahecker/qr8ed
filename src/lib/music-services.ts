@@ -273,13 +273,13 @@ export async function getDeezerArtistTopTracks(deezerId: number): Promise<
 }
 
 export async function getDeezerArtistAlbums(deezerId: number): Promise<
-  { id: number; title: string; cover: string | null; releaseDate: string | null; nbTracks: number; type: string }[]
+  { id: number; title: string; cover: string | null; releaseDate: string | null; nbTracks: number; type: string; link: string | null }[]
 > {
   try {
     const res = await fetch(`https://api.deezer.com/artist/${deezerId}/albums?limit=50`);
     if (!res.ok) return [];
     const data = (await res.json()) as {
-      data?: { id: number; title: string; cover_medium?: string; release_date?: string; nb_tracks?: number; record_type?: string }[];
+      data?: { id: number; title: string; cover_medium?: string; release_date?: string; nb_tracks?: number; record_type?: string; link?: string }[];
     };
     return (data.data ?? []).map((a) => ({
       id: a.id,
@@ -288,6 +288,7 @@ export async function getDeezerArtistAlbums(deezerId: number): Promise<
       releaseDate: a.release_date ?? null,
       nbTracks: a.nb_tracks ?? 0,
       type: a.record_type ?? "album",
+      link: a.link ?? null,
     }));
   } catch {
     return [];

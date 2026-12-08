@@ -58,8 +58,9 @@ export async function GET(
     }
   }
 
-  // If artist data is sparse, enrich from Deezer
-  const needsEnrichment = artist.tracks.length <= 2 || artist.albums.length === 0;
+  // If artist data is sparse or albums lack metadata, enrich from Deezer
+  const albumsMissingMeta = artist.albums.some((a) => !a.releaseDate || (a.albumType === "album" && a.totalTracks === 0));
+  const needsEnrichment = artist.tracks.length <= 2 || artist.albums.length === 0 || albumsMissingMeta;
   if (needsEnrichment) {
     let deezerId = artist.deezerIdExt ? parseInt(artist.deezerIdExt) : null;
 
@@ -84,7 +85,7 @@ export async function GET(
     if (deezerId) {
       const [topTracks, albums] = await Promise.all([
         artist.tracks.length <= 2 ? getDeezerArtistTopTracks(deezerId) : Promise.resolve([]),
-        artist.albums.length === 0 ? getDeezerArtistAlbums(deezerId) : Promise.resolve([]),
+        artist.albums.length === 0 || albumsMissingMeta ? getDeezerArtistAlbums(deezerId) : Promise.resolve([]),
       ]);
 
       // Populate top tracks
@@ -129,7 +130,14 @@ export async function GET(
         const albumSlug = makeAlbumSlug(da.title, artist.name);
         await prisma.album.upsert({
           where: { slug: albumSlug },
-          update: {},
+          update: {
+            ...(!da.cover ? {} : { image: da.cover }),
+            ...(da.releaseDate ? { releaseDate: da.releaseDate } : {}),
+            ...(da.nbTracks ? { totalTracks: da.nbTracks } : {}),
+            ...(da.type ? { albumType: da.type } : {}),
+            ...(da.id ? { deezerIdExt: String(da.id) } : {}),
+            ...(da.link ? { deezerUrl: da.link } : {}),
+          },
           create: {
             name: da.title,
             slug: albumSlug,
@@ -139,6 +147,7 @@ export async function GET(
             totalTracks: da.nbTracks,
             albumType: da.type,
             deezerIdExt: String(da.id),
+            ...(da.link ? { deezerUrl: da.link } : {}),
           },
         }).catch(() => {});
       }
