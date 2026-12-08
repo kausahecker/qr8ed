@@ -56,6 +56,8 @@ class Scrobbler {
     this._monitor = null;
     this._sseRequest = null;
     this._sseReconnectTimer = null;
+    this._lastPushTime = 0;
+    this._pushTimer = null;
     this.deviceName = os.hostname();
   }
 
@@ -95,6 +97,10 @@ class Scrobbler {
       this._sseRequest.destroy();
       this._sseRequest = null;
     }
+    if (this._pushTimer) {
+      clearTimeout(this._pushTimer);
+      this._pushTimer = null;
+    }
     if (this._sseReconnectTimer) {
       clearTimeout(this._sseReconnectTimer);
       this._sseReconnectTimer = null;
@@ -119,6 +125,7 @@ class Scrobbler {
           const status = this.getFullStatus();
           this.onStatusUpdate(status);
         }
+        this._pushMediaStateThrottled();
       });
 
       this._monitor.on("session-removed", () => {
@@ -181,6 +188,9 @@ class Scrobbler {
       if (this.onStatusUpdate) {
         this.onStatusUpdate(this.getFullStatus());
       }
+
+      this._pushMediaState();
+      this._lastPushTime = Date.now();
     } catch {}
   }
 
@@ -342,6 +352,63 @@ class Scrobbler {
       this._pollCommands();
     }
     this._commandTimer = setTimeout(() => this._pollCommandsLoop(), COMMAND_POLL_INTERVAL);
+  }
+
+  _pushMediaState() {
+    if (!this.token || !this.serverUrl) return;
+
+    const status = this.getFullStatus();
+    if (!status) return;
+
+    const payload = JSON.stringify({
+      track: status.title || null,
+      artist: status.artist || null,
+      album: status.album || null,
+      image: status.thumbnail || null,
+      playbackStatus: status.playbackStatus || "unknown",
+      position: status.timeline?.position ?? 0,
+      duration: status.timeline?.duration ?? 0,
+      volume: null,
+      controls: status.controls || null,
+      app: status.app || null,
+      audioDevice: null,
+    });
+
+    const url = new URL(`${this.serverUrl}/api/media-status`);
+    const mod = url.protocol === "https:" ? https : http;
+
+    const req = mod.request(
+      {
+        hostname: url.hostname,
+        port: url.port,
+        path: url.pathname,
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: `${this.cookieName}=${this.token}`,
+          "Content-Length": Buffer.byteLength(payload),
+        },
+      },
+      (res) => { res.resume(); }
+    );
+    req.on("error", () => {});
+    req.write(payload);
+    req.end();
+  }
+
+  _pushMediaStateThrottled() {
+    const now = Date.now();
+    const elapsed = now - this._lastPushTime;
+    if (elapsed >= 3000) {
+      this._lastPushTime = now;
+      this._pushMediaState();
+    } else if (!this._pushTimer) {
+      this._pushTimer = setTimeout(() => {
+        this._pushTimer = null;
+        this._lastPushTime = Date.now();
+        this._pushMediaState();
+      }, 3000 - elapsed);
+    }
   }
 
   _sendScrobble(info) {
