@@ -162,18 +162,45 @@ export default function NowPlayingSidebar() {
     };
   }, []);
 
+  const updateMediaSession = useCallback((playing: boolean) => {
+    if (!("mediaSession" in navigator) || !current) return;
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: current.track,
+      artist: current.artist,
+      album: current.album ?? undefined,
+      artwork: current.image ? [
+        { src: current.image, sizes: "300x300", type: "image/jpeg" },
+      ] : [],
+    });
+    navigator.mediaSession.playbackState = playing ? "playing" : "paused";
+    navigator.mediaSession.setActionHandler("play", () => {
+      if (audioRef.current) { audioRef.current.play(); setIsPlaying(true); updateMediaSession(true); }
+    });
+    navigator.mediaSession.setActionHandler("pause", () => {
+      if (audioRef.current) { audioRef.current.pause(); setIsPlaying(false); updateMediaSession(false); }
+    });
+    navigator.mediaSession.setActionHandler("seekto", (details) => {
+      if (audioRef.current && details.seekTime != null) {
+        audioRef.current.currentTime = details.seekTime;
+        setCurrentTime(details.seekTime);
+      }
+    });
+  }, [current?.track, current?.artist, current?.album, current?.image]);
+
   const togglePlay = () => {
     if (!previewUrl) return;
 
     if (audioRef.current && isPlaying) {
       audioRef.current.pause();
       setIsPlaying(false);
+      updateMediaSession(false);
       return;
     }
 
     if (audioRef.current && !isPlaying) {
       audioRef.current.play();
       setIsPlaying(true);
+      updateMediaSession(true);
       return;
     }
 
@@ -185,14 +212,23 @@ export default function NowPlayingSidebar() {
     });
     audio.addEventListener("timeupdate", () => {
       setCurrentTime(audio.currentTime);
+      if ("mediaSession" in navigator && audio.duration) {
+        navigator.mediaSession.setPositionState({
+          duration: audio.duration,
+          playbackRate: 1,
+          position: audio.currentTime,
+        });
+      }
     });
     audio.addEventListener("ended", () => {
       setIsPlaying(false);
       setCurrentTime(0);
+      updateMediaSession(false);
     });
 
     audio.play();
     setIsPlaying(true);
+    updateMediaSession(true);
   };
 
   const seekTo = (e: React.MouseEvent<HTMLDivElement>) => {
