@@ -147,7 +147,7 @@ export default function SyncedLyrics({
     <div
       ref={containerRef}
       onScroll={handleScroll}
-      className="relative max-h-[60vh] overflow-y-auto scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent"
+      className="relative max-h-[60vh] overflow-y-auto overflow-x-hidden scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent"
       style={{ scrollBehavior: "smooth" }}
     >
       <div className="space-y-1 py-4">
@@ -166,7 +166,6 @@ export default function SyncedLyrics({
                 fontSize: isActive ? "1.125rem" : "0.9375rem",
                 fontWeight: isActive ? 600 : 400,
                 opacity: isActive ? 1 : isPast ? 0.5 : 0.7,
-                transform: isActive ? "scale(1.02)" : "scale(1)",
                 transformOrigin: "left center",
                 backgroundColor: isActive ? "rgba(255,255,255,0.05)" : "transparent",
               }}
