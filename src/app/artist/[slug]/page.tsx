@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import AppShell from "@/components/app-shell";
-import { Music, Play, Pause, Disc } from "lucide-react";
+import { Disc } from "lucide-react";
 
 type ArtistData = {
   id: string;
@@ -19,7 +19,6 @@ type ArtistData = {
   deezerUrl: string | null;
   geniusUrl: string | null;
   albums: { id: string; name: string; slug: string; image: string | null; releaseDate: string | null; albumType: string; totalTracks: number }[];
-  tracks: { id: string; name: string; slug: string; image: string | null; durationMs: number; previewUrl: string | null }[];
 };
 
 export default function ArtistPage() {
@@ -32,8 +31,6 @@ function ArtistContent() {
   const [artist, setArtist] = useState<ArtistData | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
-  const [playingTrack, setPlayingTrack] = useState<string | null>(null);
-  const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
 
   useEffect(() => {
     const artistName = searchParams.get("name");
@@ -56,23 +53,6 @@ function ArtistContent() {
       })
       .catch(() => { setNotFound(true); setLoading(false); });
   }, [slug, searchParams]);
-
-  useEffect(() => {
-    return () => { audio?.pause(); };
-  }, [audio]);
-
-  const playPreview = (trackId: string, url: string) => {
-    audio?.pause();
-    if (playingTrack === trackId) {
-      setPlayingTrack(null);
-      return;
-    }
-    const a = new Audio(url);
-    a.addEventListener("ended", () => setPlayingTrack(null));
-    a.play();
-    setAudio(a);
-    setPlayingTrack(trackId);
-  };
 
   if (loading) return (
     <AppShell>
@@ -143,52 +123,6 @@ function ArtistContent() {
               )}
             </div>
           </div>
-
-          {/* Tracks */}
-          {artist.tracks.length > 0 && (
-            <div className="mb-12">
-              <div className="flex items-center gap-4 mb-5">
-                <div className="h-px flex-1 bg-border" />
-                <h2 className="text-[11px] font-bold text-muted uppercase tracking-[0.3em] flex items-center gap-2">
-                  <Disc className="h-3.5 w-3.5" />
-                  Tracks
-                </h2>
-                <div className="h-px flex-1 bg-border" />
-              </div>
-              <div className="rounded-2xl ring-1 ring-border bg-surface overflow-hidden">
-                {artist.tracks.map((t, i) => (
-                  <div key={t.id} className={`flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-surface-hover group ${i > 0 ? "border-t border-border/50" : ""}`}>
-                    {t.previewUrl ? (
-                      <button onClick={() => playPreview(t.id, t.previewUrl!)} className="shrink-0 group/play">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-full ring-1 ring-border transition-all group-hover/play:ring-accent group-hover/play:bg-accent/10">
-                          {playingTrack === t.id ? (
-                            <Pause className="h-3.5 w-3.5 text-accent" fill="currentColor" />
-                          ) : (
-                            <Play className="h-3.5 w-3.5 text-muted group-hover/play:text-accent ml-0.5" fill="currentColor" />
-                          )}
-                        </div>
-                      </button>
-                    ) : t.image ? (
-                      <img src={t.image} alt="" className="h-9 w-9 rounded-full object-cover ring-1 ring-border shrink-0" />
-                    ) : (
-                      <div className="flex h-9 w-9 items-center justify-center rounded-full ring-1 ring-border bg-surface-hover shrink-0">
-                        <Music className="h-4 w-4 text-muted" />
-                      </div>
-                    )}
-                    <span className="w-6 text-right text-xs text-muted/60 font-mono shrink-0">{String(i + 1).padStart(2, "0")}</span>
-                    <div className="min-w-0 flex-1">
-                      <Link href={`/track/${t.slug}`} className="text-sm font-medium hover:text-accent transition-colors truncate block">{t.name}</Link>
-                    </div>
-                    {t.durationMs > 0 && (
-                      <span className="text-xs text-muted font-mono shrink-0">
-                        {Math.floor(t.durationMs / 60000)}:{String(Math.floor((t.durationMs % 60000) / 1000)).padStart(2, "0")}
-                      </span>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
 
           {/* Albums — Vinyl Collection */}
           {artist.albums.length > 0 && (
