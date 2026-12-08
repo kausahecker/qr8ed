@@ -45,42 +45,6 @@ function formatDuration(ms: number) {
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
-function VinylDisc({ image, size = "lg" }: { image?: string; size?: "lg" | "sm" }) {
-  const dim = size === "lg" ? "h-40 w-40 sm:h-52 sm:w-52" : "h-10 w-10";
-  const holeDim = size === "lg" ? "h-10 w-10 sm:h-12 sm:w-12" : "h-2.5 w-2.5";
-  const grooveCount = size === "lg" ? 6 : 2;
-
-  return (
-    <div className={`${dim} relative shrink-0 rounded-full bg-[#1a1a1a] shadow-xl ring-1 ring-white/[0.06]`}>
-      {/* Grooves */}
-      {Array.from({ length: grooveCount }).map((_, i) => (
-        <div
-          key={i}
-          className="absolute inset-0 rounded-full border border-white/[0.03]"
-          style={{
-            margin: size === "lg" ? `${18 + i * 12}px` : `${4 + i * 3}px`,
-          }}
-        />
-      ))}
-      {/* Label area with cover art */}
-      <div className="absolute inset-0 flex items-center justify-center">
-        <div className={`${size === "lg" ? "h-20 w-20 sm:h-24 sm:w-24" : "h-5 w-5"} rounded-full overflow-hidden ring-1 ring-white/10 shadow-inner`}>
-          {image ? (
-            <img src={image} alt="" className="h-full w-full object-cover" />
-          ) : (
-            <div className="h-full w-full bg-gradient-to-br from-accent/30 to-accent/10 flex items-center justify-center">
-              <Music className={size === "lg" ? "h-6 w-6 text-accent/60" : "h-2 w-2 text-accent/60"} />
-            </div>
-          )}
-        </div>
-      </div>
-      {/* Center hole */}
-      <div className="absolute inset-0 flex items-center justify-center">
-        <div className={`${holeDim} rounded-full bg-background ring-1 ring-white/[0.06]`} />
-      </div>
-    </div>
-  );
-}
 
 export default function PlaylistContent() {
   const { id } = useParams<{ id: string }>();
@@ -354,27 +318,18 @@ export default function PlaylistContent() {
               <div className="absolute inset-0 bg-gradient-to-b from-accent/[0.06] via-transparent to-transparent pointer-events-none" />
 
               <div className="relative flex flex-col sm:flex-row items-center sm:items-end gap-6 p-6 sm:p-8 pb-6">
-                {/* Vinyl record with cover art */}
+                {/* Album cover */}
                 <div className="shrink-0 relative group/img">
-                  <div className="relative">
-                    {/* The vinyl disc peeks out from behind the sleeve */}
-                    <div className="absolute top-1/2 -translate-y-1/2 -right-6 sm:-right-8 opacity-60 group-hover/img:opacity-80 transition-opacity">
-                      <VinylDisc image={playlist.image} />
-                    </div>
-
-                    {/* Album sleeve / cover */}
-                    <div className="relative z-10 h-40 w-40 sm:h-52 sm:w-52 rounded-xl overflow-hidden shadow-2xl ring-1 ring-white/[0.08]">
-                      {playlist.image ? (
-                        <img src={playlist.image} alt="" className="h-full w-full object-cover" />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-surface via-surface to-accent/10">
-                          <Disc className="h-16 w-16 text-muted" />
-                        </div>
-                      )}
-                    </div>
+                  <div className="h-40 w-40 sm:h-52 sm:w-52 rounded-xl overflow-hidden shadow-2xl ring-1 ring-white/[0.08]">
+                    {playlist.image ? (
+                      <img src={playlist.image} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-surface via-surface to-accent/10">
+                        <Music className="h-16 w-16 text-muted" />
+                      </div>
+                    )}
                   </div>
 
-                  {/* Image upload overlay for custom playlists */}
                   {isCustomResolved && (
                     <>
                       <button
