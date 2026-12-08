@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { useState, useEffect } from "react";
-import { Home, Music, Library, Compass, Users, Link2, Download, ExternalLink } from "lucide-react";
+import { Home, Music, Library, Compass, Users, Link2, Download, ExternalLink, ChevronDown } from "lucide-react";
 import NowPlayingSidebar from "@/components/now-playing-bar";
 
 type SidebarProps = {
@@ -15,6 +15,7 @@ type SidebarProps = {
 export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab }: SidebarProps) {
   const pathname = usePathname();
   const [isDesktop, setIsDesktop] = useState(false);
+  const [musicOpen, setMusicOpen] = useState(true);
 
   useEffect(() => {
     const check = () => setIsDesktop(!!window.deviceConnector);
@@ -70,18 +71,26 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab }: Side
         <nav className="flex flex-col gap-0.5 px-3 pt-2 flex-1">
           {navItem("/", "home", <Home className="h-4 w-4 shrink-0" />, "Home")}
 
-          <div className="mt-3 mb-1 px-3">
-            <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
+          <button
+            onClick={() => setMusicOpen(!musicOpen)}
+            className="mt-4 mb-1 px-3 w-full flex items-center justify-between group cursor-pointer"
+          >
+            <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted group-hover:text-muted-foreground transition-colors">
               <Music className="h-3.5 w-3.5" />
               Music
             </span>
-          </div>
-          <div className="relative ml-2 pl-3 flex flex-col gap-0.5 before:absolute before:left-[7px] before:top-0 before:bottom-0 before:w-px before:bg-border">
-            {navItem("/library", "library", <Library className="h-4 w-4 shrink-0" />, "Library", true)}
-            {navItem("/discover", "discover", <Compass className="h-4 w-4 shrink-0" />, "Discover", true)}
+            <ChevronDown className={`h-3 w-3 text-muted group-hover:text-muted-foreground transition-all duration-200 ${musicOpen ? "" : "-rotate-90"}`} />
+          </button>
+          <div className={`grid transition-all duration-200 ${musicOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
+            <div className="overflow-hidden">
+              <div className="relative ml-2 pl-3 flex flex-col gap-0.5 before:absolute before:left-[7px] before:top-0 before:bottom-0 before:w-px before:bg-border">
+                {navItem("/library", "library", <Library className="h-4 w-4 shrink-0" />, "Library", true)}
+                {navItem("/discover", "discover", <Compass className="h-4 w-4 shrink-0" />, "Discover", true)}
+              </div>
+            </div>
           </div>
 
-          <div className="mt-3" />
+          <div className="mt-4" />
           {navItem("/friends", "friends", <Users className="h-4 w-4 shrink-0" />, "Friends")}
           {navItem("/connections", "connections", <Link2 className="h-4 w-4 shrink-0" />, "Connections")}
 
