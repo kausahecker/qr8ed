@@ -1,9 +1,43 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { Music } from "lucide-react";
 import AppShell from "@/components/app-shell";
 import EntityLink from "@/components/entity-link";
+
+function useLyrics(track: string | null, artist: string | null) {
+  const [lyrics, setLyrics] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const keyRef = useRef("");
+
+  useEffect(() => {
+    if (!track || !artist) {
+      setLyrics(null);
+      keyRef.current = "";
+      return;
+    }
+    const key = `${track}|${artist}`;
+    if (key === keyRef.current) return;
+    keyRef.current = key;
+    setLoading(true);
+    setLyrics(null);
+
+    const params = new URLSearchParams({ track, artist, type: "track" });
+    fetch(`/api/music/resolve?${params}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (!d.slug || keyRef.current !== key) return;
+        return fetch(`/api/music/lyrics/${d.slug}`).then((r) => r.json());
+      })
+      .then((d) => {
+        if (d?.lyrics && keyRef.current === key) setLyrics(d.lyrics);
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+  }, [track, artist]);
+
+  return { lyrics, loading };
+}
 
 type NowPlaying = {
   track: string;
@@ -174,6 +208,10 @@ export default function Home() {
 
   const currentlyPlaying = playing.length > 0 ? playing[0] : null;
   const isHoveringHistory = hoveredId !== null;
+  const { lyrics, loading: lyricsLoading } = useLyrics(
+    currentlyPlaying?.track ?? null,
+    currentlyPlaying?.artist ?? null
+  );
 
   return (
     <AppShell>
@@ -267,8 +305,54 @@ export default function Home() {
           )}
         </div>
 
-        {/* Empty main area */}
-        <div className="flex-1" />
+        {/* Lyrics area */}
+        <div className="flex-1 overflow-y-auto scrollbar-hide py-8 px-6 sm:px-10">
+          {currentlyPlaying && (
+            <div className="max-w-xl">
+              <div className="mb-6">
+                <p className="text-xs font-semibold uppercase tracking-widest text-muted mb-1">
+                  Now Playing
+                </p>
+                <p className="text-lg font-bold leading-tight">
+                  {currentlyPlaying.track}
+                </p>
+                <p className="text-sm text-muted">
+                  {currentlyPlaying.artist}
+                </p>
+              </div>
+              {lyricsLoading && (
+                <div className="flex items-center gap-2 text-muted text-sm">
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-border border-t-accent" />
+                  Loading lyrics…
+                </div>
+              )}
+              {lyrics && (
+                <div className="text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap font-[inherit] select-text">
+                  {lyrics.split("\n\n").map((stanza, i) => (
+                    <p key={i} className="mb-5 last:mb-0">
+                      {stanza.split("\n").map((line, j) => (
+                        <span key={j}>
+                          {line}
+                          {j < stanza.split("\n").length - 1 && <br />}
+                        </span>
+                      ))}
+                    </p>
+                  ))}
+                </div>
+              )}
+              {!lyricsLoading && !lyrics && (
+                <p className="text-sm text-muted/50 italic">
+                  No lyrics available
+                </p>
+              )}
+            </div>
+          )}
+          {!currentlyPlaying && !loading && (
+            <div className="flex items-center justify-center h-full text-muted/40 text-sm">
+              Nothing playing right now
+            </div>
+          )}
+        </div>
       </div>
     </AppShell>
   );
