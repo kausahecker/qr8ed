@@ -1,9 +1,9 @@
 import { getAuthUser } from "@/lib/auth-helpers";
-import { subscribeState, subscribeCommands } from "@/lib/media-events";
 import { prisma } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 export async function GET(request: Request) {
   const user = await getAuthUser();
@@ -14,55 +14,81 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const channel = url.searchParams.get("channel") ?? "state";
 
-  let unsubscribe: (() => void) | null = null;
-
   const stream = new ReadableStream({
     start(controller) {
       const encoder = new TextEncoder();
+      let lastStateTs = 0;
+      let lastCommandStr = "";
+      let closed = false;
 
-      // Send initial keepalive
       controller.enqueue(encoder.encode(": connected\n\n"));
 
-      if (channel === "commands") {
-        unsubscribe = subscribeCommands(user.id, controller);
-      } else {
-        unsubscribe = subscribeState(user.id, controller);
+      const poll = async () => {
+        if (closed) return;
+        try {
+          const u = await prisma.user.findUnique({
+            where: { id: user.id },
+            select: { mediaState: true, mediaCommand: true },
+          });
 
-        // Send current state from DB as initial payload
-        prisma.user
-          .findUnique({ where: { id: user.id }, select: { mediaState: true } })
-          .then((u) => {
-            if (!u?.mediaState) return;
-            try {
-              const state = JSON.parse(u.mediaState);
-              const age = Date.now() - (state.ts ?? 0);
-              if (age < 60000) {
-                const payload = `event: media-state\ndata: ${JSON.stringify(state)}\n\n`;
+          if (channel === "state" || channel === "both") {
+            if (u?.mediaState) {
+              try {
+                const state = JSON.parse(u.mediaState);
+                const ts = state.ts ?? 0;
+                const age = Date.now() - ts;
+                if (ts > lastStateTs && age < 60000) {
+                  lastStateTs = ts;
+                  const payload = `event: media-state\ndata: ${JSON.stringify(state)}\n\n`;
+                  controller.enqueue(encoder.encode(payload));
+                }
+              } catch {}
+            }
+          }
+
+          if (channel === "commands" || channel === "both") {
+            if (u?.mediaCommand && u.mediaCommand !== lastCommandStr) {
+              lastCommandStr = u.mediaCommand;
+              const parts = u.mediaCommand.split(":");
+              const action = parts[0];
+              const hasValue = (action === "volume" || action === "seek") && parts.length >= 3;
+              const value = hasValue ? Number(parts[1]) : undefined;
+              const cmdTs = hasValue ? Number(parts[2]) : Number(parts[1]);
+              const age = Date.now() - cmdTs;
+              if (age < 10000) {
+                const cmd = { action, value, ts: cmdTs };
+                const payload = `event: media-command\ndata: ${JSON.stringify(cmd)}\n\n`;
                 controller.enqueue(encoder.encode(payload));
               }
-            } catch {}
-          })
-          .catch(() => {});
-      }
+            }
+          }
+        } catch {}
+      };
 
-      // Keepalive every 30s to prevent connection timeout
+      // Poll DB every 500ms for near-real-time updates
+      const interval = setInterval(poll, 500);
+
+      // Initial fetch
+      poll();
+
+      // Keepalive every 15s
       const keepalive = setInterval(() => {
+        if (closed) return;
         try {
           controller.enqueue(encoder.encode(": ping\n\n"));
         } catch {
+          closed = true;
+          clearInterval(interval);
           clearInterval(keepalive);
         }
-      }, 30000);
+      }, 15000);
 
-      // Clean up on abort
       request.signal.addEventListener("abort", () => {
+        closed = true;
+        clearInterval(interval);
         clearInterval(keepalive);
-        if (unsubscribe) unsubscribe();
         try { controller.close(); } catch {}
       });
-    },
-    cancel() {
-      if (unsubscribe) unsubscribe();
     },
   });
 
