@@ -18,7 +18,7 @@ type AlbumData = {
   itunesUrl: string | null;
   deezerUrl: string | null;
   artist: { id: string; name: string; slug: string; image: string | null };
-  tracks: { id: string; name: string; slug: string; image: string | null; durationMs: number; previewUrl: string | null }[];
+  tracks: { id: string; name: string; slug: string; image: string | null; durationMs: number; previewUrl: string | null; artist: { name: string; slug: string } }[];
 };
 
 export default function AlbumPage() {
@@ -197,72 +197,47 @@ function AlbumContent() {
             </div>
           </div>
 
-          {/* Tracklist — vinyl sleeve style */}
+          {/* Tracklist */}
           {album.tracks.length > 0 && (
-            <div className="rounded-2xl bg-surface ring-1 ring-border overflow-hidden">
-              {/* Sleeve header */}
-              <div className="flex items-center gap-2 px-5 py-3 border-b border-border">
-                <Disc className="h-4 w-4 text-muted" />
-                <span className="text-xs font-semibold uppercase tracking-widest text-muted">Tracklist</span>
+            <div>
+              {showSides && (
+                <div className="mb-3">
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-accent/70">Side A</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                {(showSides ? album.tracks.slice(0, midpoint) : album.tracks).map((t) => (
+                  <TrackCard
+                    key={t.id}
+                    track={t}
+                    albumImage={album.image}
+                    albumArtist={album.artist}
+                    playing={playingTrack === t.id}
+                    onPlay={() => t.previewUrl && playPreview(t.id, t.previewUrl)}
+                  />
+                ))}
               </div>
 
-              {showSides ? (
+              {showSides && (
                 <>
-                  {/* Side A */}
-                  <div>
-                    <div className="px-5 pt-3 pb-1">
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-accent/70">Side A</span>
-                    </div>
-                    {album.tracks.slice(0, midpoint).map((t, i) => (
-                      <TrackRow
-                        key={t.id}
-                        track={t}
-                        index={i + 1}
-                        playing={playingTrack === t.id}
-                        onPlay={() => t.previewUrl && playPreview(t.id, t.previewUrl)}
-                        hasPreview={!!t.previewUrl}
-                      />
-                    ))}
+                  <div className="mt-6 mb-3">
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-accent/70">Side B</span>
                   </div>
-                  {/* Divider */}
-                  <div className="mx-5 border-t border-dashed border-border" />
-                  {/* Side B */}
-                  <div>
-                    <div className="px-5 pt-3 pb-1">
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-accent/70">Side B</span>
-                    </div>
-                    {album.tracks.slice(midpoint).map((t, i) => (
-                      <TrackRow
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                    {album.tracks.slice(midpoint).map((t) => (
+                      <TrackCard
                         key={t.id}
                         track={t}
-                        index={midpoint + i + 1}
+                        albumImage={album.image}
+                        albumArtist={album.artist}
                         playing={playingTrack === t.id}
                         onPlay={() => t.previewUrl && playPreview(t.id, t.previewUrl)}
-                        hasPreview={!!t.previewUrl}
                       />
                     ))}
                   </div>
                 </>
-              ) : (
-                album.tracks.map((t, i) => (
-                  <TrackRow
-                    key={t.id}
-                    track={t}
-                    index={i + 1}
-                    playing={playingTrack === t.id}
-                    onPlay={() => t.previewUrl && playPreview(t.id, t.previewUrl)}
-                    hasPreview={!!t.previewUrl}
-                  />
-                ))
               )}
-
-              {/* Sleeve footer */}
-              <div className="px-5 py-3 border-t border-border">
-                <p className="text-[10px] text-muted tracking-wide uppercase">
-                  {album.artist.name} &middot; {album.name}
-                  {album.releaseDate && <> &middot; {album.releaseDate.slice(0, 4)}</>}
-                </p>
-              </div>
             </div>
           )}
         </div>
@@ -271,42 +246,66 @@ function AlbumContent() {
   );
 }
 
-function TrackRow({ track, index, playing, onPlay, hasPreview }: {
-  track: { id: string; name: string; slug: string; durationMs: number; previewUrl: string | null };
-  index: number;
+function TrackCard({ track, albumImage, albumArtist, playing, onPlay }: {
+  track: { id: string; name: string; slug: string; image: string | null; durationMs: number; previewUrl: string | null; artist: { name: string; slug: string } };
+  albumImage: string | null;
+  albumArtist: { name: string; slug: string };
   playing: boolean;
   onPlay: () => void;
-  hasPreview: boolean;
 }) {
+  const image = track.image ?? albumImage;
+  const artist = track.artist ?? albumArtist;
+  const hasPreview = !!track.previewUrl;
+
   return (
-    <div className="flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-white/[0.03] group">
-      <span className="w-6 text-right text-xs font-mono text-muted shrink-0">{String(index).padStart(2, "0")}</span>
-
-      {hasPreview ? (
-        <button onClick={onPlay} className="shrink-0">
-          <div className={`flex h-7 w-7 items-center justify-center rounded-full transition-colors ${playing ? "bg-accent text-white" : "bg-accent/10 text-accent group-hover:bg-accent/20"}`}>
-            {playing ? (
-              <Pause className="h-3 w-3" fill="currentColor" />
-            ) : (
-              <Play className="h-3 w-3 ml-0.5" fill="currentColor" />
-            )}
+    <div className="group">
+      {/* Cover art with play overlay */}
+      <div className="relative aspect-square rounded-lg overflow-hidden ring-1 ring-border bg-surface mb-2">
+        {image ? (
+          <img src={image} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-surface">
+            <Music className="h-8 w-8 text-muted/30" />
           </div>
-        </button>
-      ) : (
-        <div className="w-7 shrink-0" />
-      )}
+        )}
 
-      <div className="min-w-0 flex-1">
-        <Link href={`/track/${track.slug}`} className="text-sm font-medium hover:text-accent transition-colors truncate block">
-          {track.name}
-        </Link>
+        {/* Play button overlay */}
+        {hasPreview && (
+          <button
+            onClick={onPlay}
+            className={`absolute inset-0 flex items-center justify-center transition-all ${
+              playing ? "bg-black/40" : "bg-black/0 opacity-0 group-hover:opacity-100 group-hover:bg-black/40"
+            }`}
+          >
+            <div className={`flex h-10 w-10 items-center justify-center rounded-full shadow-lg transition-transform ${
+              playing ? "bg-accent scale-100" : "bg-foreground scale-90 group-hover:scale-100"
+            }`}>
+              {playing ? (
+                <Pause className="h-4 w-4 text-white" fill="currentColor" />
+              ) : (
+                <Play className="h-4 w-4 ml-0.5 text-background" fill="currentColor" />
+              )}
+            </div>
+          </button>
+        )}
+
+        {/* Duration badge */}
+        {track.durationMs > 0 && (
+          <span className="absolute bottom-1.5 right-1.5 text-[9px] font-mono text-white/70 bg-black/50 rounded px-1 py-0.5 backdrop-blur-sm">
+            {Math.floor(track.durationMs / 60000)}:{String(Math.floor((track.durationMs % 60000) / 1000)).padStart(2, "0")}
+          </span>
+        )}
       </div>
 
-      {track.durationMs > 0 && (
-        <span className="text-xs font-mono text-muted shrink-0">
-          {Math.floor(track.durationMs / 60000)}:{String(Math.floor((track.durationMs % 60000) / 1000)).padStart(2, "0")}
-        </span>
-      )}
+      {/* Track name */}
+      <Link href={`/track/${track.slug}`} className="text-[13px] font-medium hover:text-accent transition-colors truncate block leading-tight">
+        {track.name}
+      </Link>
+
+      {/* Artist name */}
+      <Link href={`/artist/${artist.slug}`} className="text-[11px] text-muted hover:text-accent transition-colors truncate block mt-0.5 leading-tight">
+        {artist.name}
+      </Link>
     </div>
   );
 }

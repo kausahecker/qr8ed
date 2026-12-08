@@ -13,7 +13,7 @@ export async function GET(
     include: {
       artist: { select: { id: true, name: true, slug: true, image: true } },
       tracks: {
-        select: { id: true, name: true, slug: true, image: true, durationMs: true, previewUrl: true },
+        select: { id: true, name: true, slug: true, image: true, durationMs: true, previewUrl: true, artist: { select: { name: true, slug: true } } },
         orderBy: { id: "asc" },
       },
     },
@@ -79,7 +79,7 @@ export async function GET(
           include: {
             artist: { select: { id: true, name: true, slug: true, image: true } },
             tracks: {
-              select: { id: true, name: true, slug: true, image: true, durationMs: true, previewUrl: true },
+              select: { id: true, name: true, slug: true, image: true, durationMs: true, previewUrl: true, artist: { select: { name: true, slug: true } } },
               orderBy: { id: "asc" },
             },
           },
