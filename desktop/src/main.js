@@ -1,5 +1,8 @@
 const { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, shell } = require("electron");
 const path = require("path");
+const { exec } = require("child_process");
+const { promisify } = require("util");
+const execAsync = promisify(exec);
 const Store = require("electron-store");
 const { Scrobbler } = require("./scrobbler");
 
@@ -208,6 +211,55 @@ ipcMain.handle("media-timestamp", () => {
 ipcMain.handle("media-seek", (_event, positionSeconds) => {
   if (!scrobbler) return { success: false, error: "no_scrobbler" };
   return scrobbler.executeMediaControl(`seek:${positionSeconds}`);
+});
+
+ipcMain.handle("scan-bluetooth-devices", async () => {
+  if (process.platform !== "win32") return [];
+  const script = `
+$devices = @()
+$btPath = 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\BTHPORT\\Parameters\\Devices'
+if (Test-Path $btPath) {
+  Get-ChildItem $btPath | ForEach-Object {
+    $mac = $_.PSChildName
+    $props = Get-ItemProperty $_.PSPath
+    $nameBytes = $props.Name
+    $name = if ($nameBytes -is [byte[]]) {
+      [System.Text.Encoding]::UTF8.GetString($nameBytes).TrimEnd([char]0)
+    } elseif ($nameBytes) { [string]$nameBytes } else { '' }
+    $cod = if ($props.COD) { [int]$props.COD } else { 0 }
+    $devices += @{ mac = $mac; name = $name; cod = $cod }
+  }
+}
+$devices | ConvertTo-Json -Compress
+`.trim();
+  try {
+    const { stdout } = await execAsync(
+      `powershell.exe -NoProfile -NonInteractive -Command "${script.replace(/"/g, '\\"').replace(/\n/g, "; ")}"`,
+      { timeout: 10000 }
+    );
+    const raw = JSON.parse(stdout.trim());
+    const items = Array.isArray(raw) ? raw : [raw];
+    return items.filter((d) => d.name && d.cod > 0).map((d) => {
+      const majorClass = (d.cod >> 8) & 0x1f;
+      const minorClass = (d.cod >> 2) & 0x3f;
+      let type = "unknown", icon = "📡";
+      if (majorClass === 0x04) {
+        switch (minorClass) {
+          case 0x01: type = "earbuds"; icon = "🎧"; break;
+          case 0x02: type = "headphones"; icon = "🎧"; break;
+          case 0x05: type = "speaker"; icon = "🔊"; break;
+          case 0x06: type = "headphones"; icon = "🎧"; break;
+          case 0x07: type = "speaker"; icon = "🔊"; break;
+          case 0x08: type = "car"; icon = "🚗"; break;
+          case 0x0a: type = "speaker"; icon = "🔊"; break;
+          default: type = "audio"; icon = "🎵"; break;
+        }
+      }
+      return { mac: d.mac, name: d.name, deviceType: type, icon };
+    }).filter((d) => ["earbuds", "headphones", "speaker", "car", "audio"].includes(d.deviceType));
+  } catch {
+    return [];
+  }
 });
 
 app.whenReady().then(() => {

@@ -199,15 +199,17 @@ export default function DevicesPage() {
   const scanDevices = async () => {
     setScanning(true);
     try {
-      const res = await fetch("/api/devices", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "scan" }),
-      });
-      const data = await res.json();
-      if (data.devices) {
-        await fetchDevices();
+      const connector = (window as unknown as { deviceConnector?: { scanBluetoothDevices: () => Promise<{ mac: string; name: string; deviceType: string; icon: string }[]> } }).deviceConnector;
+      if (!connector?.scanBluetoothDevices) return;
+      const found = await connector.scanBluetoothDevices();
+      if (found.length > 0) {
+        await fetch("/api/devices", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "sync", devices: found }),
+        });
       }
+      await fetchDevices();
     } catch { /* ignore */ }
     setScanning(false);
   };

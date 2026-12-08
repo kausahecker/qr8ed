@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-helpers";
-import { scanBluetoothDevices } from "@/lib/bluetooth-devices";
 
 // GET: List all registered devices for the user
 export async function GET() {
@@ -16,19 +15,19 @@ export async function GET() {
   return NextResponse.json({ devices });
 }
 
-// POST: Scan for Bluetooth devices and sync with DB
+// POST: Sync devices from desktop client scan
 export async function POST(request: NextRequest) {
   const user = await getAuthUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await request.json().catch(() => ({}));
-  const action = body.action;
 
-  if (action === "scan") {
-    const found = await scanBluetoothDevices();
+  if (body.action === "sync" && Array.isArray(body.devices)) {
+    const found: { mac: string; name: string; deviceType: string; icon: string }[] = body.devices;
 
     const results = [];
     for (const dev of found) {
+      if (!dev.mac || !dev.name) continue;
       const existing = await prisma.bluetoothDevice.findUnique({
         where: { userId_mac: { userId: user.id, mac: dev.mac } },
       });
@@ -45,8 +44,8 @@ export async function POST(request: NextRequest) {
             userId: user.id,
             mac: dev.mac,
             name: dev.name,
-            deviceType: dev.deviceType,
-            icon: dev.icon,
+            deviceType: dev.deviceType || "audio",
+            icon: dev.icon || "🎵",
             lastSeen: new Date(),
             firstSeen: new Date(),
           },
