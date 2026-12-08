@@ -88,6 +88,7 @@ function AlbumContent() {
   const [playingTrack, setPlayingTrack] = useState<string | null>(null);
   const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
   const [progress, setProgress] = useState(0);
+  const [validPreviews, setValidPreviews] = useState<Set<string>>(new Set());
   const artColors = useImageColors(album?.image);
 
   useEffect(() => {
@@ -112,6 +113,22 @@ function AlbumContent() {
       })
       .catch(() => { setNotFound(true); setLoading(false); });
   }, [slug, searchParams]);
+
+  useEffect(() => {
+    if (!album) return;
+    const tracks = album.tracks.filter((t) => t.previewUrl);
+    if (tracks.length === 0) return;
+    const valid = new Set<string>();
+    let done = 0;
+    tracks.forEach((t) => {
+      const a = new Audio();
+      a.src = t.previewUrl!;
+      const cleanup = () => { done++; if (done >= tracks.length) setValidPreviews(new Set(valid)); };
+      a.addEventListener("canplaythrough", () => { valid.add(t.id); cleanup(); }, { once: true });
+      a.addEventListener("error", cleanup, { once: true });
+      a.load();
+    });
+  }, [album]);
 
   useEffect(() => {
     return () => { audio?.pause(); };
@@ -225,6 +242,7 @@ function AlbumContent() {
                   albumArtist={album.artist}
                   playing={playingTrack === t.id}
                   progress={playingTrack === t.id ? progress : 0}
+                  hasValidPreview={validPreviews.has(t.id)}
                   onPlay={() => t.previewUrl && playPreview(t.id, t.previewUrl)}
                 />
               ))}
@@ -244,6 +262,7 @@ function AlbumContent() {
                       albumArtist={album.artist}
                       playing={playingTrack === t.id}
                       progress={playingTrack === t.id ? progress : 0}
+                      hasValidPreview={validPreviews.has(t.id)}
                       onPlay={() => t.previewUrl && playPreview(t.id, t.previewUrl)}
                     />
                   ))}
@@ -264,7 +283,7 @@ function AlbumContent() {
   );
 }
 
-function TrackRow({ track, index, albumImage, albumArtist, playing, progress, onPlay }: {
+function TrackRow({ track, index, albumImage, albumArtist, playing, progress, hasValidPreview, onPlay }: {
   track: {
     id: string; name: string; slug: string; image: string | null; durationMs: number; previewUrl: string | null;
     artist: { name: string; slug: string };
@@ -275,13 +294,14 @@ function TrackRow({ track, index, albumImage, albumArtist, playing, progress, on
   albumArtist: { name: string; slug: string };
   playing: boolean;
   progress: number;
+  hasValidPreview: boolean;
   onPlay: () => void;
 }) {
   const image = albumImage;
   const featured = track.trackArtists.filter((ta) => ta.role === "featured").map((ta) => ta.artist);
   const primaryArtists = track.trackArtists.filter((ta) => ta.role === "primary").map((ta) => ta.artist);
   const displayPrimary = primaryArtists.length > 0 ? primaryArtists : [track.artist ?? albumArtist];
-  const hasPreview = !!track.previewUrl;
+  const hasPreview = hasValidPreview;
   const circumference = 2 * Math.PI * 16;
   const strokeOffset = circumference - progress * circumference;
 
