@@ -191,11 +191,23 @@ ipcMain.handle("toggle-scrobbler", () => {
 });
 
 ipcMain.handle("media-control", (_event, action) => {
-  if (!["play", "pause", "playpause", "next", "prev"].includes(action)) {
-    return { ok: false, error: "invalid_action" };
-  }
-  if (!scrobbler) return { ok: false, error: "no_scrobbler" };
+  if (!scrobbler) return { success: false, error: "no_scrobbler" };
   return scrobbler.executeMediaControl(action);
+});
+
+ipcMain.handle("media-status", () => {
+  if (!scrobbler) return null;
+  return scrobbler.getFullStatus();
+});
+
+ipcMain.handle("media-timestamp", () => {
+  if (!scrobbler) return null;
+  return scrobbler.getTimestamp();
+});
+
+ipcMain.handle("media-seek", (_event, positionSeconds) => {
+  if (!scrobbler) return { success: false, error: "no_scrobbler" };
+  return scrobbler.executeMediaControl(`seek:${positionSeconds}`);
 });
 
 app.whenReady().then(() => {

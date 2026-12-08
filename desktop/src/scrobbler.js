@@ -1,12 +1,15 @@
-const { execFile } = require("child_process");
 const https = require("https");
 const http = require("http");
-const path = require("path");
 const os = require("os");
 
+let smtc;
+try {
+  smtc = require("@eisland/windows-smtc-helper");
+} catch {
+  smtc = null;
+}
+
 const POLL_INTERVAL = 5000;
-const MEDIA_SCRIPT = path.join(__dirname, "media-detect.ps1");
-const MEDIA_CONTROL_SCRIPT = path.join(__dirname, "media-control.ps1");
 
 const APP_NAMES = {
   "spotify.exe": "Spotify",
@@ -44,7 +47,9 @@ class Scrobbler {
     this.currentSessions = [];
     this.currentDisplay = "Nothing playing";
     this.onTrackChange = null;
+    this.onStatusUpdate = null;
     this._timer = null;
+    this._monitor = null;
     this.deviceName = os.hostname();
   }
 
@@ -56,6 +61,11 @@ class Scrobbler {
   start() {
     if (this.running) return;
     this.running = true;
+
+    if (smtc) {
+      this._startMonitor();
+    }
+
     this._poll();
   }
 
@@ -65,82 +75,173 @@ class Scrobbler {
       clearTimeout(this._timer);
       this._timer = null;
     }
+    if (this._monitor) {
+      this._monitor.stop();
+      this._monitor = null;
+    }
+  }
+
+  _startMonitor() {
+    if (!smtc) return;
+    try {
+      this._monitor = new smtc.SmtcMonitor();
+
+      this._monitor.on("session-media-changed", (_appId, _media) => {
+        this._updateFromSmtc();
+      });
+
+      this._monitor.on("session-playback-changed", (_appId, _playback) => {
+        this._updateFromSmtc();
+      });
+
+      this._monitor.on("session-timeline-changed", (_appId, _timeline) => {
+        if (this.onStatusUpdate) {
+          const status = this.getFullStatus();
+          this.onStatusUpdate(status);
+        }
+      });
+
+      this._monitor.on("session-removed", () => {
+        this._updateFromSmtc();
+      });
+
+      this._monitor.on("error", () => {});
+
+      this._monitor.start();
+    } catch {
+      this._monitor = null;
+    }
+  }
+
+  _updateFromSmtc() {
+    if (!smtc) return;
+
+    try {
+      const status = smtc.getStatus();
+      if (!status || !status.isAvailable || !status.title) {
+        if (this.currentSessions.length > 0 || this.currentDisplay !== "Nothing playing") {
+          this.currentSessions = [];
+          this.lastTrackKeys.clear();
+          this.currentDisplay = "Nothing playing";
+          if (this.onTrackChange) this.onTrackChange("Nothing playing");
+          if (this.onStatusUpdate) this.onStatusUpdate(this.getFullStatus());
+        }
+        return;
+      }
+
+      const app = friendlyAppName(status.sourceAppUserModelId);
+      const session = {
+        track: status.title,
+        artist: status.artist || "Unknown",
+        album: status.albumTitle || null,
+        app,
+      };
+
+      this.currentSessions = [session];
+
+      const key = `${status.title}|${status.artist}`;
+      if (!this.lastTrackKeys.has(app) || this.lastTrackKeys.get(app) !== key) {
+        this.lastTrackKeys.set(app, key);
+        if (this.enabled && this.token) {
+          this._sendScrobble({
+            track: status.title,
+            artist: status.artist,
+            album: status.albumTitle,
+            appId: status.sourceAppUserModelId,
+          });
+        }
+      }
+
+      const display = `${status.title} — ${status.artist}`;
+      if (this.currentDisplay !== display) {
+        this.currentDisplay = display;
+        if (this.onTrackChange) this.onTrackChange(display);
+      }
+
+      if (this.onStatusUpdate) {
+        this.onStatusUpdate(this.getFullStatus());
+      }
+    } catch {}
+  }
+
+  getFullStatus() {
+    if (!smtc) return null;
+    try {
+      const status = smtc.getStatus();
+      if (!status || !status.isAvailable) return null;
+      return {
+        title: status.title,
+        artist: status.artist,
+        album: status.albumTitle,
+        albumArtist: status.albumArtist,
+        thumbnail: status.thumbnail,
+        playbackStatus: status.playbackStatus,
+        shuffle: status.isShuffleActive,
+        repeatMode: status.repeatMode,
+        timeline: status.timeline,
+        controls: status.controls,
+        app: friendlyAppName(status.sourceAppUserModelId),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  getTimestamp() {
+    if (!smtc) return null;
+    try {
+      return smtc.getTimestamp();
+    } catch {
+      return null;
+    }
+  }
+
+  executeMediaControl(action) {
+    if (!smtc) return { success: false, error: "smtc_not_available" };
+
+    try {
+      switch (action) {
+        case "play":
+          return smtc.play();
+        case "pause":
+          return smtc.pause();
+        case "playpause": {
+          const status = smtc.getStatus();
+          if (status && status.playbackStatus === "playing") {
+            return smtc.pause();
+          }
+          return smtc.play();
+        }
+        case "next":
+          return smtc.next();
+        case "prev":
+        case "previous":
+          return smtc.previous();
+        case "stop":
+          return smtc.stop();
+        default:
+          if (typeof action === "string" && action.startsWith("seek:")) {
+            const pos = parseFloat(action.split(":")[1]);
+            if (!isNaN(pos)) return smtc.seek(pos);
+          }
+          return { success: false, error: "unknown_action" };
+      }
+    } catch (e) {
+      return { success: false, error: e.message };
+    }
   }
 
   _poll() {
     if (!this.running) return;
 
     if (this.enabled && this.token) {
-      this._getNowPlaying()
-        .then((sessions) => {
-          if (sessions && sessions.length > 0) {
-            this.currentSessions = sessions.map((s) => ({
-              track: s.track,
-              artist: s.artist,
-              album: s.album,
-              app: friendlyAppName(s.appId),
-            }));
-
-            for (const s of sessions) {
-              const key = `${s.track}|${s.artist}`;
-              const app = friendlyAppName(s.appId);
-              if (!this.lastTrackKeys.has(app) || this.lastTrackKeys.get(app) !== key) {
-                this.lastTrackKeys.set(app, key);
-                this._sendScrobble(s);
-              }
-            }
-
-            const primary = sessions[0];
-            const display = `${primary.track} — ${primary.artist}`;
-            if (this.currentDisplay !== display) {
-              this.currentDisplay = display;
-              if (this.onTrackChange) this.onTrackChange(display);
-            }
-          } else {
-            if (this.currentSessions.length > 0 || this.currentDisplay !== "Nothing playing") {
-              this.currentSessions = [];
-              this.lastTrackKeys.clear();
-              this.currentDisplay = "Nothing playing";
-              if (this.onTrackChange) this.onTrackChange("Nothing playing");
-            }
-          }
-        })
-        .catch(() => {})
-        .finally(() => {
-          this._pollCommands();
-          this._timer = setTimeout(() => this._poll(), POLL_INTERVAL);
-        });
-    } else {
-      this._timer = setTimeout(() => this._poll(), POLL_INTERVAL);
-    }
-  }
-
-  _getNowPlaying() {
-    return new Promise((resolve) => {
-      if (process.platform !== "win32") {
-        resolve([]);
-        return;
+      if (smtc) {
+        this._updateFromSmtc();
       }
+      this._pollCommands();
+    }
 
-      execFile(
-        "powershell.exe",
-        ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", MEDIA_SCRIPT],
-        { timeout: 8000, windowsHide: true },
-        (err, stdout) => {
-          if (err) {
-            resolve([]);
-            return;
-          }
-          try {
-            const data = JSON.parse(stdout.trim());
-            const arr = Array.isArray(data) ? data : data.track ? [data] : [];
-            resolve(arr.filter((s) => s.track));
-          } catch {
-            resolve([]);
-          }
-        }
-      );
-    });
+    this._timer = setTimeout(() => this._poll(), POLL_INTERVAL);
   }
 
   _sendScrobble(info) {
@@ -179,31 +280,6 @@ class Scrobbler {
     req.on("error", () => {});
     req.write(payload);
     req.end();
-  }
-
-  executeMediaControl(action) {
-    return new Promise((resolve) => {
-      if (process.platform !== "win32") {
-        resolve({ ok: false, error: "unsupported_platform" });
-        return;
-      }
-      execFile(
-        "powershell.exe",
-        ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", MEDIA_CONTROL_SCRIPT, "-Action", action],
-        { timeout: 5000, windowsHide: true },
-        (err, stdout) => {
-          if (err) {
-            resolve({ ok: false, error: "exec_failed" });
-            return;
-          }
-          try {
-            resolve(JSON.parse(stdout.trim()));
-          } catch {
-            resolve({ ok: false, error: "parse_failed" });
-          }
-        }
-      );
-    });
   }
 
   _pollCommands() {

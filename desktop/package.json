@@ -50,7 +50,9 @@
     }
   },
   "dependencies": {
-    "electron-store": "^8.2.0"
+    "@eisland/windows-smtc-helper": "^26.0.6",
+    "electron-store": "^8.2.0",
+    "koffi": "^3.4.1"
   },
   "devDependencies": {
     "electron": "^33.0.0",
