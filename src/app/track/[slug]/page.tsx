@@ -286,29 +286,11 @@ function TrackContent() {
     return () => { audio?.pause(); };
   }, [audio]);
 
-  const updateMediaSession = (isPlaying: boolean) => {
-    if (!("mediaSession" in navigator) || !track) return;
-    if (isPlaying) {
-      const img = track.image ?? track.album?.image;
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: track.name,
-        artist: track.artist.name,
-        album: track.album?.name ?? "",
-        artwork: img ? [{ src: img, sizes: "300x300", type: "image/jpeg" }] : [],
-      });
-      navigator.mediaSession.setActionHandler("play", () => { audio?.play(); setPlaying(true); });
-      navigator.mediaSession.setActionHandler("pause", () => { audio?.pause(); setPlaying(false); });
-      navigator.mediaSession.setActionHandler("stop", () => { audio?.pause(); setPlaying(false); });
-      navigator.mediaSession.setActionHandler("previoustrack", null);
-      navigator.mediaSession.setActionHandler("nexttrack", null);
-    }
-  };
-
   const togglePreview = () => {
     if (!track?.previewUrl) return;
     if (audio) {
       if (playing) { audio.pause(); setPlaying(false); }
-      else { audio.play().catch(() => setPlaying(false)); setPlaying(true); updateMediaSession(true); }
+      else { audio.play().catch(() => setPlaying(false)); setPlaying(true); }
     } else {
       const a = new Audio(track.previewUrl);
       a.addEventListener("ended", () => setPlaying(false));
@@ -316,7 +298,6 @@ function TrackContent() {
       a.play().catch(() => setPlaying(false));
       setAudio(a);
       setPlaying(true);
-      updateMediaSession(true);
     }
   };
 
