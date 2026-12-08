@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { Bluetooth, RefreshCw, Headphones, Speaker, Car, Radio, Smartphone, Trash2, Check, X, Plus, Globe, Monitor } from "lucide-react";
+import { Bluetooth, RefreshCw, Headphones, Speaker, Car, Radio, Smartphone, Trash2, Check, X, Plus, Globe } from "lucide-react";
 import AppShell from "@/components/app-shell";
 
 type Device = {
@@ -381,50 +381,68 @@ export default function ConnectionsPage() {
             <div>
               <p className="text-[10px] font-semibold text-muted uppercase tracking-wider mb-3">Your Clients</p>
               <div className="flex flex-col gap-3">
-                {/* Windows client */}
-                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#0078D420" }}>
-                        <WindowsIcon />
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium">qr8ed for Windows</p>
-                        <p className="text-[11px] text-muted-foreground">
-                          {isInstalled
-                            ? `Last active ${desktop?.lastSeen ? timeAgo(desktop.lastSeen) : "recently"}${desktop?.device ? ` · ${desktop.device}` : ""}`
-                            : "Desktop app with activity tracking"}
-                        </p>
+                {/* Windows clients — one card per device */}
+                {clients.length > 0 ? (
+                  clients.map((c) => (
+                    <div key={c.clientId} className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#0078D420" }}>
+                            <WindowsIcon />
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium">qr8ed for Windows</p>
+                            <p className="text-[11px] text-muted-foreground">
+                              Last active {timeAgo(c.lastSeen)}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="rounded-full ring-1 ring-green-500/30 bg-green-500/10 px-3 py-1 text-[11px] font-medium text-green-400">
+                          Active
+                        </span>
                       </div>
                     </div>
-                    {isInstalled ? (
+                  ))
+                ) : isInstalled ? (
+                  <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#0078D420" }}>
+                          <WindowsIcon />
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium">qr8ed for Windows</p>
+                          <p className="text-[11px] text-muted-foreground">
+                            Last active {desktop?.lastSeen ? timeAgo(desktop.lastSeen) : "recently"}
+                          </p>
+                        </div>
+                      </div>
                       <span className="rounded-full ring-1 ring-green-500/30 bg-green-500/10 px-3 py-1 text-[11px] font-medium text-green-400">
                         Active
                       </span>
-                    ) : (
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#0078D420" }}>
+                          <WindowsIcon />
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium">qr8ed for Windows</p>
+                          <p className="text-[11px] text-muted-foreground">Desktop app with activity tracking</p>
+                        </div>
+                      </div>
                       <a
                         href="/download"
                         className="rounded-full ring-1 ring-accent/30 px-3 py-1 text-[11px] font-medium text-accent transition-colors hover:bg-accent/10"
                       >
                         Download
                       </a>
-                    )}
-                  </div>
-                  {clients.length > 1 && (
-                    <div className="mt-3 pt-3 border-t border-border space-y-2">
-                      <p className="text-[10px] font-semibold text-muted uppercase tracking-wider">Connected instances</p>
-                      {clients.map((c) => (
-                        <div key={c.clientId} className="flex items-center justify-between text-xs">
-                          <div className="flex items-center gap-2 text-muted-foreground">
-                            <Monitor className="h-3 w-3" />
-                            {c.device || c.app || c.clientId.slice(0, 8)}
-                          </div>
-                          <span className="text-muted-foreground/60">{timeAgo(c.lastSeen)}</span>
-                        </div>
-                      ))}
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
 
                 {/* Web client */}
                 <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
