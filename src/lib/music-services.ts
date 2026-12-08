@@ -89,23 +89,25 @@ export async function searchSpotifyTrack(
   } | null;
   const t = data?.tracks?.items?.[0];
   if (!t) return empty;
-  const bestAlbumImage = t.album.images.sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url ?? null;
+  const albumImages = t.album?.images ?? [];
+  const bestAlbumImage = albumImages.sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url ?? null;
+  const artists = t.artists ?? [];
   return {
     id: t.id,
-    url: t.external_urls.spotify,
-    previewUrl: t.preview_url,
+    url: t.external_urls?.spotify ?? null,
+    previewUrl: t.preview_url ?? null,
     image: bestAlbumImage,
-    albumId: t.album.id,
-    albumUrl: t.album.external_urls.spotify,
-    albumName: t.album.name,
+    albumId: t.album?.id ?? null,
+    albumUrl: t.album?.external_urls?.spotify ?? null,
+    albumName: t.album?.name ?? null,
     albumImage: bestAlbumImage,
-    albumReleaseDate: t.album.release_date,
-    albumTotalTracks: t.album.total_tracks,
-    artistId: t.artists[0]?.id ?? null,
-    artistUrl: t.artists[0]?.external_urls.spotify ?? null,
+    albumReleaseDate: t.album?.release_date ?? null,
+    albumTotalTracks: t.album?.total_tracks ?? null,
+    artistId: artists[0]?.id ?? null,
+    artistUrl: artists[0]?.external_urls?.spotify ?? null,
     artistImage: null,
-    artists: t.artists.map((a) => ({ id: a.id, name: a.name, url: a.external_urls.spotify })),
-    durationMs: t.duration_ms,
+    artists: artists.map((a) => ({ id: a.id, name: a.name, url: a.external_urls?.spotify ?? "" })),
+    durationMs: t.duration_ms ?? null,
   };
 }
 
@@ -128,15 +130,16 @@ export async function searchSpotifyArtist(
   const items = data?.artists?.items;
   if (!items || items.length === 0) return empty;
   const a = items.find((i) => i.name.toLowerCase() === artistName.toLowerCase()) ?? items[0];
-  const sorted = [...a.images].sort((x, y) => (y.width || 0) - (x.width || 0));
+  const images = a.images ?? [];
+  const sorted = [...images].sort((x, y) => (y.width || 0) - (x.width || 0));
   return {
     id: a.id,
-    url: a.external_urls.spotify,
+    url: a.external_urls?.spotify ?? null,
     image: sorted.find((i) => (i.width || 0) <= 320)?.url ?? sorted[sorted.length - 1]?.url ?? null,
     imageLarge: sorted[0]?.url ?? null,
-    genres: a.genres,
+    genres: a.genres ?? [],
     followers: a.followers?.total ?? 0,
-    popularity: a.popularity,
+    popularity: a.popularity ?? 0,
   };
 }
 
@@ -159,15 +162,15 @@ export async function searchSpotifyAlbum(
   } | null;
   const al = data?.albums?.items?.[0];
   if (!al) return empty;
-  const bestImage = al.images.sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url ?? null;
+  const bestImage = (al.images ?? []).sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url ?? null;
   return {
     id: al.id,
-    url: al.external_urls.spotify,
+    url: al.external_urls?.spotify ?? null,
     image: bestImage,
-    releaseDate: al.release_date,
-    totalTracks: al.total_tracks,
-    albumType: al.album_type,
-    artists: al.artists.map((a) => ({ id: a.id, name: a.name, url: a.external_urls.spotify })),
+    releaseDate: al.release_date ?? null,
+    totalTracks: al.total_tracks ?? null,
+    albumType: al.album_type ?? null,
+    artists: (al.artists ?? []).map((a) => ({ id: a.id, name: a.name, url: a.external_urls?.spotify ?? "" })),
   };
 }
 
@@ -184,13 +187,14 @@ export async function getSpotifyArtist(spotifyId: string): Promise<{
     id: string; external_urls: { spotify: string }; images: { url: string; width: number }[]; genres: string[]; followers: { total: number }; popularity: number;
   } | null;
   if (!data) return null;
-  const sorted = [...data.images].sort((x, y) => (y.width || 0) - (x.width || 0));
+  const images = data.images ?? [];
+  const sorted = [...images].sort((x, y) => (y.width || 0) - (x.width || 0));
   return {
     id: data.id,
-    url: data.external_urls.spotify,
+    url: data.external_urls?.spotify ?? "",
     image: sorted.find((i) => (i.width || 0) <= 320)?.url ?? sorted[sorted.length - 1]?.url ?? null,
     imageLarge: sorted[0]?.url ?? null,
-    genres: data.genres,
+    genres: data.genres ?? [],
     followers: data.followers?.total ?? 0,
     popularity: data.popularity ?? 0,
   };
@@ -205,11 +209,11 @@ export async function getSpotifyArtistAlbums(spotifyId: string): Promise<
   return (data?.items ?? []).map((a) => ({
     id: a.id,
     name: a.name,
-    url: a.external_urls.spotify,
-    image: a.images.sort((x, y) => (y.width || 0) - (x.width || 0))[0]?.url ?? null,
-    releaseDate: a.release_date,
-    totalTracks: a.total_tracks,
-    albumType: a.album_type,
+    url: a.external_urls?.spotify ?? "",
+    image: (a.images ?? []).sort((x, y) => (y.width || 0) - (x.width || 0))[0]?.url ?? null,
+    releaseDate: a.release_date ?? "",
+    totalTracks: a.total_tracks ?? 0,
+    albumType: a.album_type ?? "album",
   }));
 }
 
@@ -222,10 +226,10 @@ export async function getSpotifyAlbumTracks(spotifyId: string): Promise<
   return (data?.items ?? []).map((t) => ({
     id: t.id,
     name: t.name,
-    url: t.external_urls.spotify,
-    durationMs: t.duration_ms,
-    trackNumber: t.track_number,
-    artists: t.artists.map((a) => ({ id: a.id, name: a.name, url: a.external_urls.spotify })),
+    url: t.external_urls?.spotify ?? "",
+    durationMs: t.duration_ms ?? 0,
+    trackNumber: t.track_number ?? 0,
+    artists: (t.artists ?? []).map((a) => ({ id: a.id, name: a.name, url: a.external_urls?.spotify ?? "" })),
   }));
 }
 
@@ -247,23 +251,23 @@ export async function getSpotifyAlbum(spotifyId: string): Promise<{
     tracks: { items: { id: string; name: string; external_urls: { spotify: string }; duration_ms: number; track_number: number; artists: { id: string; name: string; external_urls: { spotify: string } }[] }[] };
   } | null;
   if (!data) return null;
-  const bestImage = data.images.sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url ?? null;
+  const bestImage = (data.images ?? []).sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url ?? null;
   return {
     id: data.id,
     name: data.name,
-    url: data.external_urls.spotify,
+    url: data.external_urls?.spotify ?? "",
     image: bestImage,
-    releaseDate: data.release_date,
-    totalTracks: data.total_tracks,
-    albumType: data.album_type,
-    artists: data.artists.map((a) => ({ id: a.id, name: a.name, url: a.external_urls.spotify })),
-    tracks: data.tracks.items.map((t) => ({
+    releaseDate: data.release_date ?? "",
+    totalTracks: data.total_tracks ?? 0,
+    albumType: data.album_type ?? "album",
+    artists: (data.artists ?? []).map((a) => ({ id: a.id, name: a.name, url: a.external_urls?.spotify ?? "" })),
+    tracks: (data.tracks?.items ?? []).map((t) => ({
       id: t.id,
       name: t.name,
-      url: t.external_urls.spotify,
-      durationMs: t.duration_ms,
-      trackNumber: t.track_number,
-      artists: t.artists.map((a) => ({ id: a.id, name: a.name, url: a.external_urls.spotify })),
+      url: t.external_urls?.spotify ?? "",
+      durationMs: t.duration_ms ?? 0,
+      trackNumber: t.track_number ?? 0,
+      artists: (t.artists ?? []).map((a) => ({ id: a.id, name: a.name, url: a.external_urls?.spotify ?? "" })),
     })),
   };
 }

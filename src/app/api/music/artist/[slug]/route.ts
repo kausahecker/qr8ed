@@ -37,6 +37,7 @@ export async function GET(
     return NextResponse.json({ error: "Artist not found" }, { status: 404 });
   }
 
+  try {
   // --- 1. Spotify: primary source for artist info ---
   if (!artist.spotifyId) {
     const sp = await searchSpotifyArtist(artist.name);
@@ -257,6 +258,10 @@ export async function GET(
         }
       }
     }
+  }
+
+  } catch (e) {
+    console.error("Artist enrichment error:", e);
   }
 
   // --- 5. Re-fetch enriched artist ---
