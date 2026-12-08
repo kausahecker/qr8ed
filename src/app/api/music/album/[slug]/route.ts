@@ -94,16 +94,19 @@ export async function GET(
     }
   }
 
-  // Fallback: parse "feat." from track names for tracks still missing trackArtists
-  const stillNeedsArtists = album.tracks.filter((t) => t.trackArtists.length === 0);
+  // Fallback: parse "feat./with" from track names for tracks missing featured artists
+  const stillNeedsArtists = album.tracks.filter((t) => {
+    const hasFeatured = t.trackArtists.some((ta) => ta.role === "featured");
+    return !hasFeatured;
+  });
   if (stillNeedsArtists.length > 0) {
-    const featPattern = /(?:[\(\[]\s*)?(?:feat\.?|ft\.?|featuring)\s+(.+?)(?:[\)\]]|$)/i;
+    const featPattern = /(?:[\(\[]\s*)?(?:feat\.?|ft\.?|featuring|with)\s+(.+?)(?:[\)\]]|$)/i;
     let didBackfill = false;
     for (const t of stillNeedsArtists) {
       const match = t.name.match(featPattern);
       if (!match) continue;
       const featNames = match[1].split(/\s*[,&]\s*/);
-      // Add the album artist as primary
+      // Add the album artist as primary if no trackArtists exist
       const albumArtistSlug = album.artist.slug;
       const albumArtistRecord = await prisma.artist.findUnique({ where: { slug: albumArtistSlug } });
       if (albumArtistRecord) {
