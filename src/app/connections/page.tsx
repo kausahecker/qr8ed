@@ -526,8 +526,8 @@ export default function ConnectionsPage() {
                 <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#4FC3F720" }}>
-                        <img src="/icons/lrclib.svg" alt="LRCLIB" className="h-5 w-5" />
+                      <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#1a1a5e20" }}>
+                        <img src="/icons/lrclib.png" alt="LRCLIB" className="h-6 w-6 rounded" />
                       </div>
                       <div>
                         <p className="text-sm font-medium">LRCLIB</p>
