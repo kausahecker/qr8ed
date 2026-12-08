@@ -385,7 +385,7 @@ export default function ConnectionsPage() {
                 <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/10">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#0078D420" }}>
                         <WindowsIcon />
                       </div>
                       <div>
@@ -463,7 +463,7 @@ export default function ConnectionsPage() {
                       </div>
                     </div>
                     <span className="rounded-full ring-1 ring-green-500/30 bg-green-500/10 px-3 py-1 text-[11px] font-medium text-green-400">
-                      Connected
+                      Built-in
                     </span>
                   </div>
                 </div>
@@ -481,7 +481,7 @@ export default function ConnectionsPage() {
                       </div>
                     </div>
                     <span className="rounded-full ring-1 ring-green-500/30 bg-green-500/10 px-3 py-1 text-[11px] font-medium text-green-400">
-                      Connected
+                      Built-in
                     </span>
                   </div>
                 </div>
@@ -499,7 +499,7 @@ export default function ConnectionsPage() {
                       </div>
                     </div>
                     <span className="rounded-full ring-1 ring-green-500/30 bg-green-500/10 px-3 py-1 text-[11px] font-medium text-green-400">
-                      Connected
+                      Built-in
                     </span>
                   </div>
                 </div>
@@ -517,7 +517,25 @@ export default function ConnectionsPage() {
                       </div>
                     </div>
                     <span className="rounded-full ring-1 ring-green-500/30 bg-green-500/10 px-3 py-1 text-[11px] font-medium text-green-400">
-                      Connected
+                      Built-in
+                    </span>
+                  </div>
+                </div>
+
+                {/* LRCLIB */}
+                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#4FC3F720" }}>
+                        <img src="/icons/lrclib.svg" alt="LRCLIB" className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium">LRCLIB</p>
+                        <p className="text-[11px] text-muted-foreground">Synced &amp; live lyrics</p>
+                      </div>
+                    </div>
+                    <span className="rounded-full ring-1 ring-green-500/30 bg-green-500/10 px-3 py-1 text-[11px] font-medium text-green-400">
+                      Built-in
                     </span>
                   </div>
                 </div>
@@ -535,7 +553,7 @@ export default function ConnectionsPage() {
                       </div>
                     </div>
                     <span className="rounded-full ring-1 ring-green-500/30 bg-green-500/10 px-3 py-1 text-[11px] font-medium text-green-400">
-                      Connected
+                      Built-in
                     </span>
                   </div>
                 </div>
