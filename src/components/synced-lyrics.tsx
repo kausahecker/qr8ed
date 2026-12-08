@@ -251,39 +251,32 @@ export default function SyncedLyrics({
     <div
       ref={containerRef}
       onScroll={handleScroll}
-      className="relative max-h-[60vh] overflow-y-auto overflow-x-hidden scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent"
+      className="relative max-h-[60vh] overflow-y-auto overflow-x-hidden font-sans text-sm leading-relaxed space-y-0.5 scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent"
       style={{ scrollBehavior: "smooth" }}
     >
-      <div className="space-y-1 py-4">
-        {lines.map((line, i) => {
-          const isActive = i === currentIndex;
-          const isPast = i < currentIndex;
-          const isFuture = i > currentIndex;
+      {lines.map((line, i) => {
+        const isActive = i === currentIndex;
+        const isPast = i < currentIndex;
 
-          return (
-            <div
-              key={i}
-              ref={isActive ? activeLineRef : undefined}
-              className="transition-all duration-300 ease-out px-2 py-1.5 rounded-lg"
-              style={{
-                color: isActive ? "#ffffff" : isPast ? "#6b6355" : "#8a8275",
-                fontSize: isActive ? "1.125rem" : "0.9375rem",
-                fontWeight: isActive ? 600 : 400,
-                opacity: isActive ? 1 : isPast ? 0.5 : 0.7,
-                transformOrigin: "left center",
-                backgroundColor: isActive ? "rgba(255,255,255,0.05)" : "transparent",
-              }}
-            >
-              {annotations?.length ? (
-                <AnnotatedLine text={line.text} annotations={annotations} isActive={isActive} />
-              ) : (
-                line.text
-              )}
-            </div>
-          );
-        })}
-      </div>
-
+        return (
+          <div
+            key={i}
+            ref={isActive ? activeLineRef : undefined}
+            className="transition-colors duration-300 ease-out"
+            style={{
+              color: isActive ? "#ffffff" : isPast ? "#6b6355" : "#d4cfc0",
+              fontWeight: isActive ? 600 : 400,
+              opacity: isActive ? 1 : isPast ? 0.5 : 0.7,
+            }}
+          >
+            {annotations?.length ? (
+              <AnnotatedLine text={line.text} annotations={annotations} isActive={isActive} />
+            ) : (
+              line.text
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
