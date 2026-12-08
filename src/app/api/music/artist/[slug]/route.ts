@@ -40,13 +40,14 @@ export async function GET(
     (artist as typeof artist & { spotifyUrl: string }).spotifyUrl = spotifyUrl;
   }
 
-  // Fetch images if missing but we have a Deezer ID
-  if ((!artist.imageLarge || !artist.image) && artist.deezerIdExt) {
+  // Fetch proper artist photos from Deezer if missing or wrong (DB may have album art)
+  const hasWrongImage = artist.image && !artist.image.includes("/images/artist/");
+  if (artist.deezerIdExt && (!artist.imageLarge || !artist.image || hasWrongImage)) {
     const deezerArtist = await getDeezerArtist(parseInt(artist.deezerIdExt));
     if (deezerArtist) {
       const updates: Record<string, string> = {};
       if (!artist.imageLarge && deezerArtist.imageXl) updates.imageLarge = deezerArtist.imageXl;
-      if (!artist.image && deezerArtist.image) updates.image = deezerArtist.image;
+      if ((!artist.image || hasWrongImage) && deezerArtist.image) updates.image = deezerArtist.image;
       if (Object.keys(updates).length > 0) {
         await prisma.artist.update({
           where: { id: artist.id },
