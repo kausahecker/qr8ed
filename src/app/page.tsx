@@ -82,7 +82,15 @@ export default function Home() {
       .then((r) => r.json())
       .then((d) => {
         setPlaying(d.playing ?? []);
-        setHistory(d.history ?? []);
+        const raw: ActivityEntry[] = d.history ?? [];
+        const seen = new Set<string>();
+        const deduped = raw.filter((h) => {
+          const key = `${h.track}|${h.artist}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+        setHistory(deduped);
         setLoading(false);
       })
       .catch(() => setLoading(false));
