@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
-import { Music, Play, Pause, SkipBack, SkipForward } from "lucide-react";
+import { Music, Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Volume1 } from "lucide-react";
 import EntityLink from "@/components/entity-link";
 
 type PlayingSession = {
@@ -36,6 +36,20 @@ type MediaStatus = {
   app: string;
 };
 
+type RemoteMediaState = {
+  track: string | null;
+  artist: string | null;
+  album: string | null;
+  image: string | null;
+  playbackStatus: string;
+  position: number;
+  duration: number;
+  volume: number | null;
+  controls: Record<string, boolean> | null;
+  app: string | null;
+  ts: number;
+};
+
 declare global {
   interface Window {
     deviceConnector?: {
@@ -45,6 +59,8 @@ declare global {
       mediaStatus: () => Promise<MediaStatus | null>;
       mediaTimestamp: () => Promise<{ isAvailable: boolean; playbackStatus: string; timeline: { position: number; endTime: number } | null } | null>;
       mediaSeek: (pos: number) => Promise<{ success: boolean }>;
+      mediaVolume?: (level: number) => Promise<{ success: boolean }>;
+      getVolume?: () => Promise<number | null>;
       platform: string;
     };
   }
@@ -60,10 +76,14 @@ export default function NowPlayingSidebar() {
   const [playing, setPlaying] = useState<PlayingSession[]>([]);
   const [desktopSessions, setDesktopSessions] = useState<DesktopSession[]>([]);
   const [mediaStatus, setMediaStatus] = useState<MediaStatus | null>(null);
+  const [remoteState, setRemoteState] = useState<RemoteMediaState | null>(null);
   const [isDesktop, setIsDesktop] = useState(false);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [volume, setVolume] = useState(100);
+  const [isMuted, setIsMuted] = useState(false);
+  const [prevVolume, setPrevVolume] = useState(100);
   const positionTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
@@ -100,26 +120,63 @@ export default function NowPlayingSidebar() {
           setDuration(s.timeline.endTime);
         }
       });
+      window.deviceConnector!.getVolume?.().then((v) => {
+        if (v != null) {
+          setVolume(Math.round(v));
+          setIsMuted(v === 0);
+        }
+      });
     };
     poll();
     const interval = setInterval(poll, 3000);
     return () => clearInterval(interval);
   }, []);
 
-  // Tick position forward when playing (desktop only)
+  // Web: poll remote media state from desktop app via API
+  useEffect(() => {
+    if (window.deviceConnector) return;
+    const poll = () => {
+      fetch("/api/media-status")
+        .then((r) => r.json())
+        .then((d) => {
+          if (d.state) {
+            setRemoteState(d.state);
+            setIsPlaying(d.state.playbackStatus === "playing");
+            setPosition(d.state.position ?? 0);
+            setDuration(d.state.duration ?? 0);
+            if (d.state.volume != null) {
+              setVolume(Math.round(d.state.volume));
+              setIsMuted(d.state.volume === 0);
+            }
+          } else {
+            setRemoteState(null);
+          }
+        })
+        .catch(() => {});
+    };
+    poll();
+    const interval = setInterval(poll, 3000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Tick position forward when playing
   useEffect(() => {
     if (positionTimer.current) clearInterval(positionTimer.current);
-    if (isPlaying && isDesktop && duration > 0) {
+    if (isPlaying && duration > 0) {
       positionTimer.current = setInterval(() => {
         setPosition((p) => Math.min(p + 1, duration));
       }, 1000);
     }
     return () => { if (positionTimer.current) clearInterval(positionTimer.current); };
-  }, [isPlaying, isDesktop, duration]);
+  }, [isPlaying, duration]);
 
-  const sendCommand = useCallback(async (action: string) => {
+  const sendCommand = useCallback(async (action: string, value?: number) => {
     if (window.deviceConnector?.mediaControl) {
-      await window.deviceConnector.mediaControl(action);
+      if (action === "volume" && window.deviceConnector.mediaVolume) {
+        await window.deviceConnector.mediaVolume(value ?? 0);
+      } else {
+        await window.deviceConnector.mediaControl(action);
+      }
       if (action === "playpause") setIsPlaying((p) => !p);
       setTimeout(() => {
         window.deviceConnector!.mediaStatus?.().then((s) => {
@@ -136,11 +193,11 @@ export default function NowPlayingSidebar() {
       await fetch("/api/media-control", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action }),
+        body: JSON.stringify({ action, value }),
       });
       if (action === "playpause") setIsPlaying((p) => !p);
     }
-    setTimeout(fetchActivity, 1500);
+    if (action !== "volume") setTimeout(fetchActivity, 1500);
   }, [fetchActivity]);
 
   const handleSeek = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
@@ -151,10 +208,39 @@ export default function NowPlayingSidebar() {
     setPosition(newPos);
     if (window.deviceConnector?.mediaSeek) {
       window.deviceConnector.mediaSeek(newPos);
+    } else {
+      fetch("/api/media-control", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "seek", value: newPos }),
+      });
     }
   }, [duration]);
 
-  // Merge desktop + server sessions
+  const handleVolumeChange = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const newVol = Math.round(pct * 100);
+    setVolume(newVol);
+    setIsMuted(newVol === 0);
+    sendCommand("volume", newVol);
+  }, [sendCommand]);
+
+  const toggleMute = useCallback(() => {
+    if (isMuted) {
+      const restored = prevVolume > 0 ? prevVolume : 50;
+      setVolume(restored);
+      setIsMuted(false);
+      sendCommand("volume", restored);
+    } else {
+      setPrevVolume(volume);
+      setVolume(0);
+      setIsMuted(true);
+      sendCommand("volume", 0);
+    }
+  }, [isMuted, volume, prevVolume, sendCommand]);
+
+  // Merge desktop + server + remote sessions
   const desktopKeys = new Set(desktopSessions.map((s) => `${s.track}|${s.artist}|${s.app}`));
   const serverOnly = playing.filter((s) => !desktopKeys.has(`${s.track}|${s.artist}|${s.app ?? ""}`));
   const serverByKey = new Map(playing.map((s) => [`${s.track}|${s.artist}`, s]));
@@ -174,10 +260,25 @@ export default function NowPlayingSidebar() {
     })),
   ];
 
+  // If web-only and remote state has track info, inject it
+  if (!isDesktop && remoteState?.track && allSessions.length === 0) {
+    allSessions.push({
+      track: remoteState.track,
+      artist: remoteState.artist ?? "",
+      album: remoteState.album,
+      image: remoteState.image,
+      app: remoteState.app ?? "Desktop",
+      device: "Desktop" as string | null,
+      source: "remote",
+    });
+  }
+
   if (allSessions.length === 0) return null;
 
   const current = allSessions[0];
   const progress = duration > 0 ? position / duration : 0;
+  const VolumeIcon = isMuted || volume === 0 ? VolumeX : volume < 50 ? Volume1 : Volume2;
+
   return (
     <div className="border-t border-border/60 bg-gradient-to-t from-surface to-transparent px-3 py-2.5">
       {/* Track info row */}
@@ -257,10 +358,29 @@ export default function NowPlayingSidebar() {
         </button>
       </div>
 
+      {/* Volume */}
+      <div className="flex items-center gap-1.5 mt-1.5 px-1">
+        <button
+          onClick={toggleMute}
+          className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
+        >
+          <VolumeIcon className="h-3 w-3" />
+        </button>
+        <div
+          className="relative h-1 flex-1 rounded-full bg-white/[0.08] cursor-pointer group"
+          onClick={handleVolumeChange}
+        >
+          <div
+            className="absolute inset-y-0 left-0 rounded-full bg-foreground/50 group-hover:bg-accent transition-colors"
+            style={{ width: `${volume}%` }}
+          />
+        </div>
+      </div>
+
       {/* Source */}
       <p className="text-center text-[9px] text-muted/40 mt-1 font-mono">
         {current.app ?? current.device ?? ""}
-        {!isDesktop && " · via desktop"}
+        {!isDesktop && remoteState ? " · via desktop" : !isDesktop ? " · via desktop" : ""}
       </p>
     </div>
   );

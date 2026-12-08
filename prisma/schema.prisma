@@ -15,6 +15,7 @@ model User {
   updatedAt        DateTime     @updatedAt
 
   mediaCommand     String?
+  mediaState       String?
 
   receivedRequests Friendship[] @relation("FriendshipReceiver")
   sentRequests     Friendship[] @relation("FriendshipSender")

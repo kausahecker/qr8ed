@@ -9,13 +9,20 @@ export async function POST(request: NextRequest) {
 
   const body = await request.json().catch(() => null);
   const action = body?.action;
-  if (!action || !["play", "pause", "playpause", "next", "prev"].includes(action)) {
+  if (!action || !["play", "pause", "playpause", "next", "prev", "volume", "seek"].includes(action)) {
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+  }
+
+  let cmd = `${action}:${Date.now()}`;
+  if (action === "volume" && body?.value != null) {
+    cmd = `volume:${body.value}:${Date.now()}`;
+  } else if (action === "seek" && body?.value != null) {
+    cmd = `seek:${body.value}:${Date.now()}`;
   }
 
   await prisma.user.update({
     where: { id: user.id },
-    data: { mediaCommand: `${action}:${Date.now()}` },
+    data: { mediaCommand: cmd },
   });
 
   return NextResponse.json({ ok: true });
@@ -33,17 +40,20 @@ export async function GET() {
 
   if (!u?.mediaCommand) return NextResponse.json({ command: null });
 
-  const [action, ts] = u.mediaCommand.split(":");
+  const parts = u.mediaCommand.split(":");
+  const action = parts[0];
+  // volume:value:ts or seek:value:ts have 3 parts; simple commands have 2
+  const hasValue = (action === "volume" || action === "seek") && parts.length >= 3;
+  const value = hasValue ? Number(parts[1]) : undefined;
+  const ts = hasValue ? parts[2] : parts[1];
   const age = Date.now() - Number(ts);
 
-  // Expire after 10 seconds
   if (age > 10000) return NextResponse.json({ command: null });
 
-  // Clear the command
   await prisma.user.update({
     where: { id: user.id },
     data: { mediaCommand: null },
   });
 
-  return NextResponse.json({ command: action });
+  return NextResponse.json({ command: action, ...(value !== undefined && { value }) });
 }
