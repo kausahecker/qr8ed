@@ -145,34 +145,37 @@ export async function GET(
     spotifyAlbums = await getSpotifyArtistAlbums(artist.spotifyId);
   }
 
+  // Always sync Spotify albums to DB (ensures completeness on every visit)
+  if (spotifyAlbums.length > 0) {
+    for (const sa of spotifyAlbums) {
+      const albumSlug = makeAlbumSlug(sa.name, artist.name);
+      await prisma.album.upsert({
+        where: { slug: albumSlug },
+        update: {
+          ...(sa.image ? { image: sa.image } : {}),
+          ...(sa.releaseDate ? { releaseDate: sa.releaseDate } : {}),
+          ...(sa.totalTracks ? { totalTracks: sa.totalTracks } : {}),
+          ...(sa.albumType ? { albumType: sa.albumType } : {}),
+          spotifyId: sa.id,
+          spotifyUrl: sa.url,
+        },
+        create: {
+          name: sa.name,
+          slug: albumSlug,
+          artistId: artist.id,
+          image: sa.image,
+          releaseDate: sa.releaseDate,
+          totalTracks: sa.totalTracks,
+          albumType: sa.albumType,
+          spotifyId: sa.id,
+          spotifyUrl: sa.url,
+        },
+      }).catch(() => {});
+    }
+  }
+
   if (needsAlbumEnrichment) {
-    if (spotifyAlbums.length > 0) {
-      for (const sa of spotifyAlbums) {
-        const albumSlug = makeAlbumSlug(sa.name, artist.name);
-        await prisma.album.upsert({
-          where: { slug: albumSlug },
-          update: {
-            ...(sa.image ? { image: sa.image } : {}),
-            ...(sa.releaseDate ? { releaseDate: sa.releaseDate } : {}),
-            ...(sa.totalTracks ? { totalTracks: sa.totalTracks } : {}),
-            ...(sa.albumType ? { albumType: sa.albumType } : {}),
-            spotifyId: sa.id,
-            spotifyUrl: sa.url,
-          },
-          create: {
-            name: sa.name,
-            slug: albumSlug,
-            artistId: artist.id,
-            image: sa.image,
-            releaseDate: sa.releaseDate,
-            totalTracks: sa.totalTracks,
-            albumType: sa.albumType,
-            spotifyId: sa.id,
-            spotifyUrl: sa.url,
-          },
-        }).catch(() => {});
-      }
-    } else {
+    if (spotifyAlbums.length === 0) {
       // Deezer fallback for album list
       let deezerId = artist.deezerIdExt ? parseInt(artist.deezerIdExt) : null;
       if (deezerId) {
