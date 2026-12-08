@@ -707,15 +707,15 @@ export default function FriendsPage() {
                             <button
                               onClick={(e) => { e.preventDefault(); e.stopPropagation(); savePlaylist(p.id); }}
                               disabled={savingPlaylist.has(p.id) || savedPlaylists.has(p.id)}
-                              className="absolute top-1.5 right-1.5 rounded-full bg-black/70 backdrop-blur-sm p-1.5 text-white opacity-0 transition-all group-hover:opacity-100 hover:bg-accent disabled:opacity-70 disabled:group-hover:opacity-70"
+                              className="absolute top-1 right-1 z-10 rounded-full bg-black/80 backdrop-blur-sm p-2 text-white shadow-lg transition-all group-hover:opacity-100 hover:bg-accent hover:scale-110 disabled:opacity-70 disabled:group-hover:opacity-70"
                               title={savedPlaylists.has(p.id) ? "Saved to library" : "Save to my library"}
                             >
                               {savedPlaylists.has(p.id) ? (
-                                <Check className="h-3 w-3" />
+                                <Check className="h-4 w-4" />
                               ) : savingPlaylist.has(p.id) ? (
-                                <div className="h-3 w-3 animate-spin rounded-full border border-white border-t-transparent" />
+                                <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
                               ) : (
-                                <BookmarkPlus className="h-3 w-3" />
+                                <BookmarkPlus className="h-4 w-4" />
                               )}
                             </button>
                           </div>
