@@ -71,6 +71,7 @@ export default function FriendsPage() {
   const activeConvRef = useRef<string | null>(null);
   const searchTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
   const requestsRef = useRef<HTMLDivElement>(null);
+  const profileFriendRef = useRef<UserInfo | null>(null);
 
   useEffect(() => { activeConvRef.current = activeConv; }, [activeConv]);
 
@@ -213,13 +214,9 @@ export default function FriendsPage() {
     setSending(false);
   }
 
-  async function openProfile(friend: UserInfo) {
-    setShowProfile(true);
-    setProfileLoading(true);
-    setProfilePlaylists([]);
-    setSavedPlaylists(new Set());
+  async function refreshProfileSaved(friendId: string) {
     try {
-      const res = await fetch(`/api/users/${friend.id}/library`, { cache: "no-store" });
+      const res = await fetch(`/api/users/${friendId}/library`, { cache: "no-store" });
       if (res.ok) {
         const d = await res.json();
         const playlists = d.playlists ?? [];
@@ -227,8 +224,39 @@ export default function FriendsPage() {
         setSavedPlaylists(new Set(playlists.filter((p: any) => p.savedByMe).map((p: any) => p.id)));
       }
     } catch {}
+  }
+
+  async function openProfile(friend: UserInfo) {
+    setShowProfile(true);
+    setProfileLoading(true);
+    setProfilePlaylists([]);
+    setSavedPlaylists(new Set());
+    profileFriendRef.current = friend;
+    await refreshProfileSaved(friend.id);
     setProfileLoading(false);
   }
+
+  useEffect(() => {
+    function onRefresh() {
+      if (profileFriendRef.current && showProfile) {
+        refreshProfileSaved(profileFriendRef.current.id);
+      }
+    }
+    function onPageShow(e: PageTransitionEvent) {
+      if (e.persisted) onRefresh();
+    }
+    function onVisibility() {
+      if (document.visibilityState === "visible") onRefresh();
+    }
+    window.addEventListener("focus", onRefresh);
+    window.addEventListener("pageshow", onPageShow);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("focus", onRefresh);
+      window.removeEventListener("pageshow", onPageShow);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [showProfile]);
 
   async function toggleSavePlaylist(playlistId: string) {
     const playlist = profilePlaylists.find((p: any) => p.id === playlistId);
