@@ -8,6 +8,7 @@ import ExternalLinksBar, { buildExternalLinks } from "@/components/external-link
 import { useImageColors } from "@/lib/use-image-color";
 import { Music, Play, Pause, ExternalLink, Disc3, GitBranch, FileText, ListPlus, Check, Plus, X, Loader2 } from "lucide-react";
 import SyncedLyrics from "@/components/synced-lyrics";
+import { useMediaSSE } from "@/lib/use-media-sse";
 
 type TrackData = {
   id: string;
@@ -149,6 +150,15 @@ function TrackContent() {
   const [lyricsLoading, setLyricsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<"details" | "connections">("details");
   const artColors = useImageColors(track?.image ?? track?.album?.image);
+
+  const sseState = useMediaSSE();
+  const isLive = (() => {
+    if (!track || !sseState?.track || !sseState?.artist) return false;
+    const n = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const st = n(sseState.track), sa = n(sseState.artist);
+    const tt = n(track.name), ta = n(track.artist.name);
+    return (st.includes(tt) || tt.includes(st)) && (sa.includes(ta) || ta.includes(sa));
+  })();
 
   const [showPlaylistPicker, setShowPlaylistPicker] = useState(false);
   const [customPlaylists, setCustomPlaylists] = useState<{ id: string; name: string; image: string | null; source: string }[]>([]);
@@ -624,6 +634,7 @@ function TrackContent() {
                         trackName={track!.name}
                         artistName={track!.artist.name}
                         annotations={genius?.annotations}
+                        isLive={isLive}
                       />
                     ) : (
                       <div className="whitespace-pre-wrap font-sans text-sm leading-relaxed" style={{ color: "#d4cfc0" }}>
