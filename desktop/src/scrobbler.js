@@ -27,6 +27,8 @@ const APP_NAMES = {
   "opera.exe": "Opera",
 };
 
+const ALLOWED_SOURCES = new Set(["Spotify"]);
+
 function friendlyAppName(appId) {
   if (!appId) return "Unknown";
   const lower = appId.toLowerCase();
@@ -149,7 +151,7 @@ class Scrobbler {
       const key = `${status.title}|${status.artist}`;
       if (!this.lastTrackKeys.has(app) || this.lastTrackKeys.get(app) !== key) {
         this.lastTrackKeys.set(app, key);
-        if (this.enabled && this.token) {
+        if (this.enabled && this.token && ALLOWED_SOURCES.has(app)) {
           this._sendScrobble({
             track: status.title,
             artist: status.artist,
