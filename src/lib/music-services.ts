@@ -205,7 +205,7 @@ export async function getDeezerAlbum(deezerId: number): Promise<{
   link: string | null;
   releaseDate: string | null;
   nbTracks: number;
-  tracks: { id: number; title: string; preview: string; duration: number; artistName: string | null }[];
+  tracks: { id: number; title: string; preview: string; duration: number; artists: { name: string; id: number }[] }[];
 } | null> {
   try {
     const res = await fetch(`https://api.deezer.com/album/${deezerId}`);
@@ -216,10 +216,12 @@ export async function getDeezerAlbum(deezerId: number): Promise<{
       link?: string;
       release_date?: string;
       nb_tracks?: number;
+      artist?: { id: number; name: string };
       tracks?: {
-        data: { id: number; title: string; preview: string; duration: number; artist?: { name: string } }[];
+        data: { id: number; title: string; preview: string; duration: number; artist?: { id: number; name: string }; contributors?: { id: number; name: string }[] }[];
       };
     };
+    const albumArtist = data.artist ? { name: data.artist.name, id: data.artist.id } : null;
     return {
       title: data.title,
       cover: data.cover_medium ?? null,
@@ -227,13 +229,22 @@ export async function getDeezerAlbum(deezerId: number): Promise<{
       releaseDate: data.release_date ?? null,
       nbTracks: data.nb_tracks ?? 0,
       tracks:
-        data.tracks?.data?.map((t) => ({
-          id: t.id,
-          title: t.title,
-          preview: t.preview,
-          duration: t.duration,
-          artistName: t.artist?.name ?? null,
-        })) ?? [],
+        data.tracks?.data?.map((t) => {
+          const artists = t.contributors && t.contributors.length > 0
+            ? t.contributors.map((c) => ({ name: c.name, id: c.id }))
+            : t.artist
+              ? [{ name: t.artist.name, id: t.artist.id }]
+              : albumArtist
+                ? [albumArtist]
+                : [];
+          return {
+            id: t.id,
+            title: t.title,
+            preview: t.preview,
+            duration: t.duration,
+            artists,
+          };
+        }) ?? [],
     };
   } catch {
     return null;

@@ -105,8 +105,9 @@ model Artist {
   geniusUrl   String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
-  albums      Album[]
-  tracks      Track[]
+  albums       Album[]
+  tracks       Track[]
+  trackArtists TrackArtist[]
 }
 
 model Album {
@@ -134,29 +135,43 @@ model Album {
 }
 
 model Track {
-  id          String   @id @default(cuid())
+  id          String        @id @default(cuid())
   name        String
-  slug        String   @unique
+  slug        String        @unique
   artistId    String
-  artist      Artist   @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  artist      Artist        @relation(fields: [artistId], references: [id], onDelete: Cascade)
   albumId     String?
-  album       Album?   @relation(fields: [albumId], references: [id], onDelete: SetNull)
+  album       Album?        @relation(fields: [albumId], references: [id], onDelete: SetNull)
   image       String?
-  durationMs  Int      @default(0)
+  durationMs  Int           @default(0)
   previewUrl  String?
-  spotifyId   String?  @unique
+  spotifyId   String?       @unique
   spotifyUrl  String?
   itunesId    String?
   itunesUrl   String?
-  deezerIdExt String?  @unique
+  deezerIdExt String?       @unique
   deezerUrl   String?
-  mbid        String?  @unique
-  geniusId    String?  @unique
+  mbid        String?       @unique
+  geniusId    String?       @unique
   geniusUrl   String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  trackArtists TrackArtist[]
 
   @@index([artistId])
   @@index([albumId])
+}
+
+model TrackArtist {
+  id       String @id @default(cuid())
+  trackId  String
+  track    Track  @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  artistId String
+  artist   Artist @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  role     String @default("primary")
+
+  @@unique([trackId, artistId])
+  @@index([trackId])
+  @@index([artistId])
 }
 

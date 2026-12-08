@@ -18,7 +18,11 @@ type AlbumData = {
   itunesUrl: string | null;
   deezerUrl: string | null;
   artist: { id: string; name: string; slug: string; image: string | null };
-  tracks: { id: string; name: string; slug: string; image: string | null; durationMs: number; previewUrl: string | null; artist: { name: string; slug: string } }[];
+  tracks: {
+    id: string; name: string; slug: string; image: string | null; durationMs: number; previewUrl: string | null;
+    artist: { name: string; slug: string };
+    trackArtists: { role: string; artist: { name: string; slug: string } }[];
+  }[];
 };
 
 export default function AlbumPage() {
@@ -265,7 +269,11 @@ function AlbumContent() {
 }
 
 function TrackRow({ track, index, albumImage, albumArtist, playing, progress, onPlay }: {
-  track: { id: string; name: string; slug: string; image: string | null; durationMs: number; previewUrl: string | null; artist: { name: string; slug: string } };
+  track: {
+    id: string; name: string; slug: string; image: string | null; durationMs: number; previewUrl: string | null;
+    artist: { name: string; slug: string };
+    trackArtists: { role: string; artist: { name: string; slug: string } }[];
+  };
   index: number;
   albumImage: string | null;
   albumArtist: { name: string; slug: string };
@@ -274,7 +282,9 @@ function TrackRow({ track, index, albumImage, albumArtist, playing, progress, on
   onPlay: () => void;
 }) {
   const image = albumImage;
-  const artist = track.artist ?? albumArtist;
+  const artists = track.trackArtists.length > 0
+    ? track.trackArtists.map((ta) => ta.artist)
+    : [track.artist ?? albumArtist];
   const hasPreview = !!track.previewUrl;
   const circumference = 2 * Math.PI * 16;
   const strokeOffset = circumference - progress * circumference;
@@ -334,12 +344,12 @@ function TrackRow({ track, index, albumImage, albumArtist, playing, progress, on
           {track.name}
         </Link>
         <p className="text-[11px] text-muted truncate leading-tight mt-0.5">
-          <Link href={`/artist/${albumArtist.slug}`} className="hover:text-accent transition-colors">
-            {albumArtist.name}
-          </Link>
-          {artist.name.toLowerCase() !== albumArtist.name.toLowerCase() && (
-            <>, <Link href={`/artist/${artist.slug}`} className="hover:text-accent transition-colors">{artist.name}</Link></>
-          )}
+          {artists.map((a, i) => (
+            <span key={a.slug}>
+              {i > 0 && ", "}
+              <Link href={`/artist/${a.slug}`} className="hover:text-accent transition-colors">{a.name}</Link>
+            </span>
+          ))}
         </p>
       </div>
 
