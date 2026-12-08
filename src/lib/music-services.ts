@@ -205,7 +205,7 @@ export async function getDeezerAlbum(deezerId: number): Promise<{
   link: string | null;
   releaseDate: string | null;
   nbTracks: number;
-  tracks: { id: number; title: string; preview: string; duration: number }[];
+  tracks: { id: number; title: string; preview: string; duration: number; artistName: string | null }[];
 } | null> {
   try {
     const res = await fetch(`https://api.deezer.com/album/${deezerId}`);
@@ -217,7 +217,7 @@ export async function getDeezerAlbum(deezerId: number): Promise<{
       release_date?: string;
       nb_tracks?: number;
       tracks?: {
-        data: { id: number; title: string; preview: string; duration: number }[];
+        data: { id: number; title: string; preview: string; duration: number; artist?: { name: string } }[];
       };
     };
     return {
@@ -232,6 +232,7 @@ export async function getDeezerAlbum(deezerId: number): Promise<{
           title: t.title,
           preview: t.preview,
           duration: t.duration,
+          artistName: t.artist?.name ?? null,
         })) ?? [],
     };
   } catch {
@@ -596,6 +597,8 @@ export async function enrichTrack(
   geniusUrl: string | null;
   geniusArtistId: string | null;
   geniusArtistUrl: string | null;
+  spotifyArtistUrl: string | null;
+  spotifyAlbumUrl: string | null;
 }> {
   const [itunes, deezer, mb, genius] = await Promise.all([
     searchItunes(trackName, artistName),
@@ -610,10 +613,12 @@ export async function enrichTrack(
     image = await getCoverArt(mb.releaseGroupMbid);
   }
 
+  const spotifySearchUrl = `https://open.spotify.com/search/${encodeURIComponent(`${trackName} ${artistName}`)}`;
+
   return {
     image,
     previewUrl: deezer.previewUrl,
-    spotifyUrl: null,
+    spotifyUrl: spotifySearchUrl,
     itunesUrl: itunes.trackViewUrl,
     deezerUrl: deezer.link,
     deezerIdExt: deezer.id?.toString() ?? null,
@@ -632,5 +637,7 @@ export async function enrichTrack(
     geniusUrl: genius.url,
     geniusArtistId: genius.artistId?.toString() ?? null,
     geniusArtistUrl: genius.artistUrl,
+    spotifyArtistUrl: `https://open.spotify.com/search/${encodeURIComponent(artistName)}`,
+    spotifyAlbumUrl: null as string | null,
   };
 }

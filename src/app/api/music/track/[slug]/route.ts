@@ -19,5 +19,12 @@ export async function GET(
     return NextResponse.json({ error: "Track not found" }, { status: 404 });
   }
 
+  // Backfill Spotify search URL if missing
+  if (!track.spotifyUrl) {
+    const spotifyUrl = `https://open.spotify.com/search/${encodeURIComponent(`${track.name} ${track.artist.name}`)}`;
+    await prisma.track.update({ where: { id: track.id }, data: { spotifyUrl } }).catch(() => {});
+    (track as typeof track & { spotifyUrl: string }).spotifyUrl = spotifyUrl;
+  }
+
   return NextResponse.json({ track });
 }

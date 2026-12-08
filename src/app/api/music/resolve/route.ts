@@ -75,6 +75,7 @@ export async function GET(request: NextRequest) {
         albumId: albumRecord?.id ?? null,
         image: enriched.image,
         previewUrl: enriched.previewUrl,
+        spotifyUrl: enriched.spotifyUrl,
         itunesUrl: enriched.itunesUrl,
         deezerUrl: enriched.deezerUrl,
         deezerIdExt: enriched.deezerIdExt,
@@ -94,6 +95,7 @@ export async function GET(request: NextRequest) {
       if (!artistRecord.itunesUrl && enriched.itunesArtistUrl) updateData.itunesUrl = enriched.itunesArtistUrl;
       if (!artistRecord.geniusId && enriched.geniusArtistId) updateData.geniusId = enriched.geniusArtistId;
       if (!artistRecord.geniusUrl && enriched.geniusArtistUrl) updateData.geniusUrl = enriched.geniusArtistUrl;
+      if (!artistRecord.spotifyUrl && enriched.spotifyArtistUrl) updateData.spotifyUrl = enriched.spotifyArtistUrl;
       if (Object.keys(updateData).length > 0) {
         await prisma.artist.update({ where: { id: artistRecord.id }, data: updateData }).catch(() => {});
       }

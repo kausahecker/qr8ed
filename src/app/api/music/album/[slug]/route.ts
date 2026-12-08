@@ -23,6 +23,13 @@ export async function GET(
     return NextResponse.json({ error: "Album not found" }, { status: 404 });
   }
 
+  // Backfill Spotify search URL if missing
+  if (!album.spotifyUrl) {
+    const spotifyUrl = `https://open.spotify.com/search/${encodeURIComponent(`${album.name} ${album.artist.name}`)}`;
+    await prisma.album.update({ where: { id: album.id }, data: { spotifyUrl } }).catch(() => {});
+    (album as typeof album & { spotifyUrl: string }).spotifyUrl = spotifyUrl;
+  }
+
   // If album has no tracks, try to populate from Deezer
   if (album.tracks.length === 0) {
     let deezerId = album.deezerIdExt ? parseInt(album.deezerIdExt) : null;

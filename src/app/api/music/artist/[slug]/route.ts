@@ -33,6 +33,13 @@ export async function GET(
     return NextResponse.json({ error: "Artist not found" }, { status: 404 });
   }
 
+  // Backfill Spotify search URL if missing
+  if (!artist.spotifyUrl) {
+    const spotifyUrl = `https://open.spotify.com/search/${encodeURIComponent(artist.name)}`;
+    await prisma.artist.update({ where: { id: artist.id }, data: { spotifyUrl } }).catch(() => {});
+    (artist as typeof artist & { spotifyUrl: string }).spotifyUrl = spotifyUrl;
+  }
+
   // Fetch images if missing but we have a Deezer ID
   if ((!artist.imageLarge || !artist.image) && artist.deezerIdExt) {
     const deezerArtist = await getDeezerArtist(parseInt(artist.deezerIdExt));
