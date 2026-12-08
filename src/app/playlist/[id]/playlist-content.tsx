@@ -7,6 +7,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Menu, ChevronLeft, Music, Clock, Plus, X, Check, Camera, Disc, LogOut } from "lucide-react";
 import Sidebar from "@/components/sidebar";
+import { useImageColors } from "@/lib/use-image-color";
 
 type PlaylistInfo = {
   id: string;
@@ -72,6 +73,7 @@ export default function PlaylistContent() {
 
   const [resolvedSource, setResolvedSource] = useState(source);
   const isCustomResolved = resolvedSource !== "spotify";
+  const artColors = useImageColors(playlist?.image);
 
   const [editingName, setEditingName] = useState(false);
   const [editingDesc, setEditingDesc] = useState(false);
@@ -314,8 +316,22 @@ export default function PlaylistContent() {
           {/* Playlist hero — record sleeve style */}
           {playlist && (
             <div className="relative overflow-hidden">
-              {/* Warm gradient background behind the hero */}
-              <div className="absolute inset-0 bg-gradient-to-b from-accent/[0.06] via-transparent to-transparent pointer-events-none" />
+              {/* Art-derived gradient background */}
+              {artColors && (
+                <div
+                  className="absolute inset-0 pointer-events-none"
+                  style={{
+                    background: [
+                      `radial-gradient(ellipse 80% 80% at 20% 0%, rgba(${artColors.primary}, 0.35) 0%, transparent 70%)`,
+                      `radial-gradient(ellipse 70% 70% at 80% 0%, rgba(${artColors.secondary}, 0.3) 0%, transparent 70%)`,
+                      `radial-gradient(ellipse 60% 60% at 50% 10%, rgba(${artColors.tertiary}, 0.2) 0%, transparent 60%)`,
+                    ].join(", "),
+                  }}
+                />
+              )}
+              {!artColors && (
+                <div className="absolute inset-0 bg-gradient-to-b from-accent/[0.06] via-transparent to-transparent pointer-events-none" />
+              )}
 
               <div className="relative flex flex-col sm:flex-row items-center sm:items-end gap-6 p-6 sm:p-8 pb-6">
                 {/* Album cover */}
@@ -351,11 +367,6 @@ export default function PlaylistContent() {
 
                 {/* Record label info */}
                 <div className="min-w-0 flex-1 text-center sm:text-left pb-1">
-                  <div className="inline-flex items-center gap-1.5 rounded-full bg-accent/10 px-3 py-1 mb-3">
-                    <Disc className="h-3 w-3 text-accent" />
-                    <span className="text-[11px] font-semibold uppercase tracking-widest text-accent">Playlist</span>
-                  </div>
-
                   {isCustomResolved && editingName ? (
                     <input
                       type="text"
