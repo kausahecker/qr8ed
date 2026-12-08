@@ -137,22 +137,18 @@ export async function GET(
   }
 
   // --- 3. Album enrichment: Spotify first, Deezer fallback ---
-  const albumsMissingMeta = artist.albums.some((a) => !a.releaseDate || (a.albumType === "album" && a.totalTracks === 0));
-  const albumImages = artist.albums.map((a) => a.image).filter(Boolean);
-  const hasDuplicateArt = albumImages.length >= 2 && new Set(albumImages).size < albumImages.length;
-  const needsAlbumEnrichment = artist.albums.length === 0 || albumsMissingMeta || hasDuplicateArt;
-
   const BATCH = 10;
+
+  // Step A: Try Spotify albums
   let spotifyAlbums: Awaited<ReturnType<typeof getSpotifyArtistAlbums>> = [];
   if (artist.spotifyId) {
     spotifyAlbums = await getSpotifyArtistAlbums(artist.spotifyId);
   }
 
-  // Always sync Spotify albums to DB (ensures completeness on every visit)
   if (spotifyAlbums.length > 0) {
     for (let i = 0; i < spotifyAlbums.length; i += BATCH) {
       await Promise.all(spotifyAlbums.slice(i, i + BATCH).map((sa) => {
-        const albumSlug = makeAlbumSlug(sa.name, artist.name);
+        const albumSlug = makeAlbumSlug(sa.name, artist!.name);
         return prisma.album.upsert({
           where: { slug: albumSlug },
           update: {
@@ -166,7 +162,7 @@ export async function GET(
           create: {
             name: sa.name,
             slug: albumSlug,
-            artistId: artist.id,
+            artistId: artist!.id,
             image: sa.image,
             releaseDate: sa.releaseDate,
             totalTracks: sa.totalTracks,
@@ -179,82 +175,89 @@ export async function GET(
     }
   }
 
-  if (needsAlbumEnrichment) {
-    if (spotifyAlbums.length === 0) {
-      // Deezer fallback for album list
-      let deezerId = artist.deezerIdExt ? parseInt(artist.deezerIdExt) : null;
-      if (deezerId) {
-        const deezerAlbums = await getDeezerArtistAlbums(deezerId);
-        for (let i = 0; i < deezerAlbums.length; i += BATCH) {
-          await Promise.all(deezerAlbums.slice(i, i + BATCH).map((da) => {
-            const albumSlug = makeAlbumSlug(da.title, artist.name);
-            return prisma.album.upsert({
-              where: { slug: albumSlug },
-              update: {
-                ...(da.cover ? { image: da.cover } : {}),
-                ...(da.releaseDate ? { releaseDate: da.releaseDate } : {}),
-                ...(da.nbTracks ? { totalTracks: da.nbTracks } : {}),
-                ...(da.type ? { albumType: da.type } : {}),
-                deezerIdExt: String(da.id),
-                ...(da.link ? { deezerUrl: da.link } : {}),
-              },
-              create: {
-                name: da.title,
-                slug: albumSlug,
-                artistId: artist.id,
-                image: da.cover,
-                releaseDate: da.releaseDate,
-                totalTracks: da.nbTracks,
-                albumType: da.type,
-                deezerIdExt: String(da.id),
-                ...(da.link ? { deezerUrl: da.link } : {}),
-              },
-            }).catch(() => {});
-          }));
-        }
-
-        // Individual album fetch for duplicate art when artist albums list was empty
-        if (hasDuplicateArt && deezerAlbums.length === 0) {
-          await Promise.all(
-            artist.albums.map(async (a) => {
-              let albumDeezerId = a.deezerIdExt ? parseInt(a.deezerIdExt) : null;
-              if (!albumDeezerId) {
-                const search = await searchDeezer(a.name, artist!.name);
-                if (search.albumId) albumDeezerId = search.albumId;
-              }
-              if (!albumDeezerId) return;
-              const deezerAlbum = await getDeezerAlbum(albumDeezerId);
-              if (deezerAlbum?.cover) {
-                await prisma.album.update({
-                  where: { id: a.id },
-                  data: { image: deezerAlbum.cover, ...(!a.deezerIdExt ? { deezerIdExt: String(albumDeezerId) } : {}) },
-                }).catch(() => {});
-              }
-            })
-          );
-        }
+  // Step B: If Spotify returned nothing (error or empty), fall back to Deezer
+  if (spotifyAlbums.length === 0) {
+    let deezerId = artist.deezerIdExt ? parseInt(artist.deezerIdExt) : null;
+    if (!deezerId) {
+      const search = await searchDeezer(artist.name, artist.name);
+      if (search.artistId) {
+        deezerId = search.artistId;
+        await prisma.artist.update({
+          where: { id: artist.id },
+          data: { deezerIdExt: String(deezerId), deezerUrl: search.artistLink },
+        }).catch(() => {});
+        Object.assign(artist, { deezerIdExt: String(deezerId), deezerUrl: search.artistLink });
       }
     }
+    if (deezerId) {
+      const deezerAlbums = await getDeezerArtistAlbums(deezerId);
+      for (let i = 0; i < deezerAlbums.length; i += BATCH) {
+        await Promise.all(deezerAlbums.slice(i, i + BATCH).map((da) => {
+          const albumSlug = makeAlbumSlug(da.title, artist!.name);
+          return prisma.album.upsert({
+            where: { slug: albumSlug },
+            update: {
+              ...(da.cover ? { image: da.cover } : {}),
+              ...(da.releaseDate ? { releaseDate: da.releaseDate } : {}),
+              ...(da.nbTracks ? { totalTracks: da.nbTracks } : {}),
+              ...(da.type ? { albumType: da.type } : {}),
+              deezerIdExt: String(da.id),
+              ...(da.link ? { deezerUrl: da.link } : {}),
+            },
+            create: {
+              name: da.title,
+              slug: albumSlug,
+              artistId: artist!.id,
+              image: da.cover,
+              releaseDate: da.releaseDate,
+              totalTracks: da.nbTracks,
+              albumType: da.type,
+              deezerIdExt: String(da.id),
+              ...(da.link ? { deezerUrl: da.link } : {}),
+            },
+          }).catch(() => {});
+        }));
+      }
+    }
+  }
 
-    // Fix duplicate art via Spotify individual album search when albums exist but share images
-    if (hasDuplicateArt) {
-      const refreshed = await prisma.album.findMany({ where: { artistId: artist.id }, select: { id: true, name: true, image: true, spotifyId: true } });
-      const imgs = refreshed.map((a) => a.image).filter(Boolean);
-      const stillDuplicate = imgs.length >= 2 && new Set(imgs).size < imgs.length;
-      if (stillDuplicate) {
-        await Promise.all(
-          refreshed.map(async (a) => {
-            if (a.spotifyId) return;
+  // Step C: Fix duplicate album art — try Spotify individual search, then Deezer
+  const albumImages = artist.albums.map((a) => a.image).filter(Boolean);
+  const hasDuplicateArt = albumImages.length >= 2 && new Set(albumImages).size < albumImages.length;
+  if (hasDuplicateArt) {
+    const refreshed = await prisma.album.findMany({ where: { artistId: artist.id }, select: { id: true, name: true, image: true, spotifyId: true, deezerIdExt: true } });
+    const imgs = refreshed.map((a) => a.image).filter(Boolean);
+    const stillDuplicate = imgs.length >= 2 && new Set(imgs).size < imgs.length;
+    if (stillDuplicate) {
+      await Promise.all(
+        refreshed.map(async (a) => {
+          // Try Spotify first
+          if (!a.spotifyId) {
             const sp = await searchSpotifyAlbum(a.name, artist!.name);
             if (sp.id && sp.image) {
               await prisma.album.update({
                 where: { id: a.id },
                 data: { image: sp.image, spotifyId: sp.id, spotifyUrl: sp.url },
               }).catch(() => {});
+              return;
             }
-          })
-        );
-      }
+          }
+          // Deezer fallback for album art
+          let albumDeezerId = a.deezerIdExt ? parseInt(a.deezerIdExt) : null;
+          if (!albumDeezerId) {
+            const search = await searchDeezer(a.name, artist!.name);
+            if (search.albumId) albumDeezerId = search.albumId;
+          }
+          if (!albumDeezerId) return;
+          const deezerAlbum = await getDeezerAlbum(albumDeezerId);
+          if (deezerAlbum?.cover) {
+            await prisma.album.update({
+              where: { id: a.id },
+              data: { image: deezerAlbum.cover, ...(!a.deezerIdExt ? { deezerIdExt: String(albumDeezerId) } : {}) },
+            }).catch(() => {});
+          }
+        })
+      );
     }
   }
 
@@ -313,14 +316,15 @@ export async function GET(
   }
 
   // --- 5. Validate album ownership: only remove albums with a wrong spotifyId ---
-  if (spotifyAlbums.length > 0) {
+  // Only clean up if Spotify returned a meaningful number of albums (> 3) to avoid
+  // deleting valid data when the API returns incomplete results
+  if (spotifyAlbums.length > 3) {
     const validSpotifyIds = new Set(spotifyAlbums.map((a) => a.id));
     const dbAlbums = await prisma.album.findMany({
       where: { artistId: artist.id },
       select: { id: true, slug: true, spotifyId: true },
     });
     for (const dbAlbum of dbAlbums) {
-      // Only remove if the album has a spotifyId that doesn't belong to this artist
       if (dbAlbum.spotifyId && !validSpotifyIds.has(dbAlbum.spotifyId)) {
         await prisma.album.delete({ where: { id: dbAlbum.id } }).catch(() => {});
       }
