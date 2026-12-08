@@ -4,6 +4,7 @@ import {
   getDeezerArtist,
   getDeezerArtistTopTracks,
   getDeezerArtistAlbums,
+  getDeezerAlbum,
   searchDeezer,
   makeTrackSlug,
   makeAlbumSlug,
@@ -19,7 +20,7 @@ export async function GET(
     where: { slug },
     include: {
       albums: {
-        select: { id: true, name: true, slug: true, image: true, releaseDate: true, albumType: true, totalTracks: true },
+        select: { id: true, name: true, slug: true, image: true, releaseDate: true, albumType: true, totalTracks: true, deezerIdExt: true },
         orderBy: { releaseDate: "desc" },
       },
       _count: { select: { tracks: true } },
@@ -153,12 +154,37 @@ export async function GET(
         }).catch(() => {});
       }
 
+      // If artist albums list was empty but we still have duplicate art,
+      // fetch each album individually by its deezerIdExt or search by name
+      if (hasDuplicateArt && albums.length === 0) {
+        await Promise.all(
+          artist.albums.map(async (a) => {
+            let albumDeezerId = a.deezerIdExt ? parseInt(a.deezerIdExt) : null;
+            if (!albumDeezerId) {
+              const search = await searchDeezer(a.name, artist.name);
+              if (search.albumId) albumDeezerId = search.albumId;
+            }
+            if (!albumDeezerId) return;
+            const deezerAlbum = await getDeezerAlbum(albumDeezerId);
+            if (deezerAlbum?.cover) {
+              await prisma.album.update({
+                where: { id: a.id },
+                data: {
+                  image: deezerAlbum.cover,
+                  ...(!a.deezerIdExt ? { deezerIdExt: String(albumDeezerId) } : {}),
+                },
+              }).catch(() => {});
+            }
+          })
+        );
+      }
+
       // Re-fetch enriched artist
       artist = await prisma.artist.findUnique({
         where: { slug },
         include: {
           albums: {
-            select: { id: true, name: true, slug: true, image: true, releaseDate: true, albumType: true, totalTracks: true },
+            select: { id: true, name: true, slug: true, image: true, releaseDate: true, albumType: true, totalTracks: true, deezerIdExt: true },
             orderBy: { releaseDate: "desc" },
           },
           _count: { select: { tracks: true } },
