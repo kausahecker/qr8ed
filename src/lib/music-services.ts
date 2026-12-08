@@ -439,25 +439,56 @@ export async function getGeniusLyrics(geniusUrl: string): Promise<string | null>
       headers: {
         "User-Agent":
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        Accept: "text/html,application/xhtml+xml",
+        "Accept-Language": "en-US,en;q=0.9",
       },
     });
     if (!res.ok) return null;
     const html = await res.text();
 
-    // Genius splits lyrics across multiple data-lyrics-container divs
+    // Extract lyrics containers — need to handle nested divs properly
     const containers: string[] = [];
-    const re = /data-lyrics-container="true"[^>]*>([\s\S]*?)<\/div>/g;
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(html)) !== null) {
-      containers.push(m[1]);
+    const startRe = /data-lyrics-container="true"[^>]*>/g;
+    let startMatch: RegExpExecArray | null;
+    while ((startMatch = startRe.exec(html)) !== null) {
+      let depth = 1;
+      let i = startMatch.index + startMatch[0].length;
+      const start = i;
+      while (i < html.length && depth > 0) {
+        if (html.startsWith("<div", i)) depth++;
+        else if (html.startsWith("</div>", i)) {
+          depth--;
+          if (depth === 0) break;
+        }
+        i++;
+      }
+      containers.push(html.slice(start, i));
     }
     if (containers.length > 0) {
       return cleanLyricsHtml(containers.join("\n"));
     }
 
-    // Legacy fallback for older Genius HTML
-    const fallback = html.match(/<div class="Lyrics__Container[^"]*"[^>]*>([\s\S]*?)<\/div>\s*(?:<div class="Lyrics__Footer|<div class="RightSidebar)/);
-    if (fallback) return cleanLyricsHtml(fallback[1]);
+    // Fallback: try Lyrics__Container class
+    const fallbackContainers: string[] = [];
+    const classRe = /<div class="Lyrics__Container[^"]*"[^>]*>/g;
+    let classMatch: RegExpExecArray | null;
+    while ((classMatch = classRe.exec(html)) !== null) {
+      let depth = 1;
+      let i = classMatch.index + classMatch[0].length;
+      const start = i;
+      while (i < html.length && depth > 0) {
+        if (html.startsWith("<div", i)) depth++;
+        else if (html.startsWith("</div>", i)) {
+          depth--;
+          if (depth === 0) break;
+        }
+        i++;
+      }
+      fallbackContainers.push(html.slice(start, i));
+    }
+    if (fallbackContainers.length > 0) {
+      return cleanLyricsHtml(fallbackContainers.join("\n"));
+    }
 
     return null;
   } catch {

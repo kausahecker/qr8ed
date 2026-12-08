@@ -75,17 +75,23 @@ export default function Home() {
   const [playing, setPlaying] = useState<ActivityEntry[]>([]);
   const [history, setHistory] = useState<ActivityEntry[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [pinnedId, setPinnedId] = useState<string | null>(null);
 
   const fetchActivity = useCallback(() => {
     fetch("/api/scrobble/activity")
       .then((r) => r.json())
       .then((d) => {
-        setPlaying(d.playing ?? []);
+        const nowPlaying: ActivityEntry[] = d.playing ?? [];
+        setPlaying(nowPlaying);
         const raw: ActivityEntry[] = d.history ?? [];
         const seen = new Set<string>();
+        // Pre-seed with currently playing tracks so they don't appear in history
+        for (const p of nowPlaying) {
+          seen.add(`${p.track.toLowerCase().trim()}|${p.artist.toLowerCase().trim()}`);
+        }
         const deduped = raw.filter((h) => {
-          const key = `${h.track}|${h.artist}`;
+          const key = `${h.track.toLowerCase().trim()}|${h.artist.toLowerCase().trim()}`;
           if (seen.has(key)) return false;
           seen.add(key);
           return true;
@@ -105,11 +111,12 @@ export default function Home() {
   const currentlyPlaying = playing.length > 0 ? playing[0] : null;
 
   // The "active" entry: hovered history item, or currently playing, or most recent history
-  const selectedEntry = selectedId
-    ? history.find((h) => h.id === selectedId) ?? null
+  const activeId = pinnedId ?? hoveredId;
+  const pickedEntry = activeId
+    ? history.find((h) => h.id === activeId) ?? null
     : null;
-  const rawActive = selectedEntry ?? currentlyPlaying ?? history[0] ?? null;
-  const isActivePlaying = !selectedEntry && !!currentlyPlaying;
+  const rawActive = pickedEntry ?? currentlyPlaying ?? history[0] ?? null;
+  const isActivePlaying = !pickedEntry && !!currentlyPlaying;
 
   // If the active entry has no image, try to find it from a history entry for the same track
   const activeEntry = rawActive
@@ -138,17 +145,19 @@ export default function Home() {
         {/* Vertical album art timeline */}
         <div
           className="flex flex-col items-center gap-1.5 py-4 px-3 overflow-y-auto scrollbar-hide shrink-0 border-r border-border/30"
+          onMouseLeave={() => setHoveredId(null)}
         >
           {/* Currently playing indicator */}
           {currentlyPlaying && (
             <>
               <div
                 className="relative cursor-pointer"
-                onClick={() => setSelectedId(null)}
+                onMouseEnter={() => { if (!pinnedId) setHoveredId(null); }}
+                onClick={() => { setPinnedId(null); setHoveredId(null); }}
               >
                 <div
                   className={`relative rounded-lg overflow-hidden ring-1 transition-all duration-300 ${
-                    !selectedEntry
+                    !pickedEntry
                       ? "w-14 h-14 ring-[#1DB954]/50 shadow-lg shadow-[#1DB954]/10"
                       : "w-11 h-11 ring-border/40 opacity-50"
                   }`}
@@ -177,11 +186,12 @@ export default function Home() {
             <div
               key={h.id}
               className="relative cursor-pointer"
-              onClick={() => setSelectedId(selectedId === h.id ? null : h.id)}
+              onMouseEnter={() => { if (!pinnedId) setHoveredId(h.id); }}
+              onClick={() => setPinnedId(pinnedId === h.id ? null : h.id)}
             >
               <div
                 className={`relative rounded-lg overflow-hidden ring-1 transition-all duration-300 ${
-                  selectedId === h.id
+                  activeId === h.id
                     ? "w-14 h-14 ring-accent/50 shadow-lg shadow-accent/10"
                     : "w-11 h-11 ring-border/30 opacity-60 hover:opacity-80"
                 }`}
@@ -194,6 +204,9 @@ export default function Home() {
                   </div>
                 )}
               </div>
+              {pinnedId === h.id && (
+                <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-accent" />
+              )}
             </div>
           ))}
 
