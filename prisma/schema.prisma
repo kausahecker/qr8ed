@@ -82,6 +82,7 @@ model Scrobble {
   source    String   @default("scrobbler")
   device    String?
   app       String?
+  clientId  String?
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, timestamp])

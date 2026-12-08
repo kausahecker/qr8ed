@@ -58,6 +58,7 @@ export async function POST(request: NextRequest) {
       source: body.source ?? "scrobbler",
       device: body.device ?? null,
       app: body.app ?? null,
+      clientId: body.clientId ?? null,
     },
   });
 

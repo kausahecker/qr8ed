@@ -21,13 +21,24 @@ type DesktopInfo = {
   device?: string;
 };
 
+type ClientInfo = {
+  clientId: string;
+  device: string | null;
+  app: string | null;
+  lastSeen: string;
+};
+
 export default function ConnectionsPage() {
   const [desktop, setDesktop] = useState<DesktopInfo | null>(null);
+  const [clients, setClients] = useState<ClientInfo[]>([]);
 
   useEffect(() => {
     fetch("/api/connections")
       .then((r) => r.json())
-      .then((d) => setDesktop(d.desktop ?? { installed: false }))
+      .then((d) => {
+        setDesktop(d.desktop ?? { installed: false });
+        setClients(d.clients ?? []);
+      })
       .catch(() => setDesktop({ installed: false }));
   }, []);
 
@@ -74,6 +85,19 @@ export default function ConnectionsPage() {
                 ? "Auto-detecting what you're playing and tracking it automatically."
                 : "Get the full qr8ed experience as a desktop app. Auto-detects what you're playing and tracks it automatically — just sign in."}
             </p>
+            {clients.length > 1 && (
+              <div className="mt-3 pt-3 border-t border-border space-y-2">
+                <p className="text-[10px] font-semibold text-muted uppercase tracking-wider">Connected clients</p>
+                {clients.map((c) => (
+                  <div key={c.clientId} className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">
+                      {c.device || c.app || c.clientId.slice(0, 8)}
+                    </span>
+                    <span className="text-muted-foreground/60">{timeAgo(c.lastSeen)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Spotify */}
