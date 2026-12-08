@@ -6,6 +6,7 @@ const os = require("os");
 
 const POLL_INTERVAL = 5000;
 const MEDIA_SCRIPT = path.join(__dirname, "media-detect.ps1");
+const MEDIA_CONTROL_SCRIPT = path.join(__dirname, "media-control.ps1");
 
 const APP_NAMES = {
   "spotify.exe": "Spotify",
@@ -106,6 +107,7 @@ class Scrobbler {
         })
         .catch(() => {})
         .finally(() => {
+          this._pollCommands();
           this._timer = setTimeout(() => this._poll(), POLL_INTERVAL);
         });
     } else {
@@ -176,6 +178,65 @@ class Scrobbler {
 
     req.on("error", () => {});
     req.write(payload);
+    req.end();
+  }
+}
+
+  executeMediaControl(action) {
+    return new Promise((resolve) => {
+      if (process.platform !== "win32") {
+        resolve({ ok: false, error: "unsupported_platform" });
+        return;
+      }
+      execFile(
+        "powershell.exe",
+        ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", MEDIA_CONTROL_SCRIPT, "-Action", action],
+        { timeout: 5000, windowsHide: true },
+        (err, stdout) => {
+          if (err) {
+            resolve({ ok: false, error: "exec_failed" });
+            return;
+          }
+          try {
+            resolve(JSON.parse(stdout.trim()));
+          } catch {
+            resolve({ ok: false, error: "parse_failed" });
+          }
+        }
+      );
+    });
+  }
+
+  _pollCommands() {
+    if (!this.token || !this.serverUrl) return;
+
+    const url = new URL(`${this.serverUrl}/api/media-control`);
+    const mod = url.protocol === "https:" ? https : http;
+
+    const req = mod.request(
+      {
+        hostname: url.hostname,
+        port: url.port,
+        path: url.pathname,
+        method: "GET",
+        headers: {
+          Cookie: `${this.cookieName}=${this.token}`,
+        },
+      },
+      (res) => {
+        let data = "";
+        res.on("data", (chunk) => (data += chunk));
+        res.on("end", () => {
+          try {
+            const parsed = JSON.parse(data);
+            if (parsed.command) {
+              this.executeMediaControl(parsed.command);
+            }
+          } catch {}
+        });
+      }
+    );
+    req.on("error", () => {});
     req.end();
   }
 }

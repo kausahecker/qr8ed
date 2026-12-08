@@ -190,6 +190,14 @@ ipcMain.handle("toggle-scrobbler", () => {
   return false;
 });
 
+ipcMain.handle("media-control", (_event, action) => {
+  if (!["play", "pause", "playpause", "next", "prev"].includes(action)) {
+    return { ok: false, error: "invalid_action" };
+  }
+  if (!scrobbler) return { ok: false, error: "no_scrobbler" };
+  return scrobbler.executeMediaControl(action);
+});
+
 app.whenReady().then(() => {
   createWindow();
   createTray();
