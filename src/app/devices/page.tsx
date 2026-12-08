@@ -59,13 +59,11 @@ function DeviceCard({
   onToggle,
   onDelete,
   onChangeType,
-  isDesktop,
 }: {
   device: Device;
   onToggle: () => void;
   onDelete: () => void;
   onChangeType: (type: string) => void;
-  isDesktop: boolean;
 }) {
   const [showTypeSelect, setShowTypeSelect] = useState(false);
 
@@ -179,11 +177,6 @@ export default function DevicesPage() {
   const [devices, setDevices] = useState<Device[]>([]);
   const [loading, setLoading] = useState(true);
   const [scanning, setScanning] = useState(false);
-  const [isDesktop, setIsDesktop] = useState(false);
-
-  useEffect(() => {
-    setIsDesktop(!!window.deviceConnector);
-  }, []);
 
   const fetchDevices = useCallback(async () => {
     try {
@@ -270,16 +263,14 @@ export default function DevicesPage() {
               Bluetooth audio devices that qr8ed tracks your listening on
             </p>
           </div>
-          {isDesktop && (
-            <button
-              onClick={scanDevices}
-              disabled={scanning}
-              className="flex items-center gap-2 rounded-lg ring-1 ring-accent/30 px-3 py-2 text-[12px] font-medium text-accent transition-colors hover:bg-accent/10 disabled:opacity-50"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${scanning ? "animate-spin" : ""}`} />
-              {scanning ? "Scanning…" : "Scan for Devices"}
-            </button>
-          )}
+          <button
+            onClick={scanDevices}
+            disabled={scanning}
+            className="flex items-center gap-2 rounded-lg ring-1 ring-accent/30 px-3 py-2 text-[12px] font-medium text-accent transition-colors hover:bg-accent/10 disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${scanning ? "animate-spin" : ""}`} />
+            {scanning ? "Scanning…" : "Scan for Devices"}
+          </button>
         </div>
 
         {loading ? (
@@ -294,20 +285,16 @@ export default function DevicesPage() {
             </div>
             <h3 className="text-sm font-medium mb-1">No devices found</h3>
             <p className="text-xs text-muted-foreground max-w-xs mb-4">
-              {isDesktop
-                ? "Click \"Scan for Devices\" to detect paired Bluetooth audio devices on this computer."
-                : "Scan for devices from the desktop app — once added, you can manage them here on the web too."}
+              Click &quot;Scan for Devices&quot; to detect paired Bluetooth audio devices on this computer.
             </p>
-            {isDesktop && (
-              <button
-                onClick={scanDevices}
-                disabled={scanning}
-                className="flex items-center gap-2 rounded-lg bg-accent/10 ring-1 ring-accent/30 px-4 py-2.5 text-[12px] font-medium text-accent transition-colors hover:bg-accent/20 disabled:opacity-50"
-              >
-                <Bluetooth className="h-4 w-4" />
-                {scanning ? "Scanning…" : "Scan Now"}
-              </button>
-            )}
+            <button
+              onClick={scanDevices}
+              disabled={scanning}
+              className="flex items-center gap-2 rounded-lg bg-accent/10 ring-1 ring-accent/30 px-4 py-2.5 text-[12px] font-medium text-accent transition-colors hover:bg-accent/20 disabled:opacity-50"
+            >
+              <Bluetooth className="h-4 w-4" />
+              {scanning ? "Scanning…" : "Scan Now"}
+            </button>
           </div>
         ) : (
           <div className="flex flex-col gap-3 max-w-lg">
@@ -318,7 +305,6 @@ export default function DevicesPage() {
                 onToggle={() => toggleDevice(device.id, device.isAllowed)}
                 onDelete={() => deleteDevice(device.id)}
                 onChangeType={(type) => changeType(device.id, type)}
-                isDesktop={isDesktop}
               />
             ))}
 
