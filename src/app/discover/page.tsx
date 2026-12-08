@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { Search, X, Music, User } from "lucide-react";
 import AppShell from "@/components/app-shell";
 import EntityLink from "@/components/entity-link";
 
@@ -66,74 +67,62 @@ function DiscoverContent() {
 
   return (
     <AppShell>
-      <div className="p-4 sm:p-6">
-        {/* Search */}
-        <div className="mb-6">
-          <div className="relative max-w-md">
-            <svg
-              className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted pointer-events-none"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth="1.5"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-            </svg>
+      <div className="p-5 sm:p-8">
+        <div className="mb-8">
+          <div className="relative max-w-lg">
+            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted pointer-events-none" />
             <input
               type="text"
               placeholder="Search artists, albums, songs..."
               value={discoverQuery}
               onChange={(e) => setDiscoverQuery(e.target.value)}
-              className="w-full rounded-lg border border-border bg-surface py-2 pl-9 pr-9 text-sm text-foreground placeholder:text-muted outline-none transition-colors focus:border-accent"
+              className="w-full rounded-xl ring-1 ring-border bg-surface py-2.5 pl-10 pr-10 text-sm text-foreground placeholder:text-muted outline-none transition-all focus:ring-accent"
             />
             {discoverQuery && (
               <button
                 onClick={() => setDiscoverQuery("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-foreground"
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted hover:text-foreground transition-colors"
               >
-                <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
+                <X className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
         </div>
 
-        {/* Search results */}
         {discoverQuery.trim() ? (
           <div>
             {searchLoading ? (
-              <div className="flex justify-center py-8">
-                <div className="h-5 w-5 animate-spin rounded-full border-2 border-muted border-t-accent" />
+              <div className="flex justify-center py-12">
+                <div className="h-7 w-7 animate-spin rounded-full border-2 border-muted border-t-accent" />
               </div>
             ) : searchResults.length === 0 && searchArtists.length === 0 && searchAlbums.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12 text-muted">
+              <div className="flex flex-col items-center justify-center py-16 text-muted">
                 <p className="text-sm">No results for &ldquo;{discoverQuery}&rdquo;</p>
               </div>
             ) : (
-              <div className="flex flex-col gap-8">
-                {/* Artists */}
+              <div className="flex flex-col gap-10">
                 {searchArtists.length > 0 && (
                   <div>
-                    <h3 className="text-sm font-semibold text-muted uppercase tracking-wider mb-3">Artists</h3>
+                    <h3 className="flex items-center gap-2 text-xs font-semibold text-muted uppercase tracking-widest mb-4">
+                      <span className="h-1 w-1 rounded-full bg-accent" />
+                      Artists
+                    </h3>
                     <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                       {searchArtists.map((a) => (
                         <EntityLink
                           key={a.id}
                           artist={a.name}
                           type="artist"
-                          className="group flex flex-col items-center gap-2 rounded-lg p-3 transition-colors hover:bg-surface-hover text-left"
+                          className="group flex flex-col items-center gap-2.5 rounded-xl p-3 transition-all hover:bg-surface/80 text-left"
                         >
                           {a.image ? (
-                            <img src={a.image} alt="" className="h-24 w-24 rounded-full object-cover shadow-md" />
+                            <img src={a.image} alt="" className="h-24 w-24 rounded-full object-cover shadow-md ring-1 ring-white/5" />
                           ) : (
-                            <div className="flex h-24 w-24 items-center justify-center rounded-full bg-surface text-muted shadow-md">
-                              <svg className="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
-                              </svg>
+                            <div className="flex h-24 w-24 items-center justify-center rounded-full bg-surface ring-1 ring-border text-muted shadow-md">
+                              <User className="h-10 w-10 opacity-40" />
                             </div>
                           )}
-                          <p className="truncate text-sm font-medium text-center w-full group-hover:text-accent">{a.name}</p>
+                          <p className="truncate text-sm font-medium text-center w-full transition-colors group-hover:text-accent">{a.name}</p>
                           {a.genres.length > 0 && (
                             <p className="truncate text-xs text-muted text-center w-full">{a.genres.join(", ")}</p>
                           )}
@@ -143,10 +132,12 @@ function DiscoverContent() {
                   </div>
                 )}
 
-                {/* Albums */}
                 {searchAlbums.length > 0 && (
                   <div>
-                    <h3 className="text-sm font-semibold text-muted uppercase tracking-wider mb-3">Albums</h3>
+                    <h3 className="flex items-center gap-2 text-xs font-semibold text-muted uppercase tracking-widest mb-4">
+                      <span className="h-1 w-1 rounded-full bg-accent" />
+                      Albums
+                    </h3>
                     <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                       {searchAlbums.map((a) => (
                         <EntityLink
@@ -156,18 +147,16 @@ function DiscoverContent() {
                           type="album"
                           className="group text-left"
                         >
-                          <div className="aspect-square overflow-hidden rounded-lg bg-surface shadow-md">
+                          <div className="aspect-square overflow-hidden rounded-xl bg-surface ring-1 ring-border shadow-md transition-all duration-200 group-hover:ring-accent/30 group-hover:shadow-lg">
                             {a.image ? (
-                              <img src={a.image} alt="" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105" />
+                              <img src={a.image} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
                             ) : (
                               <div className="flex h-full w-full items-center justify-center text-muted">
-                                <svg className="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1">
-                                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
-                                </svg>
+                                <Music className="h-10 w-10 opacity-40" />
                               </div>
                             )}
                           </div>
-                          <p className="mt-2 truncate text-sm font-medium group-hover:text-accent">{a.name}</p>
+                          <p className="mt-2 truncate text-sm font-medium transition-colors group-hover:text-accent">{a.name}</p>
                           <p className="truncate text-xs text-muted">{a.artist} &middot; {a.releaseDate?.slice(0, 4)} &middot; {a.type}</p>
                         </EntityLink>
                       ))}
@@ -175,10 +164,12 @@ function DiscoverContent() {
                   </div>
                 )}
 
-                {/* Songs */}
                 {searchResults.length > 0 && (
                   <div>
-                    <h3 className="text-sm font-semibold text-muted uppercase tracking-wider mb-3">Songs</h3>
+                    <h3 className="flex items-center gap-2 text-xs font-semibold text-muted uppercase tracking-widest mb-4">
+                      <span className="h-1 w-1 rounded-full bg-accent" />
+                      Songs
+                    </h3>
                     <div className="flex flex-col gap-0.5">
                       {searchResults.map((t) => (
                         <EntityLink
@@ -187,22 +178,20 @@ function DiscoverContent() {
                           artist={t.artist}
                           album={t.album}
                           type="track"
-                          className="group flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-surface-hover"
+                          className="group flex items-center gap-3 rounded-lg p-2.5 transition-all hover:bg-surface-hover"
                         >
                           {t.image ? (
-                            <img src={t.image} alt="" className="h-10 w-10 rounded shrink-0" />
+                            <img src={t.image} alt="" className="h-10 w-10 rounded-md shrink-0 ring-1 ring-white/5" />
                           ) : (
-                            <div className="flex h-10 w-10 items-center justify-center rounded bg-surface text-muted shrink-0">
-                              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
-                              </svg>
+                            <div className="flex h-10 w-10 items-center justify-center rounded-md bg-surface ring-1 ring-border text-muted shrink-0">
+                              <Music className="h-5 w-5 opacity-40" />
                             </div>
                           )}
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-medium group-hover:text-accent">{t.name}</p>
+                            <p className="truncate text-sm font-medium transition-colors group-hover:text-accent">{t.name}</p>
                             <p className="truncate text-xs text-muted">{t.artist} &middot; {t.album}</p>
                           </div>
-                          <span className="shrink-0 text-xs text-muted">
+                          <span className="shrink-0 text-xs text-muted font-mono tabular-nums">
                             {Math.floor(t.duration_ms / 60000)}:{String(Math.floor((t.duration_ms % 60000) / 1000)).padStart(2, "0")}
                           </span>
                         </EntityLink>
@@ -214,11 +203,10 @@ function DiscoverContent() {
             )}
           </div>
         ) : (
-          <div className="flex flex-col items-center justify-center py-16 text-muted">
-            <svg className="h-12 w-12 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-            </svg>
-            <p className="text-sm">Search for artists, albums, and songs</p>
+          <div className="flex flex-col items-center justify-center py-20 text-muted">
+            <Search className="h-14 w-14 mb-4 opacity-30" />
+            <p className="text-sm font-medium">Search for artists, albums, and songs</p>
+            <p className="text-xs mt-1 text-muted-foreground">Start typing to discover music</p>
           </div>
         )}
       </div>

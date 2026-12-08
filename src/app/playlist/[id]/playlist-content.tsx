@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useCallback } from "react";
+import { Menu, ChevronLeft, Music, Clock, Plus, X, Check, Camera, Disc, LogOut } from "lucide-react";
 import Sidebar from "@/components/sidebar";
 
 type PlaylistInfo = {
@@ -44,11 +45,47 @@ function formatDuration(ms: number) {
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
+function VinylDisc({ image, size = "lg" }: { image?: string; size?: "lg" | "sm" }) {
+  const dim = size === "lg" ? "h-40 w-40 sm:h-52 sm:w-52" : "h-10 w-10";
+  const holeDim = size === "lg" ? "h-10 w-10 sm:h-12 sm:w-12" : "h-2.5 w-2.5";
+  const grooveCount = size === "lg" ? 6 : 2;
+
+  return (
+    <div className={`${dim} relative shrink-0 rounded-full bg-[#1a1a1a] shadow-xl ring-1 ring-white/[0.06]`}>
+      {/* Grooves */}
+      {Array.from({ length: grooveCount }).map((_, i) => (
+        <div
+          key={i}
+          className="absolute inset-0 rounded-full border border-white/[0.03]"
+          style={{
+            margin: size === "lg" ? `${18 + i * 12}px` : `${4 + i * 3}px`,
+          }}
+        />
+      ))}
+      {/* Label area with cover art */}
+      <div className="absolute inset-0 flex items-center justify-center">
+        <div className={`${size === "lg" ? "h-20 w-20 sm:h-24 sm:w-24" : "h-5 w-5"} rounded-full overflow-hidden ring-1 ring-white/10 shadow-inner`}>
+          {image ? (
+            <img src={image} alt="" className="h-full w-full object-cover" />
+          ) : (
+            <div className="h-full w-full bg-gradient-to-br from-accent/30 to-accent/10 flex items-center justify-center">
+              <Music className={size === "lg" ? "h-6 w-6 text-accent/60" : "h-2 w-2 text-accent/60"} />
+            </div>
+          )}
+        </div>
+      </div>
+      {/* Center hole */}
+      <div className="absolute inset-0 flex items-center justify-center">
+        <div className={`${holeDim} rounded-full bg-background ring-1 ring-white/[0.06]`} />
+      </div>
+    </div>
+  );
+}
+
 export default function PlaylistContent() {
   const { id } = useParams<{ id: string }>();
   const searchParams = useSearchParams();
   const source = searchParams.get("source") || "spotify";
-
 
   const { data: session, status } = useSession();
   const [playlist, setPlaylist] = useState<PlaylistInfo | null>(null);
@@ -62,7 +99,6 @@ export default function PlaylistContent() {
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  // Add track search state
   const [showAddTrack, setShowAddTrack] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<Track[]>([]);
@@ -265,7 +301,7 @@ export default function PlaylistContent() {
   if (status === "loading") {
     return (
       <div className="flex flex-1 items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-muted border-t-accent" />
+        <Disc className="h-8 w-8 animate-spin text-accent" />
       </div>
     );
   }
@@ -275,10 +311,11 @@ export default function PlaylistContent() {
   if (error) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4">
-        <p className="text-sm text-muted">{error}</p>
-        <div className="flex gap-2">
-          <Link href="/library" className="rounded-lg px-4 py-2 text-sm text-muted transition-colors hover:bg-surface-hover hover:text-foreground">Go back</Link>
-          <button onClick={() => { setError(null); isCustomResolved ? loadCustomPlaylist() : loadMore.current(); }} className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90">Retry</button>
+        <Disc className="h-12 w-12 text-muted" />
+        <p className="text-sm text-muted-foreground">{error}</p>
+        <div className="flex gap-3">
+          <Link href="/library" className="rounded-full px-5 py-2 text-sm text-muted-foreground ring-1 ring-border transition-colors hover:bg-surface-hover hover:text-foreground">Go back</Link>
+          <button onClick={() => { setError(null); isCustomResolved ? loadCustomPlaylist() : loadMore.current(); }} className="rounded-full bg-accent px-5 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90">Retry</button>
         </div>
       </div>
     );
@@ -286,20 +323,23 @@ export default function PlaylistContent() {
 
   return (
     <div className="flex flex-1 flex-col h-full">
-      <header className="flex items-center justify-between border-b border-border px-4 py-3 sm:px-6 shrink-0">
+      {/* Header */}
+      <header className="flex items-center justify-between px-4 py-3 sm:px-6 shrink-0 shadow-[0_1px_0_0_rgba(255,255,255,0.04)]">
         <div className="flex items-center gap-3">
-          <button onClick={() => setSidebarOpen(!sidebarOpen)} className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-hover hover:text-foreground sm:hidden">
-            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" /></svg>
+          <button onClick={() => setSidebarOpen(!sidebarOpen)} className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-white/[0.04] hover:text-foreground sm:hidden">
+            <Menu className="h-5 w-5" />
           </button>
-          <Link href="/library" className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-hover hover:text-foreground">
-            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
+          <Link href="/library" className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-white/[0.04] hover:text-foreground">
+            <ChevronLeft className="h-5 w-5" />
           </Link>
-          <h1 className="text-lg font-semibold sm:text-xl truncate">{playlist?.name ?? "Playlist"}</h1>
+          <h1 className="text-lg font-bold tracking-tight sm:text-xl truncate">{playlist?.name ?? "Playlist"}</h1>
         </div>
         <div className="flex items-center gap-3">
-          {session.user?.image && <img src={session.user.image} alt="" className="h-8 w-8 rounded-full" referrerPolicy="no-referrer" />}
-          <span className="hidden text-sm text-muted sm:block">{session.user?.name}</span>
-          <button onClick={() => signOut()} className="rounded-md px-3 py-1.5 text-sm text-muted transition-colors hover:bg-surface-hover hover:text-foreground">Sign out</button>
+          {session.user?.image && <img src={session.user.image} alt="" className="h-8 w-8 rounded-full ring-1 ring-border" referrerPolicy="no-referrer" />}
+          <span className="hidden text-sm text-muted-foreground sm:block">{session.user?.name}</span>
+          <button onClick={() => signOut()} className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-white/[0.04] hover:text-foreground">
+            <LogOut className="h-4 w-4" />
+          </button>
         </div>
       </header>
 
@@ -307,128 +347,176 @@ export default function PlaylistContent() {
         <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
 
         <main className="flex-1 overflow-y-auto">
+          {/* Playlist hero — record sleeve style */}
           {playlist && (
-            <div className="flex items-end gap-5 p-4 sm:p-6 pb-4">
-              <div className="shrink-0 relative group/img">
-                {playlist.image ? (
-                  <img src={playlist.image} alt="" className="h-32 w-32 rounded-lg shadow-lg sm:h-48 sm:w-48 object-cover" />
-                ) : (
-                  <div className="flex h-32 w-32 items-center justify-center rounded-lg bg-surface shadow-lg sm:h-48 sm:w-48">
-                    <svg className="h-12 w-12 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1"><path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" /></svg>
-                  </div>
-                )}
-                {isCustomResolved && (
-                  <>
-                    <button
-                      onClick={() => imageInputRef.current?.click()}
-                      className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/50 opacity-0 group-hover/img:opacity-100 transition-opacity cursor-pointer"
-                    >
-                      <div className="flex flex-col items-center gap-1 text-white">
-                        <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" /><path strokeLinecap="round" strokeLinejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z" /></svg>
-                        <span className="text-xs font-medium">Change image</span>
-                      </div>
-                    </button>
-                    <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
-                  </>
-                )}
-              </div>
+            <div className="relative overflow-hidden">
+              {/* Warm gradient background behind the hero */}
+              <div className="absolute inset-0 bg-gradient-to-b from-accent/[0.06] via-transparent to-transparent pointer-events-none" />
 
-              <div className="min-w-0 flex-1 pb-1">
-                <p className="text-xs text-muted uppercase tracking-wider mb-1">Playlist</p>
-                {isCustomResolved && editingName ? (
-                  <input
-                    type="text"
-                    value={draftName}
-                    onChange={(e) => setDraftName(e.target.value)}
-                    onBlur={handleNameSave}
-                    onKeyDown={(e) => { if (e.key === "Enter") handleNameSave(); if (e.key === "Escape") setEditingName(false); }}
-                    autoFocus
-                    className="text-2xl font-bold sm:text-4xl bg-transparent border-b border-accent outline-none w-full text-foreground"
-                  />
-                ) : (
-                  <h2
-                    className={`text-2xl font-bold sm:text-4xl truncate ${isCustomResolved ? "cursor-pointer hover:opacity-70 transition-opacity" : ""}`}
-                    onClick={() => { if (isCustomResolved) { setDraftName(playlist.name); setEditingName(true); } }}
-                  >
-                    {playlist.name}
-                  </h2>
-                )}
-                {isCustomResolved && editingDesc ? (
-                  <textarea
-                    value={draftDesc}
-                    onChange={(e) => setDraftDesc(e.target.value)}
-                    onBlur={handleDescSave}
-                    onKeyDown={(e) => { if (e.key === "Escape") setEditingDesc(false); }}
-                    autoFocus
-                    rows={2}
-                    className="mt-1 w-full text-sm bg-transparent border-b border-accent outline-none text-muted resize-none"
-                    placeholder="Add a description..."
-                  />
-                ) : (
-                  <p
-                    className={`mt-1 text-sm text-muted line-clamp-2 ${isCustomResolved ? "cursor-pointer hover:opacity-70 transition-opacity" : ""}`}
-                    onClick={() => { if (isCustomResolved) { setDraftDesc(playlist.description ?? ""); setEditingDesc(true); } }}
-                  >
-                    {playlist.description || (isCustomResolved ? "Add a description..." : "")}
-                  </p>
-                )}
-                <div className="mt-2 flex items-center gap-2 text-xs text-muted">
-                  {playlist.owner && <span>{playlist.owner}</span>}
-                  {trackTotal > 0 && (<><span>·</span><span>{trackTotal} song{trackTotal !== 1 && "s"}</span></>)}
-                  {!isCustomResolved && playlist.followers > 0 && (<><span>·</span><span>{playlist.followers.toLocaleString()} follower{playlist.followers !== 1 && "s"}</span></>)}
-                </div>
-                <div className="mt-3 flex items-center gap-2">
-                  {!isCustomResolved && playlist.url && (
-                    <a href={playlist.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#1DB954] px-5 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90">Open in Spotify</a>
-                  )}
+              <div className="relative flex flex-col sm:flex-row items-center sm:items-end gap-6 p-6 sm:p-8 pb-6">
+                {/* Vinyl record with cover art */}
+                <div className="shrink-0 relative group/img">
+                  <div className="relative">
+                    {/* The vinyl disc peeks out from behind the sleeve */}
+                    <div className="absolute top-1/2 -translate-y-1/2 -right-6 sm:-right-8 opacity-60 group-hover/img:opacity-80 transition-opacity">
+                      <VinylDisc image={playlist.image} />
+                    </div>
+
+                    {/* Album sleeve / cover */}
+                    <div className="relative z-10 h-40 w-40 sm:h-52 sm:w-52 rounded-xl overflow-hidden shadow-2xl ring-1 ring-white/[0.08]">
+                      {playlist.image ? (
+                        <img src={playlist.image} alt="" className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-surface via-surface to-accent/10">
+                          <Disc className="h-16 w-16 text-muted" />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Image upload overlay for custom playlists */}
                   {isCustomResolved && (
-                    <button
-                      onClick={() => setShowAddTrack(!showAddTrack)}
-                      className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90"
-                    >
-                      <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                      </svg>
-                      Add Tracks
-                    </button>
+                    <>
+                      <button
+                        onClick={() => imageInputRef.current?.click()}
+                        className="absolute inset-0 z-20 flex items-center justify-center rounded-xl bg-black/60 opacity-0 group-hover/img:opacity-100 transition-opacity cursor-pointer backdrop-blur-sm"
+                      >
+                        <div className="flex flex-col items-center gap-1.5 text-white">
+                          <Camera className="h-6 w-6" />
+                          <span className="text-xs font-medium">Change cover</span>
+                        </div>
+                      </button>
+                      <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
+                    </>
                   )}
+                </div>
+
+                {/* Record label info */}
+                <div className="min-w-0 flex-1 text-center sm:text-left pb-1">
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-accent/10 px-3 py-1 mb-3">
+                    <Disc className="h-3 w-3 text-accent" />
+                    <span className="text-[11px] font-semibold uppercase tracking-widest text-accent">Playlist</span>
+                  </div>
+
+                  {isCustomResolved && editingName ? (
+                    <input
+                      type="text"
+                      value={draftName}
+                      onChange={(e) => setDraftName(e.target.value)}
+                      onBlur={handleNameSave}
+                      onKeyDown={(e) => { if (e.key === "Enter") handleNameSave(); if (e.key === "Escape") setEditingName(false); }}
+                      autoFocus
+                      className="text-3xl font-bold tracking-tight sm:text-5xl bg-transparent border-b-2 border-accent outline-none w-full text-foreground"
+                    />
+                  ) : (
+                    <h2
+                      className={`text-3xl font-bold tracking-tight sm:text-5xl truncate ${isCustomResolved ? "cursor-pointer hover:opacity-70 transition-opacity" : ""}`}
+                      onClick={() => { if (isCustomResolved) { setDraftName(playlist.name); setEditingName(true); } }}
+                    >
+                      {playlist.name}
+                    </h2>
+                  )}
+
+                  {isCustomResolved && editingDesc ? (
+                    <textarea
+                      value={draftDesc}
+                      onChange={(e) => setDraftDesc(e.target.value)}
+                      onBlur={handleDescSave}
+                      onKeyDown={(e) => { if (e.key === "Escape") setEditingDesc(false); }}
+                      autoFocus
+                      rows={2}
+                      className="mt-2 w-full text-sm bg-transparent border-b border-accent/50 outline-none text-muted-foreground resize-none"
+                      placeholder="Add liner notes..."
+                    />
+                  ) : (
+                    <p
+                      className={`mt-2 text-sm text-muted-foreground line-clamp-2 ${isCustomResolved ? "cursor-pointer hover:opacity-70 transition-opacity italic" : "italic"}`}
+                      onClick={() => { if (isCustomResolved) { setDraftDesc(playlist.description ?? ""); setEditingDesc(true); } }}
+                    >
+                      {playlist.description || (isCustomResolved ? "Add liner notes..." : "")}
+                    </p>
+                  )}
+
+                  {/* Catalog info */}
+                  <div className="mt-3 flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-1 text-xs text-muted">
+                    {playlist.owner && (
+                      <span className="font-medium text-muted-foreground">{playlist.owner}</span>
+                    )}
+                    {trackTotal > 0 && (
+                      <span>{trackTotal} track{trackTotal !== 1 && "s"}</span>
+                    )}
+                    {!isCustomResolved && playlist.followers > 0 && (
+                      <span>{playlist.followers.toLocaleString()} follower{playlist.followers !== 1 && "s"}</span>
+                    )}
+                  </div>
+
+                  {/* Actions */}
+                  <div className="mt-4 flex flex-wrap items-center justify-center sm:justify-start gap-3">
+                    {!isCustomResolved && playlist.url && (
+                      <a href={playlist.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#1DB954] px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-[#1DB954]/20 transition-all hover:shadow-[#1DB954]/30 hover:scale-[1.02]">
+                        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="white"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z" /></svg>
+                        Open in Spotify
+                      </a>
+                    )}
+                    {isCustomResolved && (
+                      <button
+                        onClick={() => setShowAddTrack(!showAddTrack)}
+                        className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-accent/20 transition-all hover:shadow-accent/30 hover:scale-[1.02]"
+                      >
+                        <Plus className="h-4 w-4" />
+                        Add Tracks
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
           )}
 
-          {/* Add track modal */}
+          {/* Add track modal — record crate style */}
           {showAddTrack && isCustomResolved && (
             <div className="fixed inset-0 z-50 flex items-center justify-center">
-              <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => { setShowAddTrack(false); setSearchQuery(""); setSearchResults([]); }} />
-              <div className="relative z-10 w-full max-w-lg mx-4 rounded-xl border border-border bg-surface shadow-2xl">
-                <div className="flex items-center justify-between p-4 border-b border-border">
-                  <h3 className="text-sm font-semibold">Add Tracks</h3>
-                  <button onClick={() => { setShowAddTrack(false); setSearchQuery(""); setSearchResults([]); }} className="text-muted hover:text-foreground transition-colors p-1 rounded-md hover:bg-surface-hover">
-                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+              <div className="absolute inset-0 bg-black/70 backdrop-blur-md" onClick={() => { setShowAddTrack(false); setSearchQuery(""); setSearchResults([]); }} />
+              <div className="relative z-10 w-full max-w-lg mx-4 rounded-2xl bg-surface ring-1 ring-border shadow-2xl overflow-hidden">
+                <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+                  <div className="flex items-center gap-2">
+                    <Disc className="h-4 w-4 text-accent" />
+                    <h3 className="text-sm font-bold tracking-tight">Add to Crate</h3>
+                  </div>
+                  <button onClick={() => { setShowAddTrack(false); setSearchQuery(""); setSearchResults([]); }} className="text-muted-foreground hover:text-foreground transition-colors p-1.5 rounded-lg hover:bg-white/[0.04]">
+                    <X className="h-4 w-4" />
                   </button>
                 </div>
                 <div className="p-4">
-                  <input
-                    type="text"
-                    placeholder="Search for songs to add..."
-                    value={searchQuery}
-                    onChange={(e) => handleSearch(e.target.value)}
-                    autoFocus
-                    className="w-full rounded-lg border border-border bg-background py-2.5 px-3 text-sm text-foreground placeholder:text-muted outline-none transition-colors focus:border-accent"
-                  />
+                  <div className="relative">
+                    <Music className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted pointer-events-none" />
+                    <input
+                      type="text"
+                      placeholder="Search for records..."
+                      value={searchQuery}
+                      onChange={(e) => handleSearch(e.target.value)}
+                      autoFocus
+                      className="w-full rounded-xl bg-background py-2.5 pl-10 pr-4 text-sm text-foreground placeholder:text-muted ring-1 ring-border outline-none transition-all focus:ring-accent"
+                    />
+                  </div>
                 </div>
                 <div className="px-4 pb-4">
                   {searching && (
                     <div className="flex justify-center py-8">
-                      <div className="h-5 w-5 animate-spin rounded-full border-2 border-muted border-t-accent" />
+                      <Disc className="h-5 w-5 animate-spin text-accent" />
                     </div>
                   )}
                   {searchResults.length > 0 && (
                     <div className="max-h-80 overflow-y-auto space-y-0.5">
                       {searchResults.map((t) => (
-                        <div key={t.id} className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-background transition-colors">
-                          {t.image && <img src={t.image} alt="" className="h-10 w-10 rounded shrink-0" />}
+                        <div key={t.id} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-white/[0.03] transition-colors">
+                          {t.image ? (
+                            <img src={t.image} alt="" className="h-10 w-10 rounded-lg shrink-0 ring-1 ring-white/[0.06] shadow-md" />
+                          ) : (
+                            <div className="h-10 w-10 rounded-lg shrink-0 bg-surface-hover flex items-center justify-center">
+                              <Music className="h-4 w-4 text-muted" />
+                            </div>
+                          )}
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-medium">{t.name}</p>
                             <p className="truncate text-xs text-muted">{t.artists}</p>
@@ -436,12 +524,12 @@ export default function PlaylistContent() {
                           <button
                             onClick={() => handleAddTrack(t)}
                             disabled={addingTrack === t.id || tracks.some((existing) => existing.spotifyId === t.spotifyId)}
-                            className="shrink-0 rounded-full border border-accent/30 p-1.5 text-accent transition-colors hover:bg-accent/10 disabled:opacity-30"
+                            className="shrink-0 rounded-full p-2 text-accent ring-1 ring-accent/30 transition-all hover:bg-accent/10 hover:scale-105 disabled:opacity-30 disabled:hover:scale-100"
                           >
                             {tracks.some((existing) => existing.spotifyId === t.spotifyId) ? (
-                              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
+                              <Check className="h-3.5 w-3.5" />
                             ) : (
-                              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                              <Plus className="h-3.5 w-3.5" />
                             )}
                           </button>
                         </div>
@@ -449,76 +537,87 @@ export default function PlaylistContent() {
                     </div>
                   )}
                   {!searchQuery && !searching && searchResults.length === 0 && (
-                    <p className="text-xs text-muted text-center py-8">Search Spotify to find songs to add to this playlist</p>
+                    <div className="flex flex-col items-center py-10 text-muted">
+                      <Disc className="h-8 w-8 mb-2 text-muted" />
+                      <p className="text-xs">Search Spotify to dig through the crates</p>
+                    </div>
                   )}
                   {searchQuery && !searching && searchResults.length === 0 && (
-                    <p className="text-xs text-muted text-center py-8">No results found</p>
+                    <p className="text-xs text-muted text-center py-8">No records found</p>
                   )}
                 </div>
               </div>
             </div>
           )}
 
-          <div className="px-4 sm:px-6">
-            <div className="flex items-center gap-3 border-b border-border px-2 py-2 text-xs text-muted uppercase tracking-wider">
+          {/* Tracklist — vinyl sleeve style */}
+          <div className="px-4 sm:px-6 pb-6">
+            {/* Column headers */}
+            <div className="flex items-center gap-3 px-3 py-3 text-[11px] font-semibold text-muted uppercase tracking-widest border-b border-white/[0.06]">
               <span className="w-8 text-center">#</span>
+              <span className="w-10" />
               <span className="flex-1">Title</span>
               <span className="hidden sm:block w-40 truncate">Album</span>
               <span className="w-12 text-right">
-                <svg className="inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                <Clock className="inline h-3.5 w-3.5" />
               </span>
               {isCustomResolved && <span className="w-8" />}
             </div>
 
+            {/* Track rows */}
             {tracks.map((track, i) => (
-              <div key={`${track.id}-${i}`} className="flex items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-surface-hover group">
-                <span className="w-8 text-center text-xs text-muted">{i + 1}</span>
+              <div key={`${track.id}-${i}`} className="flex items-center gap-3 rounded-lg px-3 py-2.5 transition-all hover:bg-accent/[0.04] group">
+                <span className="w-8 text-center text-xs font-mono text-muted tabular-nums">{String(i + 1).padStart(2, "0")}</span>
                 {track.image ? (
-                  <img src={track.image} alt="" className="h-10 w-10 rounded shrink-0 object-cover" />
+                  <img src={track.image} alt="" className="h-10 w-10 rounded-lg shrink-0 object-cover ring-1 ring-white/[0.06] shadow-md" />
                 ) : (
-                  <div className="flex h-10 w-10 items-center justify-center rounded bg-surface shrink-0">
-                    <svg className="h-4 w-4 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" /></svg>
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface shrink-0 ring-1 ring-white/[0.06]">
+                    <Music className="h-4 w-4 text-muted" />
                   </div>
                 )}
                 <div className="min-w-0 flex-1">
-                  <Link href={`/track/${slugify(`${track.artists.split(",")[0].trim()}-${track.name}`)}?track=${encodeURIComponent(track.name)}&artist=${encodeURIComponent(track.artists.split(",")[0].trim())}${track.album ? `&album=${encodeURIComponent(track.album)}` : ""}`} className="truncate text-sm font-medium group-hover:text-accent block">{track.name}</Link>
-                  <Link href={`/artist/${slugify(track.artists.split(",")[0].trim())}?name=${encodeURIComponent(track.artists.split(",")[0].trim())}`} className="truncate text-xs text-muted hover:text-accent hover:underline block">{track.artists}</Link>
+                  <Link href={`/track/${slugify(`${track.artists.split(",")[0].trim()}-${track.name}`)}?track=${encodeURIComponent(track.name)}&artist=${encodeURIComponent(track.artists.split(",")[0].trim())}${track.album ? `&album=${encodeURIComponent(track.album)}` : ""}`} className="truncate text-sm font-medium group-hover:text-accent transition-colors block">{track.name}</Link>
+                  <Link href={`/artist/${slugify(track.artists.split(",")[0].trim())}?name=${encodeURIComponent(track.artists.split(",")[0].trim())}`} className="truncate text-xs text-muted hover:text-accent transition-colors block">{track.artists}</Link>
                 </div>
                 {track.album ? (
-                  <Link href={`/album/${slugify(`${track.artists.split(",")[0].trim()}-${track.album}`)}?album=${encodeURIComponent(track.album)}&artist=${encodeURIComponent(track.artists.split(",")[0].trim())}`} className="hidden sm:block w-40 truncate text-xs text-muted hover:text-accent hover:underline">{track.album}</Link>
+                  <Link href={`/album/${slugify(`${track.artists.split(",")[0].trim()}-${track.album}`)}?album=${encodeURIComponent(track.album)}&artist=${encodeURIComponent(track.artists.split(",")[0].trim())}`} className="hidden sm:block w-40 truncate text-xs text-muted hover:text-accent transition-colors">{track.album}</Link>
                 ) : (
                   <span className="hidden sm:block w-40 truncate text-xs text-muted">{track.album}</span>
                 )}
-                <span className="w-12 text-right text-xs text-muted">{formatDuration(track.duration_ms)}</span>
+                <span className="w-12 text-right text-xs font-mono text-muted tabular-nums">{formatDuration(track.duration_ms)}</span>
                 {isCustomResolved && (
                   <button
                     onClick={() => handleRemoveTrack(track.id)}
-                    className="w-8 flex justify-center text-muted opacity-0 group-hover:opacity-100 transition-opacity hover:text-red-400"
+                    className="w-8 flex justify-center text-muted opacity-0 group-hover:opacity-100 transition-all hover:text-red-400 rounded-full p-1 hover:bg-red-400/10"
                     title="Remove track"
                   >
-                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                    <X className="h-3.5 w-3.5" />
                   </button>
                 )}
               </div>
             ))}
 
+            {/* Empty states */}
             {!loading && tracks.length === 0 && !tracksAvailable && !isCustomResolved && (
-              <div className="flex flex-col items-center justify-center py-12 text-muted">
-                <p className="text-sm">Tracks unavailable for this playlist</p>
-                {playlist?.url && <a href={playlist.url} target="_blank" rel="noopener noreferrer" className="mt-2 text-xs text-accent hover:underline">View on Spotify</a>}
+              <div className="flex flex-col items-center justify-center py-16 text-muted">
+                <Disc className="h-12 w-12 mb-3" />
+                <p className="text-sm font-medium text-muted-foreground">This record is sealed</p>
+                <p className="text-xs mt-1">Tracks unavailable for this playlist</p>
+                {playlist?.url && <a href={playlist.url} target="_blank" rel="noopener noreferrer" className="mt-3 text-xs text-accent hover:underline">View on Spotify</a>}
               </div>
             )}
 
             {!loading && tracks.length === 0 && isCustomResolved && (
-              <div className="flex flex-col items-center justify-center py-12 text-muted">
-                <p className="text-sm">No tracks yet</p>
-                <p className="text-xs mt-1">Use &quot;Add Tracks&quot; to search and add songs</p>
+              <div className="flex flex-col items-center justify-center py-16 text-muted">
+                <Disc className="h-12 w-12 mb-3" />
+                <p className="text-sm font-medium text-muted-foreground">Empty crate</p>
+                <p className="text-xs mt-1">Start digging — hit &quot;Add Tracks&quot; to fill this up</p>
               </div>
             )}
 
             {loading && (
-              <div className="flex justify-center py-8">
-                <div className="h-5 w-5 animate-spin rounded-full border-2 border-muted border-t-accent" />
+              <div className="flex justify-center py-10">
+                <Disc className="h-6 w-6 animate-spin text-accent" />
               </div>
             )}
             <div ref={sentinel} className="h-4" />

@@ -36,21 +36,20 @@ export default function ConnectionsPage() {
   return (
     <AppShell>
       <div className="p-4 sm:p-6">
-        <h2 className="text-lg font-semibold mb-6">Connections</h2>
-        <div className="flex flex-col gap-4 max-w-lg">
+        <h2 className="text-xl font-bold tracking-tight mb-6">Connections</h2>
+        <div className="flex flex-col gap-3 max-w-lg">
           {/* qr8ed for Windows */}
-          <div className="rounded-xl border border-border bg-surface p-4">
+          <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/10">
-                  {/* Windows logo */}
                   <svg className="h-5 w-5" viewBox="0 0 256 256">
                     <path fill="#0078D4" d="M0 36.357L104.62 22.11l.045 100.914-104.57.595zm104.57 98.293l.076 101.002L.063 221.93l-.013-87.376zm12.85-114.952L255.996 0v123.49l-138.576 1.1zm138.576 112.725L255.95 256l-138.53-19.064-.16-99.608z"/>
                   </svg>
                 </div>
                 <div>
                   <p className="text-sm font-medium">qr8ed for Windows</p>
-                  <p className="text-xs text-muted">
+                  <p className="text-xs text-muted-foreground">
                     {isInstalled
                       ? `Last active ${desktop?.lastSeen ? timeAgo(desktop.lastSeen) : "recently"}${desktop?.device ? ` · ${desktop.device}` : ""}`
                       : "Desktop app with activity tracking"}
@@ -58,27 +57,27 @@ export default function ConnectionsPage() {
                 </div>
               </div>
               {isInstalled ? (
-                <span className="rounded-lg border border-green-500/30 bg-green-500/10 px-3 py-1.5 text-xs font-medium text-green-400">
+                <span className="rounded-full ring-1 ring-green-500/30 bg-green-500/10 px-3 py-1 text-[11px] font-medium text-green-400">
                   Installed
                 </span>
               ) : (
                 <a
                   href="/download"
-                  className="rounded-lg border border-accent/30 px-3 py-1.5 text-xs font-medium text-accent transition-colors hover:bg-accent/10"
+                  className="rounded-full ring-1 ring-accent/30 px-3 py-1 text-[11px] font-medium text-accent transition-colors hover:bg-accent/10"
                 >
                   Download
                 </a>
               )}
             </div>
-            <p className="text-xs text-muted">
+            <p className="text-xs text-muted-foreground leading-relaxed">
               {isInstalled
-                ? "Auto-detecting what you’re playing and tracking it automatically."
-                : "Get the full qr8ed experience as a desktop app. Auto-detects what you’re playing and tracks it automatically — just sign in."}
+                ? "Auto-detecting what you're playing and tracking it automatically."
+                : "Get the full qr8ed experience as a desktop app. Auto-detects what you're playing and tracks it automatically — just sign in."}
             </p>
           </div>
 
           {/* Spotify */}
-          <div className="rounded-xl border border-border bg-surface p-4">
+          <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#1DB95420" }}>
@@ -86,20 +85,20 @@ export default function ConnectionsPage() {
                 </div>
                 <div>
                   <p className="text-sm font-medium">Spotify</p>
-                  <p className="text-xs text-muted">Activity tracking &amp; playlist import</p>
+                  <p className="text-xs text-muted-foreground">Activity tracking &amp; playlist import</p>
                 </div>
               </div>
-              <span className="rounded-lg border border-green-500/30 bg-green-500/10 px-3 py-1.5 text-xs font-medium text-green-400">
+              <span className="rounded-full ring-1 ring-green-500/30 bg-green-500/10 px-3 py-1 text-[11px] font-medium text-green-400">
                 Connected
               </span>
             </div>
-            <p className="text-xs text-muted">
+            <p className="text-xs text-muted-foreground leading-relaxed">
               Activity detection via the desktop app and playlist importing for your library.
             </p>
           </div>
 
           {/* Genius */}
-          <div className="rounded-xl border border-border bg-surface p-4">
+          <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#FFFF6420" }}>
@@ -107,20 +106,20 @@ export default function ConnectionsPage() {
                 </div>
                 <div>
                   <p className="text-sm font-medium">Genius</p>
-                  <p className="text-xs text-muted">Lyrics, song credits, annotations &amp; connections</p>
+                  <p className="text-xs text-muted-foreground">Lyrics, song credits, annotations &amp; connections</p>
                 </div>
               </div>
-              <span className="rounded-lg border border-green-500/30 bg-green-500/10 px-3 py-1.5 text-xs font-medium text-green-400">
+              <span className="rounded-full ring-1 ring-green-500/30 bg-green-500/10 px-3 py-1 text-[11px] font-medium text-green-400">
                 Connected
               </span>
             </div>
-            <p className="text-xs text-muted">
+            <p className="text-xs text-muted-foreground leading-relaxed">
               Powering lyrics, writer and producer credits, song samples &amp; covers, and community annotations on every track page.
             </p>
           </div>
 
           {/* Apple Music / iTunes */}
-          <div className="rounded-xl border border-border bg-surface p-4">
+          <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#FA233B20" }}>
@@ -128,20 +127,20 @@ export default function ConnectionsPage() {
                 </div>
                 <div>
                   <p className="text-sm font-medium">Apple Music</p>
-                  <p className="text-xs text-muted">Artwork, links &amp; metadata</p>
+                  <p className="text-xs text-muted-foreground">Artwork, links &amp; metadata</p>
                 </div>
               </div>
-              <span className="rounded-lg border border-green-500/30 bg-green-500/10 px-3 py-1.5 text-xs font-medium text-green-400">
+              <span className="rounded-full ring-1 ring-green-500/30 bg-green-500/10 px-3 py-1 text-[11px] font-medium text-green-400">
                 Connected
               </span>
             </div>
-            <p className="text-xs text-muted">
+            <p className="text-xs text-muted-foreground leading-relaxed">
               Provides high-quality album artwork and Apple Music links for all tracks.
             </p>
           </div>
 
           {/* Deezer */}
-          <div className="rounded-xl border border-border bg-surface p-4">
+          <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#A238FF20" }}>
@@ -149,20 +148,20 @@ export default function ConnectionsPage() {
                 </div>
                 <div>
                   <p className="text-sm font-medium">Deezer</p>
-                  <p className="text-xs text-muted">Track previews, links &amp; metadata</p>
+                  <p className="text-xs text-muted-foreground">Track previews, links &amp; metadata</p>
                 </div>
               </div>
-              <span className="rounded-lg border border-green-500/30 bg-green-500/10 px-3 py-1.5 text-xs font-medium text-green-400">
+              <span className="rounded-full ring-1 ring-green-500/30 bg-green-500/10 px-3 py-1 text-[11px] font-medium text-green-400">
                 Connected
               </span>
             </div>
-            <p className="text-xs text-muted">
+            <p className="text-xs text-muted-foreground leading-relaxed">
               Provides 30-second track previews and Deezer links for all tracks.
             </p>
           </div>
 
           {/* MusicBrainz */}
-          <div className="rounded-xl border border-border bg-surface p-4">
+          <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#BA478F20" }}>
@@ -170,14 +169,14 @@ export default function ConnectionsPage() {
                 </div>
                 <div>
                   <p className="text-sm font-medium">MusicBrainz</p>
-                  <p className="text-xs text-muted">Music database &amp; fallback artwork</p>
+                  <p className="text-xs text-muted-foreground">Music database &amp; fallback artwork</p>
                 </div>
               </div>
-              <span className="rounded-lg border border-green-500/30 bg-green-500/10 px-3 py-1.5 text-xs font-medium text-green-400">
+              <span className="rounded-full ring-1 ring-green-500/30 bg-green-500/10 px-3 py-1 text-[11px] font-medium text-green-400">
                 Connected
               </span>
             </div>
-            <p className="text-xs text-muted">
+            <p className="text-xs text-muted-foreground leading-relaxed">
               Open music database providing MBIDs and fallback cover artwork via Cover Art Archive.
             </p>
           </div>

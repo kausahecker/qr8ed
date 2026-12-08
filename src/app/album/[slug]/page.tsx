@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { Disc, Music, Play, Pause } from "lucide-react";
 import AppShell from "@/components/app-shell";
 
 type AlbumData = {
@@ -22,6 +23,46 @@ type AlbumData = {
 
 export default function AlbumPage() {
   return <Suspense><AlbumContent /></Suspense>;
+}
+
+function VinylRecord({ image, spinning }: { image: string | null; spinning?: boolean }) {
+  return (
+    <div className="relative mx-auto sm:mx-0">
+      {/* Sleeve behind the vinyl */}
+      <div className="absolute -left-3 top-3 h-56 w-56 sm:h-64 sm:w-64 rounded-2xl bg-surface ring-1 ring-border shadow-xl" />
+
+      {/* Vinyl disc */}
+      <div
+        className={`relative h-56 w-56 sm:h-64 sm:w-64 rounded-full shadow-2xl ${spinning ? "animate-[spin_4s_linear_infinite]" : ""}`}
+        style={{
+          background: `
+            radial-gradient(circle at center, transparent 28%, #1a1a1d 28.5%, transparent 29%, transparent 31%, #1a1a1d 31.5%, transparent 32%,
+            transparent 36%, #1a1a1d 36.5%, transparent 37%, transparent 42%, #1a1a1d 42.5%, transparent 43%,
+            transparent 48%, #1a1a1d 48.5%, transparent 49%, transparent 55%, #1a1a1d 55.5%, transparent 56%,
+            transparent 62%, #1a1a1d 62.5%, transparent 63%, transparent 70%, #1a1a1d 70.5%, transparent 71%,
+            transparent 78%, #1a1a1d 78.5%, transparent 79%, transparent 86%, #1a1a1d 86.5%, transparent 87%,
+            transparent 93%, #1a1a1d 93.5%, transparent 94%),
+            radial-gradient(circle at center, #111113 27%, #0d0d0f 100%)
+          `,
+        }}
+      >
+        {/* Center label */}
+        <div className="absolute inset-0 flex items-center justify-center">
+          <div className="h-[55%] w-[55%] rounded-full overflow-hidden ring-2 ring-white/10 shadow-inner">
+            {image ? (
+              <img src={image} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center bg-surface">
+                <Music className="h-10 w-10 text-muted" />
+              </div>
+            )}
+          </div>
+        </div>
+        {/* Spindle hole */}
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-background ring-1 ring-white/20" />
+      </div>
+    </div>
+  );
 }
 
 function AlbumContent() {
@@ -84,7 +125,8 @@ function AlbumContent() {
   if (notFound || !album) return (
     <AppShell>
       <div className="flex flex-col items-center justify-center py-20 text-muted">
-        <p className="text-lg font-medium">Album not found</p>
+        <Disc className="h-16 w-16 mb-4 opacity-30" />
+        <p className="text-lg font-medium text-foreground">Album not found</p>
         <Link href="/discover" className="mt-2 text-sm text-accent hover:underline">Search for music</Link>
       </div>
     </AppShell>
@@ -96,41 +138,54 @@ function AlbumContent() {
     album.deezerUrl && { name: "Deezer", url: album.deezerUrl, color: "#A238FF" },
   ].filter(Boolean) as { name: string; url: string; color: string }[];
 
+  const typeLabel = album.albumType === "single" ? "SINGLE" : album.albumType === "compilation" ? "COMPILATION" : "ALBUM";
+  const trackCount = album.tracks.length || album.totalTracks;
+  const midpoint = Math.ceil(album.tracks.length / 2);
+  const showSides = album.tracks.length > 6;
+
   return (
     <AppShell>
       <div className="flex flex-col items-center px-4 py-10 sm:px-6">
-        <div className="w-full max-w-2xl">
-          {/* Header */}
-          <div className="flex flex-col sm:flex-row gap-6 items-center sm:items-end mb-8">
-            {album.image ? (
-              <img src={album.image} alt="" className="h-48 w-48 sm:h-56 sm:w-56 rounded-xl object-cover shadow-lg" />
-            ) : (
-              <div className="flex h-48 w-48 sm:h-56 sm:w-56 items-center justify-center rounded-xl bg-surface shadow-lg">
-                <svg className="h-16 w-16 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
-                </svg>
-              </div>
-            )}
-            <div className="text-center sm:text-left">
-              <p className="text-xs font-medium text-muted uppercase tracking-wider mb-1">
-                {album.albumType === "single" ? "Single" : album.albumType === "compilation" ? "Compilation" : "Album"}
-              </p>
-              <h1 className="text-2xl sm:text-3xl font-bold mb-1">{album.name}</h1>
-              <p className="text-lg text-muted">
+        <div className="w-full max-w-3xl">
+          {/* Header: Vinyl + Info */}
+          <div className="flex flex-col sm:flex-row gap-8 items-center sm:items-start mb-12">
+            <VinylRecord image={album.image} spinning={!!playingTrack} />
+
+            <div className="flex-1 text-center sm:text-left sm:pt-4">
+              {/* Type stamp */}
+              <span className="inline-block rounded-sm border border-accent/40 bg-accent/10 px-2 py-0.5 text-[10px] font-bold tracking-widest text-accent uppercase mb-3">
+                {typeLabel}
+              </span>
+
+              <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-2">{album.name}</h1>
+
+              <p className="text-lg text-muted-foreground">
                 <Link href={`/artist/${album.artist.slug}`} className="hover:text-accent transition-colors">
                   {album.artist.name}
                 </Link>
               </p>
-              <p className="text-xs text-muted mt-1">
-                {album.releaseDate && <>{album.releaseDate.slice(0, 4)} · </>}
-                {album.tracks.length || album.totalTracks} track{(album.tracks.length || album.totalTracks) !== 1 && "s"}
-              </p>
+
+              {/* Catalog info */}
+              <div className="mt-3 flex items-center gap-3 text-xs text-muted justify-center sm:justify-start">
+                {album.releaseDate && (
+                  <span className="font-mono">{album.releaseDate.slice(0, 4)}</span>
+                )}
+                <span className="h-3 w-px bg-border" />
+                <span>{trackCount} track{trackCount !== 1 && "s"}</span>
+              </div>
+
+              {/* External links */}
               {externalLinks.length > 0 && (
-                <div className="flex flex-wrap gap-2 mt-3 justify-center sm:justify-start">
+                <div className="flex flex-wrap gap-2 mt-5 justify-center sm:justify-start">
                   {externalLinks.map((link) => (
-                    <a key={link.name} href={link.url} target="_blank" rel="noopener noreferrer"
-                      className="rounded-full border border-border px-4 py-1.5 text-sm font-medium transition-colors hover:bg-surface-hover"
-                      style={{ borderColor: link.color + "40" }}>
+                    <a
+                      key={link.name}
+                      href={link.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-full ring-1 px-4 py-1.5 text-xs font-medium transition-all hover:bg-white/5"
+                      style={{ color: link.color, borderColor: link.color + "40", boxShadow: `0 0 0 1px ${link.color}40` }}
+                    >
                       {link.name}
                     </a>
                   ))}
@@ -139,39 +194,116 @@ function AlbumContent() {
             </div>
           </div>
 
-          {/* Tracklist */}
+          {/* Tracklist — vinyl sleeve style */}
           {album.tracks.length > 0 && (
-            <div className="rounded-xl border border-border bg-surface divide-y divide-border">
-              {album.tracks.map((t, i) => (
-                <div key={t.id} className="flex items-center gap-3 px-4 py-3">
-                  <span className="w-6 text-xs text-muted text-right shrink-0">{i + 1}</span>
-                  {t.previewUrl ? (
-                    <button onClick={() => playPreview(t.id, t.previewUrl!)} className="shrink-0">
-                      <div className="flex h-8 w-8 items-center justify-center rounded bg-accent/10">
-                        {playingTrack === t.id ? (
-                          <svg className="h-3.5 w-3.5 text-accent" fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" /><rect x="14" y="4" width="4" height="16" /></svg>
-                        ) : (
-                          <svg className="h-3.5 w-3.5 text-accent" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
-                        )}
-                      </div>
-                    </button>
-                  ) : (
-                    <div className="w-8 shrink-0" />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <Link href={`/track/${t.slug}`} className="text-sm font-medium hover:text-accent transition-colors truncate block">{t.name}</Link>
+            <div className="rounded-2xl bg-surface ring-1 ring-border overflow-hidden">
+              {/* Sleeve header */}
+              <div className="flex items-center gap-2 px-5 py-3 border-b border-border">
+                <Disc className="h-4 w-4 text-muted" />
+                <span className="text-xs font-semibold uppercase tracking-widest text-muted">Tracklist</span>
+              </div>
+
+              {showSides ? (
+                <>
+                  {/* Side A */}
+                  <div>
+                    <div className="px-5 pt-3 pb-1">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-accent/70">Side A</span>
+                    </div>
+                    {album.tracks.slice(0, midpoint).map((t, i) => (
+                      <TrackRow
+                        key={t.id}
+                        track={t}
+                        index={i + 1}
+                        playing={playingTrack === t.id}
+                        onPlay={() => t.previewUrl && playPreview(t.id, t.previewUrl)}
+                        hasPreview={!!t.previewUrl}
+                      />
+                    ))}
                   </div>
-                  {t.durationMs > 0 && (
-                    <span className="text-xs text-muted shrink-0">
-                      {Math.floor(t.durationMs / 60000)}:{String(Math.floor((t.durationMs % 60000) / 1000)).padStart(2, "0")}
-                    </span>
-                  )}
-                </div>
-              ))}
+                  {/* Divider */}
+                  <div className="mx-5 border-t border-dashed border-border" />
+                  {/* Side B */}
+                  <div>
+                    <div className="px-5 pt-3 pb-1">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-accent/70">Side B</span>
+                    </div>
+                    {album.tracks.slice(midpoint).map((t, i) => (
+                      <TrackRow
+                        key={t.id}
+                        track={t}
+                        index={midpoint + i + 1}
+                        playing={playingTrack === t.id}
+                        onPlay={() => t.previewUrl && playPreview(t.id, t.previewUrl)}
+                        hasPreview={!!t.previewUrl}
+                      />
+                    ))}
+                  </div>
+                </>
+              ) : (
+                album.tracks.map((t, i) => (
+                  <TrackRow
+                    key={t.id}
+                    track={t}
+                    index={i + 1}
+                    playing={playingTrack === t.id}
+                    onPlay={() => t.previewUrl && playPreview(t.id, t.previewUrl)}
+                    hasPreview={!!t.previewUrl}
+                  />
+                ))
+              )}
+
+              {/* Sleeve footer */}
+              <div className="px-5 py-3 border-t border-border">
+                <p className="text-[10px] text-muted tracking-wide uppercase">
+                  {album.artist.name} &middot; {album.name}
+                  {album.releaseDate && <> &middot; {album.releaseDate.slice(0, 4)}</>}
+                </p>
+              </div>
             </div>
           )}
         </div>
       </div>
     </AppShell>
+  );
+}
+
+function TrackRow({ track, index, playing, onPlay, hasPreview }: {
+  track: { id: string; name: string; slug: string; durationMs: number; previewUrl: string | null };
+  index: number;
+  playing: boolean;
+  onPlay: () => void;
+  hasPreview: boolean;
+}) {
+  return (
+    <div className="flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-white/[0.03] group">
+      <span className="w-6 text-right text-xs font-mono text-muted shrink-0">{String(index).padStart(2, "0")}</span>
+
+      {hasPreview ? (
+        <button onClick={onPlay} className="shrink-0">
+          <div className={`flex h-7 w-7 items-center justify-center rounded-full transition-colors ${playing ? "bg-accent text-white" : "bg-accent/10 text-accent group-hover:bg-accent/20"}`}>
+            {playing ? (
+              <Pause className="h-3 w-3" fill="currentColor" />
+            ) : (
+              <Play className="h-3 w-3 ml-0.5" fill="currentColor" />
+            )}
+          </div>
+        </button>
+      ) : (
+        <div className="w-7 shrink-0" />
+      )}
+
+      <div className="min-w-0 flex-1">
+        <Link href={`/track/${track.slug}`} className="text-sm font-medium hover:text-accent transition-colors truncate block">
+          {track.name}
+        </Link>
+      </div>
+
+      {track.durationMs > 0 && (
+        <span className="text-xs font-mono text-muted shrink-0">
+          {Math.floor(track.durationMs / 60000)}:{String(Math.floor((track.durationMs % 60000) / 1000)).padStart(2, "0")}
+        </span>
+      )}
+    </div>
   );
 }

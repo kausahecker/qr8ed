@@ -2,7 +2,8 @@
 
 import { useSession, signOut } from "next-auth/react";
 import { redirect, usePathname } from "next/navigation";
-import { useState, useEffect, useCallback } from "react";
+import { useState } from "react";
+import { Menu, LogOut } from "lucide-react";
 import Sidebar from "@/components/sidebar";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
@@ -13,7 +14,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (status === "loading") {
     return (
       <div className="flex flex-1 items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-muted border-t-accent" />
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-border border-t-accent" />
       </div>
     );
   }
@@ -26,35 +27,34 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex flex-col h-screen overflow-hidden">
-      <header className="flex items-center justify-between border-b border-border px-4 py-3 sm:px-6 shrink-0">
+      <header className="flex items-center justify-between px-4 py-3 sm:px-6 shrink-0 bg-background/80 backdrop-blur-xl shadow-[0_1px_0_0_rgba(255,255,255,0.04)] z-10">
         <div className="flex items-center gap-3">
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-hover hover:text-foreground sm:hidden"
+            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground sm:hidden"
           >
-            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
-            </svg>
+            <Menu className="h-5 w-5" />
           </button>
-          <h1 className="text-lg font-semibold sm:text-xl">qr8ed</h1>
+          <h1 className="text-lg font-bold tracking-tight sm:text-xl">qr8ed</h1>
         </div>
         <div className="flex items-center gap-3">
           {session.user?.image && (
             <img
               src={session.user.image}
               alt=""
-              className="h-8 w-8 rounded-full"
+              className="h-8 w-8 rounded-full ring-1 ring-border"
               referrerPolicy="no-referrer"
             />
           )}
-          <span className="hidden text-sm text-muted sm:block">
+          <span className="hidden text-sm font-medium text-foreground sm:block">
             {session.user?.name}
           </span>
           <button
             onClick={() => signOut()}
-            className="rounded-md px-3 py-1.5 text-sm text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
+            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground"
           >
-            Sign out
+            <LogOut className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Sign out</span>
           </button>
         </div>
       </header>
@@ -66,11 +66,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           activeTab={activeTab}
         />
 
-        <main className="flex-1 overflow-y-auto">
+        <main className="flex-1 overflow-y-auto shadow-[inset_0_1px_0_0_rgba(255,255,255,0.03)]">
           {children}
         </main>
       </div>
-
     </div>
   );
 }

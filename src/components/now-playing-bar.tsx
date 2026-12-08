@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { Music } from "lucide-react";
 
 type PlayingSession = {
   track: string;
@@ -106,31 +107,29 @@ export default function NowPlayingSidebar() {
   const current = allSessions[0];
 
   return (
-    <div className="border-t border-border px-3 py-3">
-      <div className="flex items-center gap-2.5">
+    <div className="border-t border-border/60 bg-gradient-to-t from-surface to-transparent px-3 py-3.5">
+      <div className="flex items-center gap-3">
         <div className="relative shrink-0">
           {current.image ? (
             <img
               src={current.image}
               alt=""
-              className="h-8 w-8 rounded object-cover"
+              className="h-10 w-10 rounded-md object-cover shadow-md"
             />
           ) : (
-            <div className="flex h-8 w-8 items-center justify-center rounded bg-accent/10">
-              <svg className="h-4 w-4 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
-              </svg>
+            <div className="flex h-10 w-10 items-center justify-center rounded-md bg-accent/10">
+              <Music className="h-4.5 w-4.5 text-accent" />
             </div>
           )}
-          <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
+          <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#1DB954] opacity-40" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-[#1DB954]" />
+            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#1DB954]" />
           </span>
         </div>
 
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium truncate leading-tight">{current.track}</p>
-          <p className="text-[10px] text-muted truncate leading-tight">
+          <p className="text-[13px] font-medium truncate leading-tight">{current.track}</p>
+          <p className="text-[11px] text-muted truncate leading-tight mt-0.5">
             {current.artist}
           </p>
         </div>

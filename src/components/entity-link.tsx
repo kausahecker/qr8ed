@@ -37,7 +37,11 @@ export default function EntityLink({ track, artist, album, type, className, chil
   );
 
   return (
-    <a href="#" onClick={handleClick} className={className}>
+    <a
+      href="#"
+      onClick={handleClick}
+      className={`cursor-pointer transition-colors ${className ?? ""}`}
+    >
       {children}
     </a>
   );

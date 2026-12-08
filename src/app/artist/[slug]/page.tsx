@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import AppShell from "@/components/app-shell";
+import { User, Music, Play, Pause, Disc } from "lucide-react";
 
 type ArtistData = {
   id: string;
@@ -83,8 +84,9 @@ function ArtistContent() {
   if (notFound || !artist) return (
     <AppShell>
       <div className="flex flex-col items-center justify-center py-20 text-muted">
-        <p className="text-lg font-medium">Artist not found</p>
-        <Link href="/discover" className="mt-2 text-sm text-accent hover:underline">Search for music</Link>
+        <Disc className="h-16 w-16 mb-4 opacity-30" />
+        <p className="text-lg font-medium text-foreground">Artist not found</p>
+        <Link href="/discover" className="mt-3 text-sm text-accent hover:underline">Search for music</Link>
       </div>
     </AppShell>
   );
@@ -100,29 +102,56 @@ function ArtistContent() {
     <AppShell>
       <div className="flex flex-col items-center px-4 py-10 sm:px-6">
         <div className="w-full max-w-3xl">
-          {/* Header */}
-          <div className="flex flex-col sm:flex-row gap-6 items-center sm:items-end mb-10">
-            {artist.image ? (
-              <img src={artist.image} alt="" className="h-40 w-40 rounded-full object-cover shadow-lg" />
-            ) : (
-              <div className="flex h-40 w-40 items-center justify-center rounded-full bg-surface shadow-lg">
-                <svg className="h-16 w-16 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
-                </svg>
+
+          {/* Artist Header — Vinyl Disc */}
+          <div className="flex flex-col sm:flex-row gap-8 items-center sm:items-end mb-12">
+            <div className="relative shrink-0">
+              {/* Outer vinyl ring */}
+              <div className="relative h-44 w-44 sm:h-52 sm:w-52 rounded-full"
+                style={{
+                  background: "radial-gradient(circle, transparent 38%, #18181b 39%, #18181b 42%, #0a0a0a 43%, #0a0a0a 55%, #18181b 56%, #18181b 58%, #111113 59%, #111113 70%, #18181b 71%, #18181b 72%, #1a1a1d 73%)",
+                  boxShadow: "0 0 60px rgba(139, 92, 246, 0.08), inset 0 0 30px rgba(0,0,0,0.5)"
+                }}
+              >
+                {/* Center label (artist image) */}
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="h-[42%] w-[42%] rounded-full overflow-hidden ring-2 ring-border shadow-xl">
+                    {artist.image ? (
+                      <img src={artist.image} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center bg-surface">
+                        <User className="h-10 w-10 text-muted" />
+                      </div>
+                    )}
+                  </div>
+                </div>
+                {/* Spindle hole */}
+                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-background ring-1 ring-border z-10" />
               </div>
-            )}
-            <div className="text-center sm:text-left">
-              <p className="text-xs font-medium text-muted uppercase tracking-wider mb-1">Artist</p>
-              <h1 className="text-3xl sm:text-4xl font-bold">{artist.name}</h1>
+              {/* Subtle vinyl shine */}
+              <div className="absolute inset-0 rounded-full pointer-events-none"
+                style={{ background: "linear-gradient(135deg, rgba(255,255,255,0.03) 0%, transparent 50%, rgba(255,255,255,0.01) 100%)" }}
+              />
+            </div>
+
+            <div className="text-center sm:text-left flex-1">
+              <p className="text-[11px] font-semibold text-muted uppercase tracking-[0.2em] mb-1">Artist</p>
+              <h1 className="text-3xl sm:text-5xl font-bold tracking-tight">{artist.name}</h1>
               {artist.genres.length > 0 && (
-                <p className="text-sm text-muted mt-1">{artist.genres.join(", ")}</p>
+                <div className="flex flex-wrap gap-1.5 mt-3 justify-center sm:justify-start">
+                  {artist.genres.map((g) => (
+                    <span key={g} className="rounded-full px-3 py-0.5 text-[11px] font-medium bg-amber-500/8 text-amber-300/80 ring-1 ring-amber-500/15">
+                      {g}
+                    </span>
+                  ))}
+                </div>
               )}
               {externalLinks.length > 0 && (
-                <div className="flex flex-wrap gap-2 mt-3 justify-center sm:justify-start">
+                <div className="flex flex-wrap gap-2 mt-4 justify-center sm:justify-start">
                   {externalLinks.map((link) => (
                     <a key={link.name} href={link.url} target="_blank" rel="noopener noreferrer"
-                      className="rounded-full border border-border px-4 py-1.5 text-sm font-medium transition-colors hover:bg-surface-hover"
-                      style={{ borderColor: link.color + "40" }}>
+                      className="rounded-full px-4 py-1.5 text-xs font-medium ring-1 transition-colors hover:bg-white/[0.04]"
+                      style={{ color: link.color, borderColor: link.color + "30" }}>
                       {link.name}
                     </a>
                   ))}
@@ -131,37 +160,43 @@ function ArtistContent() {
             </div>
           </div>
 
-          {/* Top Tracks */}
+          {/* Tracks — Record Sleeve Style */}
           {artist.tracks.length > 0 && (
-            <div className="mb-10">
-              <h2 className="text-sm font-semibold text-muted uppercase tracking-wider mb-3">Tracks</h2>
-              <div className="rounded-xl border border-border bg-surface divide-y divide-border">
-                {artist.tracks.map((t) => (
-                  <div key={t.id} className="flex items-center gap-3 px-4 py-3">
+            <div className="mb-12">
+              <div className="flex items-center gap-4 mb-5">
+                <div className="h-px flex-1 bg-border" />
+                <h2 className="text-[11px] font-bold text-muted uppercase tracking-[0.3em] flex items-center gap-2">
+                  <Disc className="h-3.5 w-3.5" />
+                  Tracks
+                </h2>
+                <div className="h-px flex-1 bg-border" />
+              </div>
+              <div className="rounded-2xl ring-1 ring-border bg-surface overflow-hidden">
+                {artist.tracks.map((t, i) => (
+                  <div key={t.id} className={`flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-surface-hover group ${i > 0 ? "border-t border-border/50" : ""}`}>
                     {t.previewUrl ? (
-                      <button onClick={() => playPreview(t.id, t.previewUrl!)} className="shrink-0">
-                        <div className="flex h-9 w-9 items-center justify-center rounded bg-accent/10">
+                      <button onClick={() => playPreview(t.id, t.previewUrl!)} className="shrink-0 group/play">
+                        <div className="flex h-9 w-9 items-center justify-center rounded-full ring-1 ring-border transition-all group-hover/play:ring-accent group-hover/play:bg-accent/10">
                           {playingTrack === t.id ? (
-                            <svg className="h-4 w-4 text-accent" fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" /><rect x="14" y="4" width="4" height="16" /></svg>
+                            <Pause className="h-3.5 w-3.5 text-accent" fill="currentColor" />
                           ) : (
-                            <svg className="h-4 w-4 text-accent" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+                            <Play className="h-3.5 w-3.5 text-muted group-hover/play:text-accent ml-0.5" fill="currentColor" />
                           )}
                         </div>
                       </button>
                     ) : t.image ? (
-                      <img src={t.image} alt="" className="h-9 w-9 rounded object-cover shrink-0" />
+                      <img src={t.image} alt="" className="h-9 w-9 rounded-full object-cover ring-1 ring-border shrink-0" />
                     ) : (
-                      <div className="flex h-9 w-9 items-center justify-center rounded bg-accent/10 shrink-0">
-                        <svg className="h-4 w-4 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
-                        </svg>
+                      <div className="flex h-9 w-9 items-center justify-center rounded-full ring-1 ring-border bg-surface-hover shrink-0">
+                        <Music className="h-4 w-4 text-muted" />
                       </div>
                     )}
+                    <span className="w-6 text-right text-xs text-muted/60 font-mono shrink-0">{String(i + 1).padStart(2, "0")}</span>
                     <div className="min-w-0 flex-1">
                       <Link href={`/track/${t.slug}`} className="text-sm font-medium hover:text-accent transition-colors truncate block">{t.name}</Link>
                     </div>
                     {t.durationMs > 0 && (
-                      <span className="text-xs text-muted shrink-0">
+                      <span className="text-xs text-muted font-mono shrink-0">
                         {Math.floor(t.durationMs / 60000)}:{String(Math.floor((t.durationMs % 60000) / 1000)).padStart(2, "0")}
                       </span>
                     )}
@@ -171,27 +206,45 @@ function ArtistContent() {
             </div>
           )}
 
-          {/* Albums */}
+          {/* Albums — Vinyl Collection */}
           {artist.albums.length > 0 && (
             <div>
-              <h2 className="text-sm font-semibold text-muted uppercase tracking-wider mb-3">Albums</h2>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
+              <div className="flex items-center gap-4 mb-5">
+                <div className="h-px flex-1 bg-border" />
+                <h2 className="text-[11px] font-bold text-muted uppercase tracking-[0.3em] flex items-center gap-2">
+                  <Disc className="h-3.5 w-3.5" />
+                  Albums
+                </h2>
+                <div className="h-px flex-1 bg-border" />
+              </div>
+              <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4">
                 {artist.albums.map((a) => (
-                  <Link key={a.id} href={`/album/${a.slug}`} className="group">
-                    <div className="aspect-square overflow-hidden rounded-lg bg-surface shadow-md">
-                      {a.image ? (
-                        <img src={a.image} alt="" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105" />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-muted">
-                          <svg className="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
-                          </svg>
-                        </div>
-                      )}
+                  <Link key={a.id} href={`/album/${a.slug}`} className="group text-center">
+                    {/* Album as vinyl in a sleeve */}
+                    <div className="relative mx-auto w-full aspect-square max-w-[160px]">
+                      {/* The vinyl disc behind */}
+                      <div className="absolute top-1 right-0 h-full w-full rounded-full bg-gradient-to-br from-[#1a1a1d] via-[#111113] to-[#0a0a0a] ring-1 ring-white/5 transition-transform duration-300 group-hover:translate-x-3 group-hover:-translate-y-1"
+                        style={{ boxShadow: "inset 0 0 20px rgba(0,0,0,0.5)" }}
+                      >
+                        <div className="absolute inset-0 rounded-full"
+                          style={{ background: "radial-gradient(circle, transparent 20%, rgba(255,255,255,0.02) 21%, transparent 22%, transparent 40%, rgba(255,255,255,0.015) 41%, transparent 42%, transparent 60%, rgba(255,255,255,0.01) 61%, transparent 62%)" }}
+                        />
+                        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-muted/30" />
+                      </div>
+                      {/* The album sleeve */}
+                      <div className="relative h-full w-full overflow-hidden rounded-lg ring-1 ring-border shadow-lg bg-surface">
+                        {a.image ? (
+                          <img src={a.image} alt="" className="h-full w-full object-cover" />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-muted">
+                            <Disc className="h-10 w-10 opacity-40" />
+                          </div>
+                        )}
+                      </div>
                     </div>
-                    <p className="mt-2 truncate text-sm font-medium group-hover:text-accent">{a.name}</p>
+                    <p className="mt-3 truncate text-sm font-semibold group-hover:text-accent transition-colors">{a.name}</p>
                     <p className="truncate text-xs text-muted">
-                      {a.releaseDate?.slice(0, 4)} {a.albumType !== "album" && `· ${a.albumType}`}
+                      {a.releaseDate?.slice(0, 4)}{a.albumType !== "album" && ` · ${a.albumType}`}
                     </p>
                   </Link>
                 ))}
