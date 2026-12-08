@@ -156,10 +156,10 @@ function AlbumContent() {
       <div className="flex flex-col items-center px-4 py-10 sm:px-6">
         <div className="w-full max-w-3xl">
           {/* Header: Vinyl + Info */}
-          <div className="flex flex-col sm:flex-row gap-8 items-center sm:items-start mb-12 group/sleeve">
+          <div className="flex flex-col sm:flex-row gap-4 items-center sm:items-start mb-12 group/sleeve">
             <AlbumSleeve image={album.image} spinning={!!playingTrack} />
 
-            <div className="flex-1 text-center sm:text-left sm:pt-4 sm:pl-2 transition-all duration-500 ease-out sm:group-hover/sleeve:pl-16">
+            <div className="flex-1 text-center sm:text-left sm:pt-4 transition-all duration-500 ease-out sm:group-hover/sleeve:pl-12">
               <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-2">{album.name}</h1>
 
               <p className="text-lg text-muted-foreground">
