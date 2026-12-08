@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
-import { Music, Play, Pause, SkipBack, SkipForward, Shuffle, Repeat, Repeat1 } from "lucide-react";
+import { Music, Play, Pause, SkipBack, SkipForward } from "lucide-react";
 import EntityLink from "@/components/entity-link";
 
 type PlayingSession = {
@@ -178,9 +178,6 @@ export default function NowPlayingSidebar() {
 
   const current = allSessions[0];
   const progress = duration > 0 ? position / duration : 0;
-  const hasShuffle = mediaStatus?.shuffle != null;
-  const hasRepeat = mediaStatus?.repeatMode != null;
-
   return (
     <div className="border-t border-border/60 bg-gradient-to-t from-surface to-transparent px-3 py-2.5">
       {/* Track info row */}
@@ -236,11 +233,6 @@ export default function NowPlayingSidebar() {
 
       {/* Controls */}
       <div className="flex items-center justify-center gap-3 mt-1">
-        {hasShuffle && (
-          <button className={`transition-colors ${mediaStatus?.shuffle ? "text-accent" : "text-muted/40 hover:text-muted"}`}>
-            <Shuffle className="h-3 w-3" />
-          </button>
-        )}
         <button
           onClick={() => sendCommand("prev")}
           className="text-muted-foreground hover:text-foreground transition-colors"
@@ -263,11 +255,6 @@ export default function NowPlayingSidebar() {
         >
           <SkipForward className="h-3.5 w-3.5" fill="currentColor" />
         </button>
-        {hasRepeat && (
-          <button className={`transition-colors ${mediaStatus?.repeatMode !== 0 ? "text-accent" : "text-muted/40 hover:text-muted"}`}>
-            {mediaStatus?.repeatMode === 1 ? <Repeat1 className="h-3 w-3" /> : <Repeat className="h-3 w-3" />}
-          </button>
-        )}
       </div>
 
       {/* Source */}
