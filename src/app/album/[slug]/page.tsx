@@ -204,47 +204,58 @@ function AlbumContent() {
 
           {/* Tracklist */}
           {album.tracks.length > 0 && (
-            <div>
+            <div className="rounded-2xl bg-surface ring-1 ring-border overflow-hidden">
+              <div className="flex items-center gap-2 px-5 py-3 border-b border-border">
+                <Disc className="h-4 w-4 text-muted" />
+                <span className="text-xs font-semibold uppercase tracking-widest text-muted">Tracklist</span>
+              </div>
+
               {showSides && (
-                <div className="mb-3">
+                <div className="px-5 pt-3 pb-1">
                   <span className="text-[10px] font-bold uppercase tracking-widest text-accent/70">Side A</span>
                 </div>
               )}
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                {(showSides ? album.tracks.slice(0, midpoint) : album.tracks).map((t) => (
-                  <TrackCard
-                    key={t.id}
-                    track={t}
-                    albumImage={album.image}
-                    albumArtist={album.artist}
-                    playing={playingTrack === t.id}
-                    progress={playingTrack === t.id ? progress : 0}
-                    onPlay={() => t.previewUrl && playPreview(t.id, t.previewUrl)}
-                  />
-                ))}
-              </div>
+              {(showSides ? album.tracks.slice(0, midpoint) : album.tracks).map((t, i) => (
+                <TrackRow
+                  key={t.id}
+                  track={t}
+                  index={showSides ? i + 1 : i + 1}
+                  albumImage={album.image}
+                  albumArtist={album.artist}
+                  playing={playingTrack === t.id}
+                  progress={playingTrack === t.id ? progress : 0}
+                  onPlay={() => t.previewUrl && playPreview(t.id, t.previewUrl)}
+                />
+              ))}
 
               {showSides && (
                 <>
-                  <div className="mt-6 mb-3">
+                  <div className="mx-5 border-t border-dashed border-border" />
+                  <div className="px-5 pt-3 pb-1">
                     <span className="text-[10px] font-bold uppercase tracking-widest text-accent/70">Side B</span>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                    {album.tracks.slice(midpoint).map((t) => (
-                      <TrackCard
-                        key={t.id}
-                        track={t}
-                        albumImage={album.image}
-                        albumArtist={album.artist}
-                        playing={playingTrack === t.id}
-                        progress={playingTrack === t.id ? progress : 0}
-                        onPlay={() => t.previewUrl && playPreview(t.id, t.previewUrl)}
-                      />
-                    ))}
-                  </div>
+                  {album.tracks.slice(midpoint).map((t, i) => (
+                    <TrackRow
+                      key={t.id}
+                      track={t}
+                      index={midpoint + i + 1}
+                      albumImage={album.image}
+                      albumArtist={album.artist}
+                      playing={playingTrack === t.id}
+                      progress={playingTrack === t.id ? progress : 0}
+                      onPlay={() => t.previewUrl && playPreview(t.id, t.previewUrl)}
+                    />
+                  ))}
                 </>
               )}
+
+              <div className="px-5 py-3 border-t border-border">
+                <p className="text-[10px] text-muted tracking-wide uppercase">
+                  {album.artist.name} &middot; {album.name}
+                  {album.releaseDate && <> &middot; {album.releaseDate.slice(0, 4)}</>}
+                </p>
+              </div>
             </div>
           )}
         </div>
@@ -253,8 +264,9 @@ function AlbumContent() {
   );
 }
 
-function TrackCard({ track, albumImage, albumArtist, playing, progress, onPlay }: {
+function TrackRow({ track, index, albumImage, albumArtist, playing, progress, onPlay }: {
   track: { id: string; name: string; slug: string; image: string | null; durationMs: number; previewUrl: string | null; artist: { name: string; slug: string } };
+  index: number;
   albumImage: string | null;
   albumArtist: { name: string; slug: string };
   playing: boolean;
@@ -264,37 +276,37 @@ function TrackCard({ track, albumImage, albumArtist, playing, progress, onPlay }
   const image = albumImage;
   const artist = track.artist ?? albumArtist;
   const hasPreview = !!track.previewUrl;
-  const circumference = 2 * Math.PI * 22;
+  const circumference = 2 * Math.PI * 16;
   const strokeOffset = circumference - progress * circumference;
 
   return (
-    <div className="group">
-      {/* Cover art with play overlay */}
-      <div className="relative aspect-square rounded-lg overflow-hidden ring-1 ring-border bg-surface mb-2">
+    <div className="flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-white/[0.03] group">
+      <span className="w-5 text-right text-xs font-mono text-muted shrink-0">{String(index).padStart(2, "0")}</span>
+
+      {/* Album art thumbnail with play overlay */}
+      <div className="relative h-10 w-10 rounded overflow-hidden ring-1 ring-border shrink-0">
         {image ? (
           <img src={image} alt="" className="h-full w-full object-cover" />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-surface">
-            <Music className="h-8 w-8 text-muted/30" />
+            <Music className="h-4 w-4 text-muted/30" />
           </div>
         )}
 
-        {/* Play button overlay */}
         {hasPreview && (
           <button
             onClick={onPlay}
             className={`absolute inset-0 flex items-center justify-center transition-all ${
-              playing ? "bg-black/40" : "bg-black/0 opacity-0 group-hover:opacity-100 group-hover:bg-black/40"
+              playing ? "bg-black/40" : "opacity-0 group-hover:opacity-100 group-hover:bg-black/40"
             }`}
           >
             <div className="relative flex items-center justify-center">
-              {/* Circular progress ring */}
               {playing && (
-                <svg className="absolute h-12 w-12 -rotate-90" viewBox="0 0 48 48">
-                  <circle cx="24" cy="24" r="22" fill="none" stroke="white" strokeOpacity="0.2" strokeWidth="2.5" />
+                <svg className="absolute h-9 w-9 -rotate-90" viewBox="0 0 36 36">
+                  <circle cx="18" cy="18" r="16" fill="none" stroke="white" strokeOpacity="0.2" strokeWidth="2" />
                   <circle
-                    cx="24" cy="24" r="22" fill="none"
-                    stroke="white" strokeWidth="2.5"
+                    cx="18" cy="18" r="16" fill="none"
+                    stroke="white" strokeWidth="2"
                     strokeLinecap="round"
                     strokeDasharray={circumference}
                     strokeDashoffset={strokeOffset}
@@ -302,41 +314,40 @@ function TrackCard({ track, albumImage, albumArtist, playing, progress, onPlay }
                   />
                 </svg>
               )}
-              <div className={`flex h-10 w-10 items-center justify-center rounded-full shadow-lg transition-transform ${
-                playing ? "bg-accent scale-100" : "bg-foreground scale-90 group-hover:scale-100"
+              <div className={`flex h-7 w-7 items-center justify-center rounded-full transition-colors ${
+                playing ? "bg-accent" : "bg-foreground/90"
               }`}>
                 {playing ? (
-                  <Pause className="h-4 w-4 text-white" fill="currentColor" />
+                  <Pause className="h-3 w-3 text-white" fill="currentColor" />
                 ) : (
-                  <Play className="h-4 w-4 ml-0.5 text-background" fill="currentColor" />
+                  <Play className="h-3 w-3 ml-0.5 text-background" fill="currentColor" />
                 )}
               </div>
             </div>
           </button>
         )}
-
-        {/* Duration badge */}
-        {track.durationMs > 0 && (
-          <span className="absolute bottom-1.5 right-1.5 text-[9px] font-mono text-white/70 bg-black/50 rounded px-1 py-0.5 backdrop-blur-sm">
-            {Math.floor(track.durationMs / 60000)}:{String(Math.floor((track.durationMs % 60000) / 1000)).padStart(2, "0")}
-          </span>
-        )}
       </div>
 
-      {/* Track name */}
-      <Link href={`/track/${track.slug}`} className="text-[13px] font-medium hover:text-accent transition-colors truncate block leading-tight">
-        {track.name}
-      </Link>
-
-      {/* Artist name */}
-      <p className="text-[11px] text-muted truncate mt-0.5 leading-tight">
-        <Link href={`/artist/${albumArtist.slug}`} className="hover:text-accent transition-colors">
-          {albumArtist.name}
+      {/* Track info */}
+      <div className="min-w-0 flex-1">
+        <Link href={`/track/${track.slug}`} className="text-sm font-medium hover:text-accent transition-colors truncate block">
+          {track.name}
         </Link>
-        {artist.name.toLowerCase() !== albumArtist.name.toLowerCase() && (
-          <>, <Link href={`/artist/${artist.slug}`} className="hover:text-accent transition-colors">{artist.name}</Link></>
-        )}
-      </p>
+        <p className="text-[11px] text-muted truncate leading-tight mt-0.5">
+          <Link href={`/artist/${albumArtist.slug}`} className="hover:text-accent transition-colors">
+            {albumArtist.name}
+          </Link>
+          {artist.name.toLowerCase() !== albumArtist.name.toLowerCase() && (
+            <>, <Link href={`/artist/${artist.slug}`} className="hover:text-accent transition-colors">{artist.name}</Link></>
+          )}
+        </p>
+      </div>
+
+      {track.durationMs > 0 && (
+        <span className="text-xs font-mono text-muted shrink-0">
+          {Math.floor(track.durationMs / 60000)}:{String(Math.floor((track.durationMs % 60000) / 1000)).padStart(2, "0")}
+        </span>
+      )}
     </div>
   );
 }
