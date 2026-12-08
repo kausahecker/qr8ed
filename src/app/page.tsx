@@ -39,18 +39,7 @@ function useLyrics(track: string | null, artist: string | null) {
   return { lyrics, loading };
 }
 
-type NowPlaying = {
-  track: string;
-  artist: string;
-  album: string | null;
-  image: string | null;
-  device: string | null;
-  app: string | null;
-  source: string;
-  timestamp: string;
-};
-
-type HistoryEntry = {
+type ActivityEntry = {
   id: string;
   track: string;
   artist: string;
@@ -82,110 +71,9 @@ function timeAgo(ts: string) {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
-function DetailCard({
-  track,
-  artist,
-  album,
-  image,
-  device,
-  app,
-  source,
-  timestamp,
-  isPlaying,
-}: {
-  track: string;
-  artist: string;
-  album: string | null;
-  image: string | null;
-  device: string | null;
-  app: string | null;
-  source: string;
-  timestamp: string;
-  isPlaying?: boolean;
-}) {
-  return (
-    <div className="absolute left-full top-0 ml-4 w-72 z-50 pointer-events-none">
-      <div className="rounded-xl bg-surface ring-1 ring-border shadow-2xl shadow-black/40 overflow-hidden">
-        {image && (
-          <img
-            src={image}
-            alt=""
-            className="w-full aspect-square object-cover"
-          />
-        )}
-        <div className="p-4 space-y-2.5">
-          {isPlaying && (
-            <div className="flex items-center gap-1.5 mb-1">
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#1DB954] opacity-40" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-[#1DB954]" />
-              </span>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#1DB954]">
-                Now Playing
-              </span>
-            </div>
-          )}
-          <div>
-            <EntityLink
-              track={track}
-              artist={artist}
-              album={album}
-              type="track"
-              className="pointer-events-auto text-sm font-semibold hover:text-accent transition-colors leading-tight"
-            >
-              {track}
-            </EntityLink>
-          </div>
-          <div className="space-y-1 text-xs text-muted">
-            <div className="flex items-center gap-2">
-              <span className="text-muted/50 w-10 shrink-0">Artist</span>
-              <EntityLink
-                artist={artist}
-                type="artist"
-                className="pointer-events-auto hover:text-accent transition-colors truncate"
-              >
-                {artist}
-              </EntityLink>
-            </div>
-            {album && (
-              <div className="flex items-center gap-2">
-                <span className="text-muted/50 w-10 shrink-0">Album</span>
-                <EntityLink
-                  artist={artist}
-                  album={album}
-                  type="album"
-                  className="pointer-events-auto hover:text-accent transition-colors truncate"
-                >
-                  {album}
-                </EntityLink>
-              </div>
-            )}
-            <div className="flex items-center gap-2">
-              <span className="text-muted/50 w-10 shrink-0">When</span>
-              <span>{isPlaying ? "Right now" : timeAgo(timestamp)}</span>
-            </div>
-            {(app || source) && (
-              <div className="flex items-center gap-2">
-                <span className="text-muted/50 w-10 shrink-0">App</span>
-                <span>{app ?? sourceLabel(source)}</span>
-              </div>
-            )}
-            {device && (
-              <div className="flex items-center gap-2">
-                <span className="text-muted/50 w-10 shrink-0">Device</span>
-                <span>{device}</span>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function Home() {
-  const [playing, setPlaying] = useState<NowPlaying[]>([]);
-  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [playing, setPlaying] = useState<ActivityEntry[]>([]);
+  const [history, setHistory] = useState<ActivityEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
@@ -207,119 +95,153 @@ export default function Home() {
   }, [fetchActivity]);
 
   const currentlyPlaying = playing.length > 0 ? playing[0] : null;
-  const isHoveringHistory = hoveredId !== null;
+
+  // The "active" entry: hovered history item, or currently playing, or most recent history
+  const hoveredEntry = hoveredId
+    ? history.find((h) => h.id === hoveredId) ?? null
+    : null;
+  const activeEntry = hoveredEntry ?? currentlyPlaying ?? history[0] ?? null;
+  const isActivePlaying = !hoveredEntry && !!currentlyPlaying;
+
   const { lyrics, loading: lyricsLoading } = useLyrics(
-    currentlyPlaying?.track ?? null,
-    currentlyPlaying?.artist ?? null
+    activeEntry?.track ?? null,
+    activeEntry?.artist ?? null
   );
 
   return (
     <AppShell>
-      <div className="flex h-full">
+      <div className="flex h-full min-h-0">
         {/* Vertical album art timeline */}
         <div
-          className="flex flex-col items-center gap-1 py-4 px-3 overflow-y-auto scrollbar-hide"
+          className="flex flex-col items-center gap-1.5 py-4 px-3 overflow-y-auto scrollbar-hide shrink-0 border-r border-border/30"
           onMouseLeave={() => setHoveredId(null)}
         >
-          {/* Currently playing */}
+          {/* Currently playing indicator */}
           {currentlyPlaying && (
-            <div
-              className="relative group"
-              onMouseEnter={() => setHoveredId("now-playing")}
-              onMouseLeave={() => setHoveredId(null)}
-            >
+            <>
               <div
-                className={`relative rounded-lg overflow-hidden ring-1 transition-all duration-300 cursor-pointer ${
-                  !isHoveringHistory || hoveredId === "now-playing"
-                    ? "w-16 h-16 ring-[#1DB954]/40 shadow-lg shadow-[#1DB954]/10"
-                    : "w-12 h-12 ring-border/40 opacity-60"
-                }`}
+                className="relative cursor-pointer"
+                onMouseEnter={() => setHoveredId(null)}
               >
-                {currentlyPlaying.image ? (
-                  <img
-                    src={currentlyPlaying.image}
-                    alt=""
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-accent/10">
-                    <Music className="h-5 w-5 text-accent" />
-                  </div>
-                )}
-                <span className="absolute top-1 right-1 flex h-2.5 w-2.5">
+                <div
+                  className={`relative rounded-lg overflow-hidden ring-1 transition-all duration-300 ${
+                    !hoveredEntry
+                      ? "w-14 h-14 ring-[#1DB954]/50 shadow-lg shadow-[#1DB954]/10"
+                      : "w-11 h-11 ring-border/40 opacity-50"
+                  }`}
+                >
+                  {currentlyPlaying.image ? (
+                    <img src={currentlyPlaying.image} alt="" className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center bg-accent/10">
+                      <Music className="h-5 w-5 text-accent" />
+                    </div>
+                  )}
+                </div>
+                <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#1DB954] opacity-40" />
                   <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#1DB954]" />
                 </span>
               </div>
-              {(!isHoveringHistory || hoveredId === "now-playing") && (
-                <DetailCard
-                  {...currentlyPlaying}
-                  isPlaying
-                />
+              {history.length > 0 && (
+                <div className="w-6 h-px bg-border/40 my-0.5" />
               )}
-            </div>
-          )}
-
-          {/* Divider between now playing and history */}
-          {currentlyPlaying && history.length > 0 && (
-            <div className="w-6 h-px bg-border/40 my-1" />
+            </>
           )}
 
           {/* History entries */}
           {history.map((h) => (
             <div
               key={h.id}
-              className="relative group"
+              className="relative cursor-pointer"
               onMouseEnter={() => setHoveredId(h.id)}
-              onMouseLeave={() => setHoveredId(null)}
             >
               <div
-                className={`relative rounded-lg overflow-hidden ring-1 transition-all duration-300 cursor-pointer ${
+                className={`relative rounded-lg overflow-hidden ring-1 transition-all duration-300 ${
                   hoveredId === h.id
-                    ? "w-16 h-16 ring-accent/40 shadow-lg shadow-accent/10"
-                    : "w-12 h-12 ring-border/30 opacity-70 hover:opacity-90"
+                    ? "w-14 h-14 ring-accent/50 shadow-lg shadow-accent/10"
+                    : "w-11 h-11 ring-border/30 opacity-60 hover:opacity-80"
                 }`}
               >
                 {h.image ? (
-                  <img
-                    src={h.image}
-                    alt=""
-                    className="w-full h-full object-cover"
-                  />
+                  <img src={h.image} alt="" className="w-full h-full object-cover" />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center bg-accent/10">
                     <Music className="h-4 w-4 text-accent" />
                   </div>
                 )}
               </div>
-              {hoveredId === h.id && (
-                <DetailCard {...h} />
-              )}
             </div>
           ))}
 
           {loading && history.length === 0 && !currentlyPlaying && (
-            <div className="flex items-center justify-center h-full">
-              <div className="h-6 w-6 animate-spin rounded-full border-2 border-border border-t-accent" />
-            </div>
+            <div className="h-8 w-8 animate-spin rounded-full border-2 border-border border-t-accent" />
           )}
         </div>
 
-        {/* Lyrics area */}
-        <div className="flex-1 overflow-y-auto scrollbar-hide py-8 px-6 sm:px-10">
-          {currentlyPlaying && (
-            <div className="max-w-xl">
-              <div className="mb-6">
-                <p className="text-xs font-semibold uppercase tracking-widest text-muted mb-1">
-                  Now Playing
-                </p>
-                <p className="text-lg font-bold leading-tight">
-                  {currentlyPlaying.track}
-                </p>
-                <p className="text-sm text-muted">
-                  {currentlyPlaying.artist}
-                </p>
+        {/* Main content: track details + lyrics */}
+        <div className="flex-1 overflow-y-auto scrollbar-hide min-w-0">
+          {activeEntry ? (
+            <div className="px-8 py-8 sm:px-12 max-w-2xl">
+              {/* Track header */}
+              <div className="flex gap-5 mb-8">
+                {activeEntry.image && (
+                  <img
+                    src={activeEntry.image}
+                    alt=""
+                    className="w-24 h-24 rounded-lg object-cover ring-1 ring-border shadow-lg shrink-0"
+                  />
+                )}
+                <div className="min-w-0 flex-1 flex flex-col justify-center">
+                  {isActivePlaying && (
+                    <div className="flex items-center gap-1.5 mb-1.5">
+                      <span className="relative flex h-2 w-2">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#1DB954] opacity-40" />
+                        <span className="relative inline-flex h-2 w-2 rounded-full bg-[#1DB954]" />
+                      </span>
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#1DB954]">
+                        Now Playing
+                      </span>
+                    </div>
+                  )}
+                  <EntityLink
+                    track={activeEntry.track}
+                    artist={activeEntry.artist}
+                    album={activeEntry.album}
+                    type="track"
+                    className="text-lg font-bold leading-tight hover:text-accent transition-colors truncate block"
+                  >
+                    {activeEntry.track}
+                  </EntityLink>
+                  <EntityLink
+                    artist={activeEntry.artist}
+                    type="artist"
+                    className="text-sm text-muted hover:text-accent transition-colors truncate block mt-0.5"
+                  >
+                    {activeEntry.artist}
+                  </EntityLink>
+                  {activeEntry.album && (
+                    <EntityLink
+                      artist={activeEntry.artist}
+                      album={activeEntry.album}
+                      type="album"
+                      className="text-xs text-muted/60 hover:text-accent transition-colors truncate block mt-0.5"
+                    >
+                      {activeEntry.album}
+                    </EntityLink>
+                  )}
+                  <div className="flex items-center gap-3 mt-2 text-[11px] text-muted/50">
+                    <span>{isActivePlaying ? "Right now" : timeAgo(activeEntry.timestamp)}</span>
+                    {activeEntry.app && <span>{activeEntry.app}</span>}
+                    {!activeEntry.app && activeEntry.source && (
+                      <span>{sourceLabel(activeEntry.source)}</span>
+                    )}
+                    {activeEntry.device && <span>{activeEntry.device}</span>}
+                  </div>
+                </div>
               </div>
+
+              {/* Lyrics */}
               {lyricsLoading && (
                 <div className="flex items-center gap-2 text-muted text-sm">
                   <div className="h-4 w-4 animate-spin rounded-full border-2 border-border border-t-accent" />
@@ -327,7 +249,7 @@ export default function Home() {
                 </div>
               )}
               {lyrics && (
-                <div className="text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap font-[inherit] select-text">
+                <div className="text-[13px] text-muted-foreground/80 leading-relaxed whitespace-pre-wrap select-text">
                   {lyrics.split("\n\n").map((stanza, i) => (
                     <p key={i} className="mb-5 last:mb-0">
                       {stanza.split("\n").map((line, j) => (
@@ -341,16 +263,17 @@ export default function Home() {
                 </div>
               )}
               {!lyricsLoading && !lyrics && (
-                <p className="text-sm text-muted/50 italic">
+                <p className="text-sm text-muted/30 italic">
                   No lyrics available
                 </p>
               )}
             </div>
-          )}
-          {!currentlyPlaying && !loading && (
-            <div className="flex items-center justify-center h-full text-muted/40 text-sm">
-              Nothing playing right now
-            </div>
+          ) : (
+            !loading && (
+              <div className="flex items-center justify-center h-full text-muted/30 text-sm">
+                No recent activity
+              </div>
+            )
           )}
         </div>
       </div>
