@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Disc, Music, Play, Pause } from "lucide-react";
 import AppShell from "@/components/app-shell";
+import { useImageColor } from "@/lib/use-image-color";
 
 type AlbumData = {
   id: string;
@@ -155,6 +156,7 @@ function AlbumContent() {
     album.deezerUrl && { name: "Deezer", url: album.deezerUrl, color: "#A238FF" },
   ].filter(Boolean) as { name: string; url: string; color: string }[];
 
+  const artColor = useImageColor(album.image);
   const typeLabel = album.albumType === "single" ? "SINGLE" : album.albumType === "compilation" ? "COMPILATION" : "ALBUM";
   const trackCount = album.tracks.length || album.totalTracks;
   const midpoint = Math.ceil(album.tracks.length / 2);
@@ -162,7 +164,15 @@ function AlbumContent() {
 
   return (
     <AppShell>
-      <div className="flex flex-col items-center px-4 py-10 sm:px-6">
+      {artColor && (
+        <div
+          className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-1000"
+          style={{
+            background: `radial-gradient(ellipse 80% 50% at 50% 0%, rgba(${artColor}, 0.18) 0%, transparent 70%)`,
+          }}
+        />
+      )}
+      <div className="relative z-10 flex flex-col items-center px-4 py-10 sm:px-6">
         <div className="w-full max-w-3xl">
           {/* Header: Vinyl + Info */}
           <div className="flex flex-col sm:flex-row gap-4 items-center sm:items-start mb-12 group/sleeve">

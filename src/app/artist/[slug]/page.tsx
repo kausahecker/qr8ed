@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import AppShell from "@/components/app-shell";
+import { useImageColor } from "@/lib/use-image-color";
 import { Disc } from "lucide-react";
 
 type ArtistData = {
@@ -31,6 +32,7 @@ function ArtistContent() {
   const [artist, setArtist] = useState<ArtistData | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const artColor = useImageColor(artist?.image ?? artist?.imageLarge);
 
   useEffect(() => {
     const artistName = searchParams.get("name");
@@ -81,6 +83,14 @@ function ArtistContent() {
 
   return (
     <AppShell>
+      {artColor && !(artist.imageLarge || artist.image) && (
+        <div
+          className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-1000"
+          style={{
+            background: `radial-gradient(ellipse 80% 50% at 50% 0%, rgba(${artColor}, 0.18) 0%, transparent 70%)`,
+          }}
+        />
+      )}
       {/* Hero background */}
       {(artist.imageLarge || artist.image) && (
         <div className="relative -mt-[1px] h-64 sm:h-80 overflow-hidden">
@@ -90,6 +100,14 @@ function ArtistContent() {
             className="absolute inset-0 h-full w-full object-cover object-top scale-105 blur-sm"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-background/40 via-background/60 to-background" />
+          {artColor && (
+            <div
+              className="absolute inset-0"
+              style={{
+                background: `radial-gradient(ellipse 100% 100% at 50% 100%, rgba(${artColor}, 0.1) 0%, transparent 60%)`,
+              }}
+            />
+          )}
         </div>
       )}
 

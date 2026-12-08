@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import AppShell from "@/components/app-shell";
+import { useImageColor } from "@/lib/use-image-color";
 import { Music, Play, Pause, ExternalLink } from "lucide-react";
 
 type TrackData = {
@@ -138,6 +139,7 @@ function TrackContent() {
   );
 
   const displayImage = track.image ?? track.album?.image;
+  const artColor = useImageColor(displayImage);
   const externalLinks = [
     track.spotifyUrl && { name: "Spotify", url: track.spotifyUrl, color: "#1DB954", bg: "#1DB95420" },
     track.itunesUrl && { name: "Apple Music", url: track.itunesUrl, color: "#FC3C44", bg: "#FC3C4420" },
@@ -162,7 +164,15 @@ function TrackContent() {
 
   return (
     <AppShell>
-      <div className="flex flex-col items-center px-4 py-10 sm:px-6">
+      {artColor && (
+        <div
+          className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-1000"
+          style={{
+            background: `radial-gradient(ellipse 80% 50% at 50% 0%, rgba(${artColor}, 0.18) 0%, transparent 70%)`,
+          }}
+        />
+      )}
+      <div className="relative z-10 flex flex-col items-center px-4 py-10 sm:px-6">
         <div className="w-full max-w-3xl">
 
           {/* === VINYL RECORD HERO === */}
