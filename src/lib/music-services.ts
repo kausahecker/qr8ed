@@ -250,10 +250,25 @@ export async function getSpotifyArtist(spotifyId: string): Promise<{
 export async function getSpotifyArtistAlbums(spotifyId: string): Promise<
   { id: string; name: string; url: string; image: string | null; releaseDate: string; totalTracks: number; albumType: string }[]
 > {
-  const data = (await spotifyFetch(`/artists/${spotifyId}/albums?include_groups=album,single,compilation&limit=50`)) as {
-    items?: { id: string; name: string; external_urls: { spotify: string }; images: { url: string; width: number }[]; release_date: string; total_tracks: number; album_type: string; artists: { id: string }[] }[];
-  } | null;
-  return (data?.items ?? [])
+  type SpotifyAlbumItem = { id: string; name: string; external_urls: { spotify: string }; images: { url: string; width: number }[]; release_date: string; total_tracks: number; album_type: string; artists: { id: string }[] };
+  type SpotifyAlbumsResponse = { items?: SpotifyAlbumItem[]; next?: string | null; total?: number };
+
+  const allItems: SpotifyAlbumItem[] = [];
+  let url: string | null = `/artists/${spotifyId}/albums?include_groups=album,single,compilation&limit=50`;
+
+  while (url) {
+    const data = (await spotifyFetch(url)) as SpotifyAlbumsResponse | null;
+    if (!data?.items) break;
+    allItems.push(...data.items);
+    // Spotify returns full URL in `next`, extract the path
+    if (data.next) {
+      try { url = new URL(data.next).pathname.replace("/v1", "") + "?" + new URL(data.next).searchParams.toString(); } catch { url = null; }
+    } else {
+      url = null;
+    }
+  }
+
+  return allItems
     .filter((a) => (a.artists ?? []).some((ar) => ar.id === spotifyId))
     .map((a) => ({
       id: a.id,

@@ -302,18 +302,16 @@ export async function GET(
     }
   }
 
-  // --- 5. Validate album ownership: remove misattributed albums ---
+  // --- 5. Validate album ownership: only remove albums with a wrong spotifyId ---
   if (spotifyAlbums.length > 0) {
     const validSpotifyIds = new Set(spotifyAlbums.map((a) => a.id));
-    const validSlugs = new Set(spotifyAlbums.map((a) => makeAlbumSlug(a.name, artist!.name)));
     const dbAlbums = await prisma.album.findMany({
       where: { artistId: artist.id },
       select: { id: true, slug: true, spotifyId: true },
     });
     for (const dbAlbum of dbAlbums) {
-      const matchesSpotify = dbAlbum.spotifyId && validSpotifyIds.has(dbAlbum.spotifyId);
-      const matchesSlug = validSlugs.has(dbAlbum.slug);
-      if (!matchesSpotify && !matchesSlug) {
+      // Only remove if the album has a spotifyId that doesn't belong to this artist
+      if (dbAlbum.spotifyId && !validSpotifyIds.has(dbAlbum.spotifyId)) {
         await prisma.album.delete({ where: { id: dbAlbum.id } }).catch(() => {});
       }
     }
