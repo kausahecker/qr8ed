@@ -83,12 +83,25 @@ export async function searchSpotifyTrack(
   artists: { id: string; name: string; url: string }[];
   durationMs: number | null;
 }> {
-  const empty = { id: null, name: null, url: null, previewUrl: null, image: null, albumId: null, albumUrl: null, albumName: null, albumImage: null, albumReleaseDate: null, albumTotalTracks: null, artistId: null, artistUrl: null, artistImage: null, artists: [], durationMs: null };
-  const q = encodeURIComponent(`track:${track} artist:${artist}`);
-  const data = (await spotifyFetch(`/search?q=${q}&type=track&limit=1`)) as {
+  type SpotifyTrackSearchResult = {
     tracks?: { items?: { id: string; name: string; external_urls: { spotify: string }; preview_url: string | null; duration_ms: number; album: { id: string; external_urls: { spotify: string }; name: string; images: { url: string; width: number }[]; release_date: string; total_tracks: number }; artists: { id: string; name: string; external_urls: { spotify: string }; images?: { url: string; width: number }[] }[] }[] };
-  } | null;
-  const t = data?.tracks?.items?.[0];
+  };
+  const empty = { id: null, name: null, url: null, previewUrl: null, image: null, albumId: null, albumUrl: null, albumName: null, albumImage: null, albumReleaseDate: null, albumTotalTracks: null, artistId: null, artistUrl: null, artistImage: null, artists: [], durationMs: null };
+
+  // Try structured search first
+  const q = artist
+    ? encodeURIComponent(`track:${track} artist:${artist}`)
+    : encodeURIComponent(`track:${track}`);
+  let data = (await spotifyFetch(`/search?q=${q}&type=track&limit=1`)) as SpotifyTrackSearchResult | null;
+  let t = data?.tracks?.items?.[0];
+
+  // Fall back to free-text search
+  if (!t) {
+    const freeQ = encodeURIComponent(artist ? `${track} ${artist}` : track);
+    data = (await spotifyFetch(`/search?q=${freeQ}&type=track&limit=1`)) as SpotifyTrackSearchResult | null;
+    t = data?.tracks?.items?.[0];
+  }
+
   if (!t) return empty;
   const albumImages = t.album?.images ?? [];
   const bestAlbumImage = albumImages.sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url ?? null;
@@ -157,12 +170,25 @@ export async function searchSpotifyAlbum(
   albumType: string | null;
   artists: { id: string; name: string; url: string }[];
 }> {
-  const empty = { id: null, url: null, image: null, releaseDate: null, totalTracks: null, albumType: null, artists: [] };
-  const q = encodeURIComponent(`album:${albumName} artist:${artistName}`);
-  const data = (await spotifyFetch(`/search?q=${q}&type=album&limit=1`)) as {
+  type SpotifyAlbumSearchResult = {
     albums?: { items?: { id: string; external_urls: { spotify: string }; images: { url: string; width: number }[]; release_date: string; total_tracks: number; album_type: string; artists: { id: string; name: string; external_urls: { spotify: string } }[] }[] };
-  } | null;
-  const al = data?.albums?.items?.[0];
+  };
+  const empty = { id: null, url: null, image: null, releaseDate: null, totalTracks: null, albumType: null, artists: [] };
+
+  // Try structured search first
+  const q = artistName
+    ? encodeURIComponent(`album:${albumName} artist:${artistName}`)
+    : encodeURIComponent(`album:${albumName}`);
+  let data = (await spotifyFetch(`/search?q=${q}&type=album&limit=1`)) as SpotifyAlbumSearchResult | null;
+  let al = data?.albums?.items?.[0];
+
+  // Fall back to free-text search if structured search found nothing
+  if (!al) {
+    const freeQ = encodeURIComponent(artistName ? `${albumName} ${artistName}` : albumName);
+    data = (await spotifyFetch(`/search?q=${freeQ}&type=album&limit=1`)) as SpotifyAlbumSearchResult | null;
+    al = data?.albums?.items?.[0];
+  }
+
   if (!al) return empty;
   const bestImage = (al.images ?? []).sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url ?? null;
   return {
@@ -246,13 +272,26 @@ export async function getSpotifyAlbum(spotifyId: string): Promise<{
   artists: { id: string; name: string; url: string }[];
   tracks: { id: string; name: string; url: string; durationMs: number; trackNumber: number; artists: { id: string; name: string; url: string }[] }[];
 } | null> {
+  type SpotifyTrackItem = { id: string; name: string; external_urls: { spotify: string }; duration_ms: number; track_number: number; artists: { id: string; name: string; external_urls: { spotify: string } }[] };
   const data = (await spotifyFetch(`/albums/${spotifyId}`)) as {
     id: string; name: string; external_urls: { spotify: string }; images: { url: string; width: number }[];
     release_date: string; total_tracks: number; album_type: string;
     artists: { id: string; name: string; external_urls: { spotify: string } }[];
-    tracks: { items: { id: string; name: string; external_urls: { spotify: string }; duration_ms: number; track_number: number; artists: { id: string; name: string; external_urls: { spotify: string } }[] }[] };
+    tracks: { items: SpotifyTrackItem[]; next: string | null; total: number };
   } | null;
   if (!data) return null;
+
+  // Collect all tracks, paginating if needed (Spotify embeds only first 50)
+  let allTrackItems: SpotifyTrackItem[] = data.tracks?.items ?? [];
+  let nextUrl = data.tracks?.next;
+  while (nextUrl && allTrackItems.length < (data.total_tracks || 200)) {
+    const path = nextUrl.replace("https://api.spotify.com/v1", "");
+    const page = (await spotifyFetch(path)) as { items?: SpotifyTrackItem[]; next: string | null } | null;
+    if (!page?.items?.length) break;
+    allTrackItems = allTrackItems.concat(page.items);
+    nextUrl = page.next;
+  }
+
   const bestImage = (data.images ?? []).sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url ?? null;
   return {
     id: data.id,
@@ -263,7 +302,7 @@ export async function getSpotifyAlbum(spotifyId: string): Promise<{
     totalTracks: data.total_tracks ?? 0,
     albumType: data.album_type ?? "album",
     artists: (data.artists ?? []).map((a) => ({ id: a.id, name: a.name, url: a.external_urls?.spotify ?? "" })),
-    tracks: (data.tracks?.items ?? []).map((t) => ({
+    tracks: allTrackItems.map((t) => ({
       id: t.id,
       name: t.name,
       url: t.external_urls?.spotify ?? "",

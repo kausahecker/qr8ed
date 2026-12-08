@@ -79,6 +79,27 @@ export async function GET(
     }
   }
 
+  // --- 2b. Re-verify against Spotify: correct totalTracks and name if needed ---
+  if (album.spotifyId) {
+    const spotifyAlbum = await getSpotifyAlbum(album.spotifyId);
+    if (spotifyAlbum) {
+      const verifyUpdates: Record<string, string | number> = {};
+      if (spotifyAlbum.totalTracks > album.totalTracks) {
+        verifyUpdates.totalTracks = spotifyAlbum.totalTracks;
+      }
+      if (spotifyAlbum.name && spotifyAlbum.name !== album.name) {
+        verifyUpdates.name = spotifyAlbum.name;
+      }
+      if (!album.image && spotifyAlbum.image) {
+        verifyUpdates.image = spotifyAlbum.image;
+      }
+      if (Object.keys(verifyUpdates).length > 0) {
+        await prisma.album.update({ where: { id: album.id }, data: verifyUpdates }).catch(() => {});
+        Object.assign(album, verifyUpdates);
+      }
+    }
+  }
+
   // --- 3. Populate tracks: Spotify first, then Deezer ---
   // (must run before artist backfill so tracks exist when we try to add featured artists)
   const expectedTracks = album.totalTracks || 0;
@@ -423,8 +444,14 @@ export async function GET(
 
 async function resolveAlbumFromSlug(slug: string) {
   const query = slug.replace(/-/g, " ");
+
+  // searchSpotifyAlbum now has a built-in free-text fallback
   const sp = await searchSpotifyAlbum(query, "");
   if (!sp.id || !sp.artists.length) return null;
+
+  // Use the REAL album name from Spotify, not the slug text
+  const spotifyAlbum = await getSpotifyAlbum(sp.id);
+  const realAlbumName = spotifyAlbum?.name ?? query;
 
   const primaryArtist = sp.artists[0];
   const artistSlug = makeArtistSlug(primaryArtist.name);
@@ -447,14 +474,16 @@ async function resolveAlbumFromSlug(slug: string) {
       spotifyId: sp.id,
       spotifyUrl: sp.url,
       ...(sp.image ? { image: sp.image } : {}),
+      name: realAlbumName,
+      totalTracks: spotifyAlbum?.totalTracks ?? sp.totalTracks ?? 0,
     },
     create: {
-      name: query,
+      name: realAlbumName,
       slug,
       artistId: artist.id,
       image: sp.image,
       releaseDate: sp.releaseDate,
-      totalTracks: sp.totalTracks ?? 0,
+      totalTracks: spotifyAlbum?.totalTracks ?? sp.totalTracks ?? 0,
       albumType: sp.albumType ?? undefined,
       spotifyId: sp.id,
       spotifyUrl: sp.url,
