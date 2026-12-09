@@ -223,6 +223,16 @@ ipcMain.handle("media-seek", (_event, positionSeconds) => {
   return scrobbler.executeMediaControl(`seek:${positionSeconds}`);
 });
 
+ipcMain.handle("media-volume", async (_event, level) => {
+  if (!scrobbler) return { success: false, error: "no_scrobbler" };
+  return scrobbler.setVolume(level);
+});
+
+ipcMain.handle("get-volume", async () => {
+  if (!scrobbler) return null;
+  return scrobbler.getVolume();
+});
+
 ipcMain.handle("get-active-audio-device", async () => {
   if (process.platform !== "win32") return null;
   const scriptPath = path.join(__dirname, "get-audio-device.ps1");

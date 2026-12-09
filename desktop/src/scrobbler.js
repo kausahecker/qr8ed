@@ -1,6 +1,10 @@
 const https = require("https");
 const http = require("http");
 const os = require("os");
+const path = require("path");
+const { exec } = require("child_process");
+const { promisify } = require("util");
+const execAsync = promisify(exec);
 let smtc;
 try {
   smtc = require("@eisland/windows-smtc-helper");
@@ -234,6 +238,35 @@ class Scrobbler {
     }
   }
 
+  async setVolume(level) {
+    if (process.platform !== "win32") return { success: false, error: "not_windows" };
+    const scriptPath = path.join(__dirname, "volume-control.ps1");
+    try {
+      await execAsync(
+        `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${scriptPath}" set ${Number(level)}`,
+        { timeout: 5000 }
+      );
+      return { success: true };
+    } catch (e) {
+      return { success: false, error: e.message };
+    }
+  }
+
+  async getVolume() {
+    if (process.platform !== "win32") return null;
+    const scriptPath = path.join(__dirname, "volume-control.ps1");
+    try {
+      const { stdout } = await execAsync(
+        `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${scriptPath}" get`,
+        { timeout: 5000 }
+      );
+      const result = JSON.parse(stdout.trim());
+      return result.volume;
+    } catch {
+      return null;
+    }
+  }
+
   executeMediaControl(action) {
     if (!smtc) return { success: false, error: "smtc_not_available" };
 
@@ -307,7 +340,7 @@ class Scrobbler {
               try {
                 const cmd = JSON.parse(dataMatch[1]);
                 if (cmd.action === "volume" && cmd.value != null) {
-                  this.executeMediaControl(`volume:${cmd.value}`);
+                  this.setVolume(cmd.value);
                 } else if (cmd.action === "seek" && cmd.value != null) {
                   this.executeMediaControl(`seek:${cmd.value}`);
                 } else {
@@ -385,11 +418,13 @@ class Scrobbler {
     req.end();
   }
 
-  _pushMediaState() {
+  async _pushMediaState() {
     if (!this.token || !this.serverUrl) return;
 
     const status = this.getFullStatus();
     if (!status) return;
+
+    const vol = await this.getVolume();
 
     const payload = JSON.stringify({
       track: status.title || null,
@@ -399,7 +434,7 @@ class Scrobbler {
       playbackStatus: status.playbackStatus || "unknown",
       position: status.timeline?.position ?? 0,
       duration: status.timeline?.endTime ?? 0,
-      volume: null,
+      volume: vol != null ? Math.round(vol) : null,
       controls: status.controls || null,
       app: status.app || null,
       audioDevice: null,
@@ -503,7 +538,11 @@ class Scrobbler {
           try {
             const parsed = JSON.parse(data);
             if (parsed.command) {
-              this.executeMediaControl(parsed.command);
+              if (parsed.command === "volume" && parsed.value != null) {
+                this.setVolume(parsed.value);
+              } else {
+                this.executeMediaControl(parsed.command);
+              }
             }
           } catch {}
         });
