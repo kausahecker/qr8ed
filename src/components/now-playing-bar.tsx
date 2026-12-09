@@ -35,6 +35,7 @@ type MediaStatus = {
   timeline: { startTime: number; endTime: number; position: number; sampledAtMs?: number } | null;
   controls: Record<string, boolean> | null;
   app: string;
+  isLocalPlayback?: boolean;
 };
 
 
@@ -113,11 +114,16 @@ export default function NowPlayingSidebar() {
         window.deviceConnector!.getVolume?.() ?? null,
         window.deviceConnector!.getActiveAudioDevice?.() ?? null,
       ]);
-      setDesktopSessions(sessions.sessions ?? []);
       const audioDevName = audioDev?.isBluetooth ? audioDev.name : null;
       setAudioDevice(audioDevName);
       if (status) {
         setMediaStatus(status);
+        const isRemote = status.isLocalPlayback === false;
+        if (isRemote) {
+          setDesktopSessions([]);
+          return;
+        }
+        setDesktopSessions(sessions.sessions ?? []);
         const isTransient = status.playbackStatus === "changing" || status.playbackStatus === "opened" || status.playbackStatus === "unknown";
         if (!isTransient) setIsPlaying(status.playbackStatus === "playing");
         if (status.timeline) {
@@ -144,6 +150,8 @@ export default function NowPlayingSidebar() {
             audioDevice: audioDevName,
           }),
         }).catch(() => {});
+      } else {
+        setDesktopSessions(sessions.sessions ?? []);
       }
       if (vol != null && !volDragging) {
         setVolume(Math.round(vol));

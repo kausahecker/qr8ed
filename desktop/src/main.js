@@ -223,6 +223,20 @@ ipcMain.handle("media-seek", (_event, positionSeconds) => {
   return scrobbler.executeMediaControl(`seek:${positionSeconds}`);
 });
 
+ipcMain.handle("is-local-playback", async (_event, appName) => {
+  if (process.platform !== "win32") return true;
+  const scriptPath = path.join(__dirname, "check-audio-output.ps1");
+  try {
+    const { stdout } = await execAsync(
+      `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${scriptPath}"`,
+      { timeout: 5000 }
+    );
+    return stdout.trim() === "true";
+  } catch {
+    return true;
+  }
+});
+
 ipcMain.handle("get-active-audio-device", async () => {
   if (process.platform !== "win32") return null;
   const scriptPath = path.join(__dirname, "get-audio-device.ps1");
