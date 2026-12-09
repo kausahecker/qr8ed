@@ -175,7 +175,12 @@ export default function NowPlayingSidebar() {
     if (isNewPush || statusChanged) {
       lastAppliedSse.current = { ts: sseState.ts, status: sseState.playbackStatus };
       setIsPlaying(sseState.playbackStatus === "playing");
-      if (!seekDragging) setPosition(sseState.position ?? 0);
+      if (!seekDragging) {
+        const ssePos = sseState.position ?? 0;
+        // Only snap position on large jumps (>3s) to avoid slider jitter
+        // between local tick timer and SSE updates
+        setPosition((cur) => Math.abs(cur - ssePos) > 3 ? ssePos : cur);
+      }
       setDuration(sseState.duration ?? 0);
       setAudioDevice(sseState.audioDevice ?? null);
       if (sseState.volume != null && !volDragging) {

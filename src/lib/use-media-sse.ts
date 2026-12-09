@@ -38,7 +38,7 @@ function connect() {
   es.addEventListener("media-state", (e) => {
     try {
       const next = JSON.parse(e.data);
-      if (state && state.ts === next.ts && state.position === next.position && state.playbackStatus === next.playbackStatus) return;
+      if (state && state.ts === next.ts && state.playbackStatus === next.playbackStatus) return;
       state = next;
       notify();
     } catch {}
