@@ -1,9 +1,9 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { Disc, Music, Play, Pause } from "lucide-react";
+import { Disc, Music, Play, Pause, ArrowLeft } from "lucide-react";
 import SaveButton from "@/components/save-button";
 import AppShell from "@/components/app-shell";
 import ExternalLinksBar, { buildExternalLinks } from "@/components/external-links";
@@ -83,6 +83,7 @@ function AlbumSleeve({ image, spinning }: { image: string | null; spinning?: boo
 function AlbumContent() {
   const { slug } = useParams<{ slug: string }>();
   const searchParams = useSearchParams();
+  const router = useRouter();
   const [album, setAlbum] = useState<AlbumData | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -193,6 +194,10 @@ function AlbumContent() {
       )}
       <div className="relative z-10 flex flex-col items-center px-4 py-10 sm:px-6">
         <div className="w-full max-w-3xl">
+          <button onClick={() => router.back()} className="mb-6 flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
+            <ArrowLeft className="h-4 w-4" />
+            Back
+          </button>
           {/* Header: Vinyl + Info */}
           <div className="flex flex-col sm:flex-row gap-4 items-center sm:items-start mb-12 group/sleeve">
             <AlbumSleeve image={album.image} spinning={!!playingTrack} />

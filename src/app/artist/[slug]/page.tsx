@@ -1,12 +1,12 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import AppShell from "@/components/app-shell";
 import ExternalLinksBar, { buildExternalLinks } from "@/components/external-links";
 import { useImageColors } from "@/lib/use-image-color";
-import { Disc } from "lucide-react";
+import { Disc, ArrowLeft } from "lucide-react";
 import SaveButton from "@/components/save-button";
 
 type ArtistData = {
@@ -31,6 +31,7 @@ export default function ArtistPage() {
 function ArtistContent() {
   const { slug } = useParams<{ slug: string }>();
   const searchParams = useSearchParams();
+  const router = useRouter();
   const [artist, setArtist] = useState<ArtistData | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -117,6 +118,10 @@ function ArtistContent() {
 
       <div className={`flex flex-col items-center px-4 sm:px-6 ${artist.imageLarge || artist.image ? "-mt-44 sm:-mt-56 relative z-10" : "pt-10"}`}>
         <div className="w-full max-w-3xl">
+          <button onClick={() => router.back()} className="mb-6 flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
+            <ArrowLeft className="h-4 w-4" />
+            Back
+          </button>
 
           {/* Artist Header */}
           <div className="flex flex-col items-center sm:flex-row sm:items-center gap-5 mb-12">
