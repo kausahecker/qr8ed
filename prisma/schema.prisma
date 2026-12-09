@@ -184,6 +184,7 @@ model Track {
   lyrics      String?
   syncedLyrics String?
   isrc         String?
+  youtubeVideoId String?
   bpm          Float?
   musicalKey   Int?
   musicalMode  Int?

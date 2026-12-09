@@ -5,6 +5,7 @@ import {
   enrichTrack,
   makeAlbumSlug,
   makeArtistSlug,
+  getSpotifyIsrc,
 } from "@/lib/music-services";
 
 const trackInclude = {
@@ -45,9 +46,19 @@ export async function GET(
     if (!track.itunesId && enriched.itunesId) { updates.itunesId = enriched.itunesId; }
     if (!track.previewUrl && enriched.previewUrl) { updates.previewUrl = enriched.previewUrl; }
     if (!track.image && enriched.image) { updates.image = enriched.image; }
+    if (!track.isrc && enriched.isrc) { updates.isrc = enriched.isrc; }
     if (Object.keys(updates).length > 0) {
       await prisma.track.update({ where: { id: track.id }, data: updates }).catch(() => {});
       Object.assign(track, updates);
+    }
+  }
+
+  // Backfill ISRC from Spotify if still missing
+  if (!track.isrc && track.spotifyId) {
+    const isrc = await getSpotifyIsrc(track.spotifyId);
+    if (isrc) {
+      await prisma.track.update({ where: { id: track.id }, data: { isrc } }).catch(() => {});
+      Object.assign(track, { isrc });
     }
   }
 
@@ -136,6 +147,7 @@ async function resolveTrackFromSlug(slug: string) {
       geniusUrl: enriched.geniusUrl,
       ...(enriched.image ? { image: enriched.image } : {}),
       ...(enriched.previewUrl ? { previewUrl: enriched.previewUrl } : {}),
+      ...(enriched.isrc ? { isrc: enriched.isrc } : {}),
     },
     create: {
       name: trackName,
@@ -153,6 +165,7 @@ async function resolveTrackFromSlug(slug: string) {
       itunesId: enriched.itunesId,
       geniusId: enriched.geniusId,
       geniusUrl: enriched.geniusUrl,
+      isrc: enriched.isrc,
     },
   });
 

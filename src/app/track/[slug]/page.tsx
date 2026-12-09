@@ -6,7 +6,7 @@ import Link from "next/link";
 import AppShell from "@/components/app-shell";
 import ExternalLinksBar, { buildExternalLinks } from "@/components/external-links";
 import { useImageColors } from "@/lib/use-image-color";
-import { Music, Play, Pause, ExternalLink, Disc3, GitBranch, FileText, ListPlus, Check, Plus, X, Loader2 } from "lucide-react";
+import { Music, Play, Pause, ExternalLink, Disc3, GitBranch, FileText, ListPlus, Check, Plus, X, Loader2, Youtube, AlertCircle } from "lucide-react";
 import SyncedLyrics from "@/components/synced-lyrics";
 import { useMediaSSE } from "@/lib/use-media-sse";
 
@@ -168,6 +168,12 @@ function TrackContent() {
   const [creatingNew, setCreatingNew] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState("");
   const [previewAvailable, setPreviewAvailable] = useState(false);
+  const [youtubeVideoId, setYoutubeVideoId] = useState<string | null>(null);
+  const [youtubeLoading, setYoutubeLoading] = useState(false);
+  const [showYoutubePlayer, setShowYoutubePlayer] = useState(false);
+  const [showYoutubeCorrect, setShowYoutubeCorrect] = useState(false);
+  const [youtubeCorrectUrl, setYoutubeCorrectUrl] = useState("");
+  const [youtubeSaving, setYoutubeSaving] = useState(false);
   const openPlaylistPicker = async () => {
     setShowPlaylistPicker(true);
     if (customPlaylists.length > 0) return;
@@ -278,6 +284,35 @@ function TrackContent() {
       .catch(() => {})
       .finally(() => setLyricsLoading(false));
   }, [track, slug]);
+
+  useEffect(() => {
+    if (!track?.id) return;
+    setYoutubeLoading(true);
+    fetch(`/api/music/youtube?trackId=${track.id}`)
+      .then((r) => r.ok ? r.json() : null)
+      .then((d) => { if (d?.videoId) setYoutubeVideoId(d.videoId); })
+      .catch(() => {})
+      .finally(() => setYoutubeLoading(false));
+  }, [track?.id]);
+
+  const handleYoutubeCorrect = async () => {
+    if (!track || !youtubeCorrectUrl.trim()) return;
+    setYoutubeSaving(true);
+    try {
+      const res = await fetch("/api/music/youtube", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ trackId: track.id, videoId: youtubeCorrectUrl.trim() }),
+      });
+      if (res.ok) {
+        const d = await res.json();
+        setYoutubeVideoId(d.videoId);
+        setShowYoutubeCorrect(false);
+        setYoutubeCorrectUrl("");
+      }
+    } catch {}
+    setYoutubeSaving(false);
+  };
 
   useEffect(() => {
     if (!track?.previewUrl) { setPreviewAvailable(false); return; }
@@ -471,6 +506,93 @@ function TrackContent() {
               <ExternalLinksBar links={externalLinks} className="mt-3" />
             </div>
           </div>
+
+          {/* === YOUTUBE PLAYER === */}
+          {(youtubeVideoId || youtubeLoading) && (
+            <div className="mt-10">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="h-px flex-1 bg-border" />
+                <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted flex items-center gap-2">
+                  <Youtube className="h-3.5 w-3.5 text-red-500" />
+                  Listen
+                </h2>
+                <div className="h-px flex-1 bg-border" />
+              </div>
+
+              {youtubeLoading && !youtubeVideoId && (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="h-5 w-5 animate-spin text-accent" />
+                </div>
+              )}
+
+              {youtubeVideoId && !showYoutubePlayer && (
+                <button
+                  onClick={() => setShowYoutubePlayer(true)}
+                  className="w-full rounded-2xl bg-surface ring-1 ring-border p-4 flex items-center gap-4 hover:bg-white/[0.03] transition-colors group"
+                >
+                  <div className="h-12 w-12 rounded-xl bg-red-500/10 flex items-center justify-center ring-1 ring-red-500/20">
+                    <Play className="h-5 w-5 text-red-500 ml-0.5" fill="currentColor" />
+                  </div>
+                  <div className="text-left flex-1">
+                    <p className="text-sm font-medium text-foreground">Play full track</p>
+                    <p className="text-xs text-muted mt-0.5">via YouTube Music</p>
+                  </div>
+                  <Youtube className="h-5 w-5 text-muted group-hover:text-red-500 transition-colors" />
+                </button>
+              )}
+
+              {youtubeVideoId && showYoutubePlayer && (
+                <div className="space-y-3">
+                  <div className="relative rounded-2xl overflow-hidden ring-1 ring-border bg-black aspect-video">
+                    <iframe
+                      src={`https://www.youtube.com/embed/${youtubeVideoId}?autoplay=1&rel=0`}
+                      allow="autoplay; encrypted-media"
+                      allowFullScreen
+                      className="absolute inset-0 w-full h-full"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <button
+                      onClick={() => setShowYoutubeCorrect(!showYoutubeCorrect)}
+                      className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-foreground transition-colors"
+                    >
+                      <AlertCircle className="h-3 w-3" />
+                      Wrong track?
+                    </button>
+                    <button
+                      onClick={() => setShowYoutubePlayer(false)}
+                      className="text-xs text-muted hover:text-foreground transition-colors"
+                    >
+                      Collapse
+                    </button>
+                  </div>
+
+                  {showYoutubeCorrect && (
+                    <div className="rounded-xl bg-surface ring-1 ring-border p-4 space-y-3">
+                      <p className="text-xs text-muted">Paste the correct YouTube or YouTube Music URL:</p>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={youtubeCorrectUrl}
+                          onChange={(e) => setYoutubeCorrectUrl(e.target.value)}
+                          onKeyDown={(e) => { if (e.key === "Enter") handleYoutubeCorrect(); }}
+                          placeholder="https://music.youtube.com/watch?v=..."
+                          className="flex-1 rounded-xl bg-background py-2 px-3 text-sm text-foreground placeholder:text-muted ring-1 ring-border outline-none transition-all focus:ring-accent"
+                        />
+                        <button
+                          onClick={handleYoutubeCorrect}
+                          disabled={!youtubeCorrectUrl.trim() || youtubeSaving}
+                          className="shrink-0 rounded-xl bg-accent px-3 py-2 text-sm font-medium text-white transition-all hover:opacity-90 disabled:opacity-30"
+                        >
+                          {youtubeSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* === PLAYLIST PICKER MODAL === */}
           {showPlaylistPicker && (
