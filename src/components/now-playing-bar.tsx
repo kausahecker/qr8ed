@@ -69,6 +69,7 @@ export default function NowPlayingSidebar() {
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
+  const lastGoodDuration = useRef(0);
   const [volume, setVolume] = useState(100);
   const [isMuted, setIsMuted] = useState(false);
   const [prevVolume, setPrevVolume] = useState(100);
@@ -117,9 +118,13 @@ export default function NowPlayingSidebar() {
       setAudioDevice(audioDevName);
       if (status) {
         setMediaStatus(status);
-        setIsPlaying(status.playbackStatus === "playing");
+        const isTransient = status.playbackStatus === "changing" || status.playbackStatus === "opened" || status.playbackStatus === "unknown";
+        if (!isTransient) setIsPlaying(status.playbackStatus === "playing");
         if (status.timeline) {
-          setDuration(status.timeline.endTime);
+          if (status.timeline.endTime > 0) {
+            setDuration(status.timeline.endTime);
+            lastGoodDuration.current = status.timeline.endTime;
+          }
           if (!seekDragging) setPosition(status.timeline.position);
         }
         fetch("/api/media-status", {
@@ -156,9 +161,13 @@ export default function NowPlayingSidebar() {
     const tick = () => {
       window.deviceConnector!.mediaTimestamp!().then((ts) => {
         if (!ts?.isAvailable || !ts.timeline) return;
-        if (ts.timeline.endTime > 0) setDuration(ts.timeline.endTime);
+        if (ts.timeline.endTime > 0) {
+          setDuration(ts.timeline.endTime);
+          lastGoodDuration.current = ts.timeline.endTime;
+        }
         if (!seekDragging) setPosition(ts.timeline.position);
-        setIsPlaying(ts.playbackStatus === "playing");
+        const isTransient = ts.playbackStatus === "changing" || ts.playbackStatus === "opened" || ts.playbackStatus === "unknown";
+        if (!isTransient) setIsPlaying(ts.playbackStatus === "playing");
       });
     };
     const interval = setInterval(tick, 1000);
@@ -174,14 +183,17 @@ export default function NowPlayingSidebar() {
     const statusChanged = sseState.playbackStatus !== prev.status;
     if (isNewPush || statusChanged) {
       lastAppliedSse.current = { ts: sseState.ts, status: sseState.playbackStatus };
-      setIsPlaying(sseState.playbackStatus === "playing");
+      const isTransient = sseState.playbackStatus === "changing" || sseState.playbackStatus === "opened" || sseState.playbackStatus === "unknown";
+      if (!isTransient) setIsPlaying(sseState.playbackStatus === "playing");
       if (!seekDragging) {
         const ssePos = sseState.position ?? 0;
-        // Only snap position on large jumps (>3s) to avoid slider jitter
-        // between local tick timer and SSE updates
         setPosition((cur) => Math.abs(cur - ssePos) > 3 ? ssePos : cur);
       }
-      setDuration(sseState.duration ?? 0);
+      const sseDur = sseState.duration ?? 0;
+      if (sseDur > 0) {
+        setDuration(sseDur);
+        lastGoodDuration.current = sseDur;
+      }
       setAudioDevice(sseState.audioDevice ?? null);
       if (sseState.volume != null && !volDragging) {
         setVolume(Math.round(sseState.volume));
@@ -194,9 +206,10 @@ export default function NowPlayingSidebar() {
   useEffect(() => {
     if (positionTimer.current) clearInterval(positionTimer.current);
     const hasNativeTimestamp = !!window.deviceConnector?.mediaTimestamp;
-    if (isPlaying && duration > 0 && !hasNativeTimestamp) {
+    const effectiveDuration = duration > 0 ? duration : lastGoodDuration.current;
+    if (isPlaying && effectiveDuration > 0 && !hasNativeTimestamp) {
       positionTimer.current = setInterval(() => {
-        setPosition((p) => Math.min(p + 1, duration));
+        setPosition((p) => Math.min(p + 1, effectiveDuration));
       }, 1000);
     }
     return () => { if (positionTimer.current) clearInterval(positionTimer.current); };
@@ -214,10 +227,14 @@ export default function NowPlayingSidebar() {
         window.deviceConnector!.mediaStatus?.().then((s) => {
           if (!s) return;
           setMediaStatus(s);
-          setIsPlaying(s.playbackStatus === "playing");
+          const isTransient = s.playbackStatus === "changing" || s.playbackStatus === "opened" || s.playbackStatus === "unknown";
+          if (!isTransient) setIsPlaying(s.playbackStatus === "playing");
           if (s.timeline) {
             setPosition(s.timeline.position);
-            setDuration(s.timeline.endTime);
+            if (s.timeline.endTime > 0) {
+              setDuration(s.timeline.endTime);
+              lastGoodDuration.current = s.timeline.endTime;
+            }
           }
         });
       }, 300);
@@ -384,7 +401,8 @@ export default function NowPlayingSidebar() {
   }
   const stableImage = stableImageRef.current.image;
 
-  const progress = duration > 0 ? position / duration : 0;
+  const stableDuration = duration > 0 ? duration : lastGoodDuration.current;
+  const progress = stableDuration > 0 ? position / stableDuration : 0;
   const VolumeIcon = isMuted || volume === 0 ? VolumeX : volume < 50 ? Volume1 : Volume2;
 
   return (
@@ -425,8 +443,8 @@ export default function NowPlayingSidebar() {
       <div className="mt-2 group">
         <div
           ref={seekRef}
-          className={`relative h-3 w-full flex items-center ${duration > 0 ? "cursor-pointer" : "cursor-default"}`}
-          onMouseDown={duration > 0 ? handleSeekDown : undefined}
+          className={`relative h-3 w-full flex items-center ${stableDuration > 0 ? "cursor-pointer" : "cursor-default"}`}
+          onMouseDown={stableDuration > 0 ? handleSeekDown : undefined}
         >
           <div className="relative h-1 w-full rounded-full bg-white/[0.08]">
             <div
@@ -434,17 +452,17 @@ export default function NowPlayingSidebar() {
               style={{ width: `${progress * 100}%` }}
             />
           </div>
-          {duration > 0 && (
+          {stableDuration > 0 && (
             <div
               className="absolute h-2.5 w-2.5 rounded-full bg-foreground shadow-md opacity-0 group-hover:opacity-100 transition-opacity -translate-x-1/2 pointer-events-none"
               style={{ left: `${progress * 100}%` }}
             />
           )}
         </div>
-        {duration > 0 && (
+        {stableDuration > 0 && (
           <div className="flex justify-between mt-0.5">
             <span className="text-[9px] font-mono text-muted/50">{formatTime(position)}</span>
-            <span className="text-[9px] font-mono text-muted/50">{formatTime(duration)}</span>
+            <span className="text-[9px] font-mono text-muted/50">{formatTime(stableDuration)}</span>
           </div>
         )}
       </div>
