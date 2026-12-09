@@ -3,6 +3,7 @@
 import { useSession, signOut } from "next-auth/react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Menu, LogOut } from "lucide-react";
 import Sidebar from "@/components/sidebar";
 
@@ -41,17 +42,19 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <h1 className="text-lg font-bold tracking-tight sm:text-xl">qr8ed</h1>
         </div>
         <div className="flex items-center gap-3">
-          {session.user?.image && (
-            <img
-              src={session.user.image}
-              alt=""
-              className="h-8 w-8 rounded-full ring-1 ring-border"
-              referrerPolicy="no-referrer"
-            />
-          )}
-          <span className="hidden text-sm font-medium text-foreground sm:block">
-            {session.user?.name}
-          </span>
+          <Link href={`/user/${session.user?.id}`} className="flex items-center gap-2.5 rounded-lg px-1.5 py-1 -mx-1.5 transition-colors hover:bg-surface-hover">
+            {session.user?.image && (
+              <img
+                src={session.user.image}
+                alt=""
+                className="h-8 w-8 rounded-full ring-1 ring-border"
+                referrerPolicy="no-referrer"
+              />
+            )}
+            <span className="hidden text-sm font-medium text-foreground sm:block">
+              {session.user?.name}
+            </span>
+          </Link>
           <button
             onClick={() => signOut()}
             className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground"

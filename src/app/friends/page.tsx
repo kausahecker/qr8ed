@@ -566,8 +566,8 @@ export default function FriendsPage() {
                 <button onClick={() => { if (showProfile) { setShowProfile(false); } else { setActiveConv(null); setActiveFriend(null); setShowProfile(false); } }} className="rounded-lg p-1.5 text-muted-foreground hover:text-foreground transition-colors sm:hidden">
                   <ArrowLeft className="h-5 w-5" />
                 </button>
-                <button
-                  onClick={() => showProfile ? setShowProfile(false) : openProfile(activeFriend)}
+                <Link
+                  href={`/user/${activeFriend.id}`}
                   className="flex items-center gap-3 min-w-0 flex-1 text-left hover:opacity-80 transition-opacity"
                 >
                   {activeFriend.image ? (
@@ -592,15 +592,15 @@ export default function FriendsPage() {
                       return null;
                     })()}
                   </div>
-                </button>
+                </Link>
                 {!showProfile && (
-                  <button
-                    onClick={() => openProfile(activeFriend)}
+                  <Link
+                    href={`/user/${activeFriend.id}`}
                     className="rounded-lg p-2 text-muted-foreground hover:text-foreground hover:bg-surface-hover transition-colors shrink-0"
-                    title={`View ${activeFriend.name}'s library`}
+                    title={`View ${activeFriend.name}'s profile`}
                   >
                     <Library className="h-4.5 w-4.5" />
-                  </button>
+                  </Link>
                 )}
               </div>
 
