@@ -84,7 +84,6 @@ export async function GET(request: NextRequest) {
         deezerUrl: enriched.deezerUrl,
         deezerIdExt: enriched.deezerIdExt,
         itunesId: enriched.itunesId,
-        mbid: enriched.mbid,
         geniusId: enriched.geniusId,
         geniusUrl: enriched.geniusUrl,
       },
@@ -97,7 +96,6 @@ export async function GET(request: NextRequest) {
       if (!artistRecord.spotifyUrl && enriched.spotifyArtistUrl) updateData.spotifyUrl = enriched.spotifyArtistUrl;
       if (!artistRecord.deezerIdExt && enriched.deezerArtistId) updateData.deezerIdExt = enriched.deezerArtistId;
       if (!artistRecord.itunesId && enriched.itunesArtistId) updateData.itunesId = enriched.itunesArtistId;
-      if (!artistRecord.mbid && enriched.artistMbid) updateData.mbid = enriched.artistMbid;
       if (!artistRecord.deezerUrl && enriched.deezerArtistUrl) updateData.deezerUrl = enriched.deezerArtistUrl;
       if (!artistRecord.itunesUrl && enriched.itunesArtistUrl) updateData.itunesUrl = enriched.itunesArtistUrl;
       if (!artistRecord.geniusId && enriched.geniusArtistId) updateData.geniusId = enriched.geniusArtistId;

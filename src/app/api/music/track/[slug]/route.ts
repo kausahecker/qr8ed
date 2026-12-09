@@ -44,7 +44,6 @@ export async function GET(
     if (!track.geniusId && enriched.geniusId) { updates.geniusId = enriched.geniusId; }
     if (!track.deezerIdExt && enriched.deezerIdExt) { updates.deezerIdExt = enriched.deezerIdExt; }
     if (!track.itunesId && enriched.itunesId) { updates.itunesId = enriched.itunesId; }
-    if (!track.mbid && enriched.mbid) { updates.mbid = enriched.mbid; }
     if (!track.previewUrl && enriched.previewUrl) { updates.previewUrl = enriched.previewUrl; }
     if (!track.image && enriched.image) { updates.image = enriched.image; }
     if (Object.keys(updates).length > 0) {
@@ -78,7 +77,6 @@ async function resolveTrackFromSlug(slug: string) {
       ...(enriched.deezerArtistId ? { deezerIdExt: enriched.deezerArtistId, deezerUrl: enriched.deezerArtistUrl } : {}),
       ...(enriched.itunesArtistId ? { itunesId: enriched.itunesArtistId, itunesUrl: enriched.itunesArtistUrl } : {}),
       ...(enriched.geniusArtistId ? { geniusId: enriched.geniusArtistId, geniusUrl: enriched.geniusArtistUrl } : {}),
-      ...(enriched.artistMbid ? { mbid: enriched.artistMbid } : {}),
     },
     create: {
       name: primaryArtist.name,
@@ -92,7 +90,6 @@ async function resolveTrackFromSlug(slug: string) {
       itunesUrl: enriched.itunesArtistUrl,
       geniusId: enriched.geniusArtistId,
       geniusUrl: enriched.geniusArtistUrl,
-      mbid: enriched.artistMbid,
     },
   });
 
@@ -136,10 +133,9 @@ async function resolveTrackFromSlug(slug: string) {
       deezerUrl: enriched.deezerUrl,
       deezerIdExt: enriched.deezerIdExt,
       itunesId: enriched.itunesId,
-      mbid: enriched.mbid,
       geniusId: enriched.geniusId,
       geniusUrl: enriched.geniusUrl,
-      ...(sp.image ? { image: sp.image } : {}),
+      ...(enriched.image ? { image: enriched.image } : {}),
       ...(enriched.previewUrl ? { previewUrl: enriched.previewUrl } : {}),
     },
     create: {
@@ -147,16 +143,15 @@ async function resolveTrackFromSlug(slug: string) {
       slug,
       artistId: artist.id,
       albumId,
-      image: sp.image ?? enriched.image,
+      image: enriched.image,
       durationMs: sp.durationMs ?? enriched.durationMs ?? undefined,
-      previewUrl: enriched.previewUrl ?? sp.previewUrl,
+      previewUrl: enriched.previewUrl,
       spotifyId: sp.id,
       spotifyUrl: sp.url,
       itunesUrl: enriched.itunesUrl,
       deezerUrl: enriched.deezerUrl,
       deezerIdExt: enriched.deezerIdExt,
       itunesId: enriched.itunesId,
-      mbid: enriched.mbid,
       geniusId: enriched.geniusId,
       geniusUrl: enriched.geniusUrl,
     },

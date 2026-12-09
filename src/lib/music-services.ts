@@ -400,108 +400,115 @@ export async function searchItunes(
   }
 }
 
-// --- MusicBrainz + Cover Art Archive (fallback for album art) ---
-
-export async function searchMusicBrainz(
-  track: string,
-  artist: string
-): Promise<{ mbid: string | null; releaseGroupMbid: string | null; artistMbid: string | null }> {
+export async function searchItunesAlbum(
+  albumName: string,
+  artistName: string
+): Promise<{
+  collectionId: number | null;
+  collectionViewUrl: string | null;
+  artworkUrl: string | null;
+  releaseDate: string | null;
+  trackCount: number | null;
+  artistId: number | null;
+  artistViewUrl: string | null;
+  collectionType: string | null;
+}> {
+  const empty = { collectionId: null, collectionViewUrl: null, artworkUrl: null, releaseDate: null, trackCount: null, artistId: null, artistViewUrl: null, collectionType: null };
   try {
-    const query = encodeURIComponent(`recording:"${track}" AND artist:"${artist}"`);
-    const res = await fetch(
-      `https://musicbrainz.org/ws/2/recording?query=${query}&limit=1&fmt=json`,
-      { headers: { "User-Agent": "qr8ed/1.0 (https://qr8ed.vercel.app)" } }
-    );
-    if (!res.ok) return { mbid: null, releaseGroupMbid: null, artistMbid: null };
-
+    const query = `${albumName} ${artistName}`;
+    const params = new URLSearchParams({ term: query, media: "music", entity: "album", limit: "5" });
+    const res = await fetch(`https://itunes.apple.com/search?${params}`);
+    if (!res.ok) return empty;
     const data = (await res.json()) as {
-      recordings?: {
-        id: string;
-        releases?: { "release-group"?: { id: string } }[];
-        "artist-credit"?: { artist: { id: string } }[];
+      results: {
+        collectionId?: number; collectionViewUrl?: string; artworkUrl100?: string;
+        releaseDate?: string; trackCount?: number; artistId?: number;
+        artistViewUrl?: string; collectionType?: string; collectionName?: string;
+        artistName?: string;
       }[];
     };
-    const rec = data.recordings?.[0];
-    if (!rec) return { mbid: null, releaseGroupMbid: null, artistMbid: null };
-
+    const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const match = data.results?.find((r) => {
+      const n = normalize(r.collectionName ?? "");
+      const target = normalize(albumName);
+      return n === target || n.includes(target) || target.includes(n);
+    }) ?? data.results?.[0];
+    if (!match) return empty;
     return {
-      mbid: rec.id,
-      releaseGroupMbid: rec.releases?.[0]?.["release-group"]?.id ?? null,
-      artistMbid: rec["artist-credit"]?.[0]?.artist?.id ?? null,
+      collectionId: match.collectionId ?? null,
+      collectionViewUrl: match.collectionViewUrl ?? null,
+      artworkUrl: match.artworkUrl100?.replace("100x100", "600x600") ?? null,
+      releaseDate: match.releaseDate?.slice(0, 10) ?? null,
+      trackCount: match.trackCount ?? null,
+      artistId: match.artistId ?? null,
+      artistViewUrl: match.artistViewUrl ?? null,
+      collectionType: match.collectionType ?? null,
     };
   } catch {
-    return { mbid: null, releaseGroupMbid: null, artistMbid: null };
+    return empty;
   }
 }
 
-export async function getCoverArt(releaseGroupMbid: string): Promise<string | null> {
+export async function getItunesAlbumTracks(collectionId: number): Promise<{
+  albumName: string | null;
+  albumArt: string | null;
+  releaseDate: string | null;
+  tracks: { name: string; trackNumber: number; durationMs: number; previewUrl: string | null; artistName: string; trackViewUrl: string | null }[];
+}> {
+  const empty = { albumName: null, albumArt: null, releaseDate: null, tracks: [] };
   try {
-    const res = await fetch(
-      `https://coverartarchive.org/release-group/${releaseGroupMbid}`,
-      { redirect: "follow" }
-    );
-    if (!res.ok) return null;
-
+    const res = await fetch(`https://itunes.apple.com/lookup?id=${collectionId}&entity=song&limit=200`);
+    if (!res.ok) return empty;
     const data = (await res.json()) as {
-      images?: { front: boolean; thumbnails?: { "500"?: string; large?: string } }[];
+      results: {
+        wrapperType: string; collectionName?: string; artworkUrl100?: string; releaseDate?: string;
+        trackName?: string; trackNumber?: number; trackTimeMillis?: number;
+        previewUrl?: string; artistName?: string; trackViewUrl?: string;
+      }[];
     };
-    const front = data.images?.find((i) => i.front);
-    return front?.thumbnails?.["500"] ?? front?.thumbnails?.large ?? null;
+    const collection = data.results?.find((r) => r.wrapperType === "collection");
+    const songs = data.results?.filter((r) => r.wrapperType === "track") ?? [];
+    return {
+      albumName: collection?.collectionName ?? null,
+      albumArt: collection?.artworkUrl100?.replace("100x100", "600x600") ?? null,
+      releaseDate: collection?.releaseDate?.slice(0, 10) ?? null,
+      tracks: songs.map((s) => ({
+        name: s.trackName ?? "",
+        trackNumber: s.trackNumber ?? 0,
+        durationMs: s.trackTimeMillis ?? 0,
+        previewUrl: s.previewUrl ?? null,
+        artistName: s.artistName ?? "",
+        trackViewUrl: s.trackViewUrl ?? null,
+      })),
+    };
   } catch {
-    return null;
+    return empty;
   }
 }
 
-// --- MusicBrainz release artist credits (featured artists) ---
-
-export async function getMusicBrainzReleaseCredits(
-  albumName: string,
-  artistName: string,
-  releaseMbid?: string | null
-): Promise<{ title: string; artists: { name: string; joinphrase: string }[] }[]> {
+export async function getItunesArtistAlbums(artistId: number): Promise<
+  { collectionId: number; name: string; artworkUrl: string | null; releaseDate: string | null; trackCount: number; collectionType: string | null }[]
+> {
   try {
-    let releaseId = releaseMbid;
-    if (!releaseId) {
-      const query = encodeURIComponent(`release:"${albumName}" AND artist:"${artistName}"`);
-      const searchRes = await fetch(
-        `https://musicbrainz.org/ws/2/release?query=${query}&limit=3&fmt=json`,
-        { headers: { "User-Agent": "qr8ed/1.0 (https://qr8ed.vercel.app)" } }
-      );
-      if (!searchRes.ok) return [];
-      const searchData = (await searchRes.json()) as {
-        releases?: { id: string; title: string; "artist-credit"?: { name: string }[] }[];
-      };
-      const match = searchData.releases?.find(
-        (r) => r.title.toLowerCase() === albumName.toLowerCase()
-      ) ?? searchData.releases?.[0];
-      if (!match) return [];
-      releaseId = match.id;
-    }
-
-    const res = await fetch(
-      `https://musicbrainz.org/ws/2/release/${releaseId}?inc=recordings+artist-credits&fmt=json`,
-      { headers: { "User-Agent": "qr8ed/1.0 (https://qr8ed.vercel.app)" } }
-    );
+    const res = await fetch(`https://itunes.apple.com/lookup?id=${artistId}&entity=album&limit=200`);
     if (!res.ok) return [];
     const data = (await res.json()) as {
-      media?: { tracks: { title: string; "artist-credit"?: { name: string; joinphrase?: string; artist: { id: string } }[] }[] }[];
+      results: {
+        wrapperType: string; collectionId?: number; collectionName?: string;
+        artworkUrl100?: string; releaseDate?: string; trackCount?: number;
+        collectionType?: string;
+      }[];
     };
-
-    const tracks: { title: string; artists: { name: string; joinphrase: string }[] }[] = [];
-    for (const medium of data.media ?? []) {
-      for (const t of medium.tracks) {
-        if (t["artist-credit"] && t["artist-credit"].length > 1) {
-          tracks.push({
-            title: t.title,
-            artists: t["artist-credit"].map((ac) => ({
-              name: ac.name,
-              joinphrase: ac.joinphrase ?? "",
-            })),
-          });
-        }
-      }
-    }
-    return tracks;
+    return data.results
+      ?.filter((r) => r.wrapperType === "collection" && r.collectionId)
+      .map((r) => ({
+        collectionId: r.collectionId!,
+        name: r.collectionName ?? "",
+        artworkUrl: r.artworkUrl100?.replace("100x100", "600x600") ?? null,
+        releaseDate: r.releaseDate?.slice(0, 10) ?? null,
+        trackCount: r.trackCount ?? 0,
+        collectionType: r.collectionType ?? null,
+      })) ?? [];
   } catch {
     return [];
   }
@@ -830,6 +837,72 @@ export async function getGeniusArtist(artistId: number): Promise<{
   };
 }
 
+export async function getGeniusAlbumTracks(albumId: number): Promise<{
+  name: string | null;
+  image: string | null;
+  releaseDate: string | null;
+  tracks: { title: string; artistNames: string; url: string }[];
+} | null> {
+  const data = (await geniusFetch(`/albums/${albumId}/tracks?per_page=50`)) as {
+    tracks?: { song: { title: string; url: string; primary_artist: { name: string }; featured_artists?: { name: string }[] } }[];
+  } | null;
+  const albumData = (await geniusFetch(`/albums/${albumId}`)) as {
+    album?: { name: string; cover_art_url?: string; release_date_for_display?: string };
+  } | null;
+  if (!data?.tracks) return null;
+  return {
+    name: albumData?.album?.name ?? null,
+    image: albumData?.album?.cover_art_url ?? null,
+    releaseDate: albumData?.album?.release_date_for_display ?? null,
+    tracks: data.tracks.map((t) => {
+      const featured = t.song.featured_artists?.map((a) => a.name) ?? [];
+      const artistNames = featured.length > 0
+        ? `${t.song.primary_artist.name} feat. ${featured.join(", ")}`
+        : t.song.primary_artist.name;
+      return { title: t.song.title, artistNames, url: t.song.url };
+    }),
+  };
+}
+
+export async function searchGeniusAlbum(
+  albumName: string,
+  artistName: string
+): Promise<{ id: number | null; url: string | null; image: string | null }> {
+  const empty = { id: null, url: null, image: null };
+  const data = (await geniusFetch(
+    `/search?q=${encodeURIComponent(`${albumName} ${artistName}`)}`
+  )) as { hits?: { result: { id: number; url: string; primary_artist: { name: string }; header_image_url?: string; song_art_image_url?: string } }[] } | null;
+  if (!data?.hits?.length) return empty;
+  // Search returns songs, not albums — we need to get the album from the song
+  const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  for (const hit of data.hits) {
+    const songId = hit.result.id;
+    const songData = (await geniusFetch(`/songs/${songId}`)) as {
+      song?: { album?: { id: number; url: string; cover_art_url?: string; name: string } };
+    } | null;
+    const album = songData?.song?.album;
+    if (album && normalize(album.name).includes(normalize(albumName))) {
+      return { id: album.id, url: album.url, image: album.cover_art_url ?? null };
+    }
+  }
+  return empty;
+}
+
+export async function getGeniusArtistSongs(artistId: number): Promise<
+  { title: string; albumName: string | null; albumImage: string | null; releaseDate: string | null; url: string }[]
+> {
+  const data = (await geniusFetch(`/artists/${artistId}/songs?sort=popularity&per_page=50`)) as {
+    songs?: { title: string; url: string; release_date_for_display?: string; album?: { name: string; cover_art_url?: string } }[];
+  } | null;
+  return (data?.songs ?? []).map((s) => ({
+    title: s.title,
+    albumName: s.album?.name ?? null,
+    albumImage: s.album?.cover_art_url ?? null,
+    releaseDate: s.release_date_for_display ?? null,
+    url: s.url,
+  }));
+}
+
 // --- Genius lyrics scraping ---
 
 export async function getLrcLibLyrics(track: string, artist: string): Promise<{ plain: string | null; synced: string | null }> {
@@ -989,7 +1062,7 @@ function cleanLyricsHtml(html: string): string {
 }
 
 // --- Unified enrichment: resolve a track name + artist into full metadata ---
-// Priority: Spotify first → iTunes/Genius for art & extras → Deezer/MusicBrainz as fallback
+// Search: Spotify | Images: iTunes > Genius | Previews: Deezer | Details: Genius
 
 export async function enrichTrack(
   trackName: string,
@@ -1007,8 +1080,6 @@ export async function enrichTrack(
   deezerUrl: string | null;
   deezerIdExt: string | null;
   itunesId: string | null;
-  mbid: string | null;
-  artistMbid: string | null;
   deezerArtistId: string | null;
   deezerAlbumId: string | null;
   itunesArtistId: string | null;
@@ -1023,31 +1094,29 @@ export async function enrichTrack(
   geniusArtistUrl: string | null;
   durationMs: number | null;
 }> {
-  // 1. Spotify first (primary source)
-  const spotify = await searchSpotifyTrack(trackName, artistName);
-
-  // 2. iTunes + Genius in parallel (artwork & extras)
-  const [itunes, genius] = await Promise.all([
+  // 1. Spotify for search/discovery + iTunes & Genius in parallel for images & details
+  const [spotify, itunes, genius] = await Promise.all([
+    searchSpotifyTrack(trackName, artistName),
     searchItunes(trackName, artistName),
     searchGenius(trackName, artistName),
   ]);
 
-  // 3. Deezer + MusicBrainz as fallback (only if Spotify missed)
-  const needDeezer = !spotify.id || !spotify.previewUrl;
-  const [deezer, mb] = await Promise.all([
-    needDeezer ? searchDeezer(trackName, artistName) : Promise.resolve({ id: null, previewUrl: null, artistId: null, albumId: null, albumCover: null, link: null, artistLink: null, albumLink: null }),
-    !spotify.id ? searchMusicBrainz(trackName, artistName) : Promise.resolve({ mbid: null, releaseGroupMbid: null, artistMbid: null }),
-  ]);
+  // 2. Deezer for preview URLs (Spotify killed previews)
+  const deezer = await searchDeezer(trackName, artistName);
 
-  // Image priority: Spotify > iTunes > Deezer > CoverArtArchive
-  let image = spotify.image ?? itunes.artworkUrl ?? deezer.albumCover ?? null;
-  if (!image && mb.releaseGroupMbid) {
-    image = await getCoverArt(mb.releaseGroupMbid);
+  // 3. Genius song details for image fallback
+  let geniusImage: string | null = null;
+  if (genius.id && !itunes.artworkUrl) {
+    const song = await getGeniusSong(genius.id);
+    geniusImage = song?.album?.image ?? null;
   }
+
+  // Image priority: iTunes > Genius > Deezer
+  const image = itunes.artworkUrl ?? geniusImage ?? deezer.albumCover ?? null;
 
   return {
     image,
-    previewUrl: spotify.previewUrl ?? deezer.previewUrl,
+    previewUrl: deezer.previewUrl,
     spotifyId: spotify.id,
     spotifyUrl: spotify.url,
     spotifyArtistId: spotify.artistId,
@@ -1058,8 +1127,6 @@ export async function enrichTrack(
     deezerUrl: deezer.link,
     deezerIdExt: deezer.id?.toString() ?? null,
     itunesId: itunes.collectionId?.toString() ?? null,
-    mbid: mb.mbid,
-    artistMbid: mb.artistMbid,
     deezerArtistId: deezer.artistId?.toString() ?? null,
     deezerAlbumId: deezer.albumId?.toString() ?? null,
     itunesArtistId: itunes.artistId?.toString() ?? null,

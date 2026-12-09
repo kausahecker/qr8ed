@@ -6,6 +6,57 @@ import { useMediaSSE } from "@/lib/use-media-sse";
 type LrcLine = { time: number; text: string };
 type Annotation = { body: string; referentText: string; votes: number };
 
+function AnnotationPopup({ ann, triggerRef }: { ann: Annotation; triggerRef: React.RefObject<HTMLSpanElement | null> }) {
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+
+  useEffect(() => {
+    if (!triggerRef.current) return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    setPos({ top: rect.bottom + 6, left: Math.max(8, Math.min(rect.left, window.innerWidth - 330)) });
+  }, [triggerRef]);
+
+  if (!pos) return null;
+
+  return (
+    <div
+      className="fixed z-[9999] w-72 sm:w-80 rounded-xl px-4 py-3 text-sm leading-relaxed"
+      style={{
+        top: pos.top,
+        left: pos.left,
+        backgroundColor: "#1c1814",
+        border: "1px solid #3a3425",
+        color: "#e8e0d0",
+        whiteSpace: "normal",
+        boxShadow: "0 8px 32px rgba(0,0,0,0.8)",
+      }}
+    >
+      <span className="block text-xs font-semibold uppercase tracking-widest mb-1.5" style={{ color: "#b8a67e" }}>Annotation</span>
+      {ann.body.length > 400 ? ann.body.slice(0, 400) + "…" : ann.body}
+      {ann.votes > 0 && <span className="block text-xs mt-2" style={{ color: "#8a7d6a" }}>{ann.votes} upvote{ann.votes !== 1 ? "s" : ""}</span>}
+    </div>
+  );
+}
+
+function AnnotatedSegment({ text, ann }: { text: string; ann: Annotation }) {
+  const [hovered, setHovered] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+
+  return (
+    <span className="relative inline">
+      <span
+        ref={ref}
+        className="border-b-2 transition-colors cursor-help"
+        style={{ borderColor: hovered ? "#b8a67e" : "rgba(184,166,126,0.3)", backgroundColor: hovered ? "rgba(184,166,126,0.15)" : "transparent", borderRadius: hovered ? "2px" : "" }}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+      >
+        {text}
+      </span>
+      {hovered && <AnnotationPopup ann={ann} triggerRef={ref} />}
+    </span>
+  );
+}
+
 function AnnotatedText({ text, annotations }: { text: string; annotations: Annotation[] }) {
   if (!annotations.length) return <>{text}</>;
   const matches: { start: number; end: number; index: number }[] = [];
@@ -32,29 +83,33 @@ function AnnotatedText({ text, annotations }: { text: string; annotations: Annot
     <>
       {segments.map((seg, i) => {
         if (seg.annIdx === null) return <span key={i}>{seg.text}</span>;
-        const ann = annotations[seg.annIdx];
-        return (
-          <span key={i} className="group/ann relative inline">
-            <span
-              className="border-b-2 transition-colors cursor-help"
-              style={{ borderColor: "rgba(184,166,126,0.3)" }}
-              onMouseEnter={(e) => { e.currentTarget.style.borderColor = "#b8a67e"; e.currentTarget.style.backgroundColor = "rgba(184,166,126,0.15)"; e.currentTarget.style.borderRadius = "2px"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.borderColor = "rgba(184,166,126,0.3)"; e.currentTarget.style.backgroundColor = "transparent"; e.currentTarget.style.borderRadius = ""; }}
-            >
-              {seg.text}
-            </span>
-            <span
-              className="pointer-events-none opacity-0 group-hover/ann:pointer-events-auto group-hover/ann:opacity-100 transition-opacity duration-200 absolute left-0 top-full z-50 mt-1 w-72 sm:w-80 rounded-xl px-4 py-3 text-sm leading-relaxed shadow-xl"
-              style={{ backgroundColor: "#1a1510", border: "1px solid #3a3425", color: "#e8e0d0", whiteSpace: "normal" }}
-            >
-              <span className="block text-xs font-semibold uppercase tracking-widest mb-1.5" style={{ color: "#b8a67e" }}>Annotation</span>
-              {ann.body.length > 400 ? ann.body.slice(0, 400) + "…" : ann.body}
-              {ann.votes > 0 && <span className="block text-xs mt-2" style={{ color: "#8a7d6a" }}>{ann.votes} upvote{ann.votes !== 1 ? "s" : ""}</span>}
-            </span>
-          </span>
-        );
+        return <AnnotatedSegment key={i} text={seg.text} ann={annotations[seg.annIdx]} />;
       })}
     </>
+  );
+}
+
+function AnnotatedLineSegment({ text, ann, isActive }: { text: string; ann: Annotation; isActive: boolean }) {
+  const [hovered, setHovered] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+
+  return (
+    <span className="relative inline">
+      <span
+        ref={ref}
+        className="border-b-2 transition-colors cursor-help"
+        style={{
+          borderColor: hovered ? (isActive ? "#ffffff" : "#b8a67e") : (isActive ? "rgba(255,255,255,0.3)" : "rgba(184,166,126,0.3)"),
+          backgroundColor: hovered ? (isActive ? "rgba(255,255,255,0.1)" : "rgba(184,166,126,0.15)") : "transparent",
+          borderRadius: hovered ? "2px" : "",
+        }}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+      >
+        {text}
+      </span>
+      {hovered && <AnnotationPopup ann={ann} triggerRef={ref} />}
+    </span>
   );
 }
 
@@ -64,16 +119,14 @@ function AnnotatedLine({ text, annotations, isActive }: { text: string; annotati
   const matches: { start: number; end: number; index: number }[] = [];
   annotations.forEach((ann, i) => {
     if (!ann.referentText) return;
-    // Match whole referent or partial (line-level match)
-    const ref = ann.referentText.toLowerCase();
+    const refLower = ann.referentText.toLowerCase();
     const lineLower = text.toLowerCase();
-    const idx = lineLower.indexOf(ref);
+    const idx = lineLower.indexOf(refLower);
     if (idx !== -1) {
       matches.push({ start: idx, end: idx + ann.referentText.length, index: i });
       return;
     }
-    // Also try if this line is a substring of the referent
-    if (ref.includes(lineLower) && lineLower.length > 10) {
+    if (refLower.includes(lineLower) && lineLower.length > 10) {
       matches.push({ start: 0, end: text.length, index: i });
     }
   });
@@ -101,52 +154,7 @@ function AnnotatedLine({ text, annotations, isActive }: { text: string; annotati
     <>
       {segments.map((seg, i) => {
         if (seg.annIdx === null) return <span key={i}>{seg.text}</span>;
-        const ann = annotations[seg.annIdx];
-        return (
-          <span key={i} className="group/ann relative inline">
-            <span
-              className="border-b-2 transition-colors cursor-help"
-              style={{
-                borderColor: isActive ? "rgba(255,255,255,0.3)" : "rgba(184,166,126,0.3)",
-              }}
-              onMouseEnter={(e) => {
-                const el = e.currentTarget;
-                el.style.borderColor = isActive ? "#ffffff" : "#b8a67e";
-                el.style.backgroundColor = isActive ? "rgba(255,255,255,0.1)" : "rgba(184,166,126,0.15)";
-                el.style.borderRadius = "2px";
-              }}
-              onMouseLeave={(e) => {
-                const el = e.currentTarget;
-                el.style.borderColor = isActive ? "rgba(255,255,255,0.3)" : "rgba(184,166,126,0.3)";
-                el.style.backgroundColor = "transparent";
-                el.style.borderRadius = "";
-              }}
-            >
-              {seg.text}
-            </span>
-            <span
-              className="pointer-events-none opacity-0 group-hover/ann:pointer-events-auto group-hover/ann:opacity-100 transition-opacity duration-200 absolute left-0 top-full z-50 mt-1 w-72 sm:w-80 rounded-xl px-4 py-3 text-sm leading-relaxed shadow-xl"
-              style={{
-                backgroundColor: "#1a1510",
-                border: "1px solid #3a3425",
-                color: "#e8e0d0",
-                whiteSpace: "normal",
-                fontWeight: 400,
-                fontSize: "0.875rem",
-              }}
-            >
-              <span className="block text-xs font-semibold uppercase tracking-widest mb-1.5" style={{ color: "#b8a67e" }}>
-                Annotation
-              </span>
-              {ann.body.length > 400 ? ann.body.slice(0, 400) + "…" : ann.body}
-              {ann.votes > 0 && (
-                <span className="block text-xs mt-2" style={{ color: "#6b6355" }}>
-                  {ann.votes} upvote{ann.votes !== 1 ? "s" : ""}
-                </span>
-              )}
-            </span>
-          </span>
-        );
+        return <AnnotatedLineSegment key={i} text={seg.text} ann={annotations[seg.annIdx]} isActive={isActive} />;
       })}
     </>
   );

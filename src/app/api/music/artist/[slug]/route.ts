@@ -3,8 +3,8 @@ import { prisma } from "@/lib/db";
 import {
   searchSpotifyArtist,
   getSpotifyArtist,
-  getSpotifyArtistAlbums,
-  searchSpotifyAlbum,
+  getItunesArtistAlbums,
+  searchItunesAlbum,
   getDeezerArtist,
   getDeezerArtistTopTracks,
   getDeezerArtistAlbums,
@@ -12,6 +12,7 @@ import {
   searchDeezer,
   searchItunes,
   searchGenius,
+  getGeniusArtistSongs,
   makeTrackSlug,
   makeAlbumSlug,
 } from "@/lib/music-services";
@@ -136,47 +137,55 @@ export async function GET(
     }
   }
 
-  // --- 3. Album enrichment: Spotify first, Deezer fallback ---
+  // --- 3. Album enrichment: iTunes first, Deezer fallback ---
   const BATCH = 10;
 
-  // Step A: Try Spotify albums
-  let spotifyAlbums: Awaited<ReturnType<typeof getSpotifyArtistAlbums>> = [];
-  if (artist.spotifyId) {
-    spotifyAlbums = await getSpotifyArtistAlbums(artist.spotifyId);
+  // Step A: Try iTunes artist albums
+  let itunesArtistId = artist.itunesId ? parseInt(artist.itunesId) : null;
+  if (!itunesArtistId) {
+    const itunesSearch = await searchItunes(artist.name, artist.name);
+    if (itunesSearch.artistId) {
+      itunesArtistId = itunesSearch.artistId;
+      const updates: Record<string, string> = { itunesId: String(itunesArtistId) };
+      if (itunesSearch.artistViewUrl) updates.itunesUrl = itunesSearch.artistViewUrl;
+      await prisma.artist.update({ where: { id: artist.id }, data: updates }).catch(() => {});
+      Object.assign(artist, updates);
+    }
   }
 
-  if (spotifyAlbums.length > 0) {
-    for (let i = 0; i < spotifyAlbums.length; i += BATCH) {
-      await Promise.all(spotifyAlbums.slice(i, i + BATCH).map((sa) => {
-        const albumSlug = makeAlbumSlug(sa.name, artist!.name);
+  let itunesAlbums: Awaited<ReturnType<typeof getItunesArtistAlbums>> = [];
+  if (itunesArtistId) {
+    itunesAlbums = await getItunesArtistAlbums(itunesArtistId);
+  }
+
+  if (itunesAlbums.length > 0) {
+    for (let i = 0; i < itunesAlbums.length; i += BATCH) {
+      await Promise.all(itunesAlbums.slice(i, i + BATCH).map((ia) => {
+        const albumSlug = makeAlbumSlug(ia.name, artist!.name);
         return prisma.album.upsert({
           where: { slug: albumSlug },
           update: {
-            ...(sa.image ? { image: sa.image } : {}),
-            ...(sa.releaseDate ? { releaseDate: sa.releaseDate } : {}),
-            ...(sa.totalTracks ? { totalTracks: sa.totalTracks } : {}),
-            ...(sa.albumType ? { albumType: sa.albumType } : {}),
-            spotifyId: sa.id,
-            spotifyUrl: sa.url,
+            ...(ia.artworkUrl ? { image: ia.artworkUrl } : {}),
+            ...(ia.releaseDate ? { releaseDate: ia.releaseDate } : {}),
+            ...(ia.trackCount ? { totalTracks: ia.trackCount } : {}),
+            itunesId: String(ia.collectionId),
           },
           create: {
-            name: sa.name,
+            name: ia.name,
             slug: albumSlug,
             artistId: artist!.id,
-            image: sa.image,
-            releaseDate: sa.releaseDate,
-            totalTracks: sa.totalTracks,
-            albumType: sa.albumType,
-            spotifyId: sa.id,
-            spotifyUrl: sa.url,
+            image: ia.artworkUrl,
+            releaseDate: ia.releaseDate,
+            totalTracks: ia.trackCount,
+            itunesId: String(ia.collectionId),
           },
         }).catch(() => {});
       }));
     }
   }
 
-  // Step B: If Spotify returned nothing (error or empty), fall back to Deezer
-  if (spotifyAlbums.length === 0) {
+  // Step B: If iTunes returned nothing, fall back to Deezer
+  if (itunesAlbums.length === 0) {
     let deezerId = artist.deezerIdExt ? parseInt(artist.deezerIdExt) : null;
     if (!deezerId) {
       const search = await searchDeezer(artist.name, artist.name);
@@ -221,26 +230,43 @@ export async function GET(
     }
   }
 
-  // Step C: Fix duplicate album art — try Spotify individual search, then Deezer
+  // Step C: Genius fallback for release dates on albums missing them
+  const albumsMissingDates = await prisma.album.findMany({
+    where: { artistId: artist.id, releaseDate: null },
+    select: { id: true, name: true },
+  });
+  if (albumsMissingDates.length > 0) {
+    const geniusSearch = await searchGenius(artist.name, artist.name);
+    if (geniusSearch.artistId) {
+      const geniusSongs = await getGeniusArtistSongs(geniusSearch.artistId);
+      for (const album of albumsMissingDates) {
+        const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+        const match = geniusSongs.find((s) => s.albumName && normalize(s.albumName) === normalize(album.name));
+        if (match?.releaseDate) {
+          await prisma.album.update({ where: { id: album.id }, data: { releaseDate: match.releaseDate } }).catch(() => {});
+        }
+      }
+    }
+  }
+
+  // Step D: Fix duplicate album art — try iTunes individual search, then Deezer
   const albumImages = artist.albums.map((a) => a.image).filter(Boolean);
   const hasDuplicateArt = albumImages.length >= 2 && new Set(albumImages).size < albumImages.length;
   if (hasDuplicateArt) {
-    const refreshed = await prisma.album.findMany({ where: { artistId: artist.id }, select: { id: true, name: true, image: true, spotifyId: true, deezerIdExt: true } });
+    const refreshed = await prisma.album.findMany({ where: { artistId: artist.id }, select: { id: true, name: true, image: true, itunesId: true, deezerIdExt: true } });
     const imgs = refreshed.map((a) => a.image).filter(Boolean);
     const stillDuplicate = imgs.length >= 2 && new Set(imgs).size < imgs.length;
     if (stillDuplicate) {
       await Promise.all(
         refreshed.map(async (a) => {
-          // Try Spotify first
-          if (!a.spotifyId) {
-            const sp = await searchSpotifyAlbum(a.name, artist!.name);
-            if (sp.id && sp.image) {
-              await prisma.album.update({
-                where: { id: a.id },
-                data: { image: sp.image, spotifyId: sp.id, spotifyUrl: sp.url },
-              }).catch(() => {});
-              return;
-            }
+          // Try iTunes first
+          const itunesAlbum = await searchItunesAlbum(a.name, artist!.name);
+          if (itunesAlbum.artworkUrl) {
+            await prisma.album.update({
+              where: { id: a.id },
+              data: { image: itunesAlbum.artworkUrl, ...(!a.itunesId && itunesAlbum.collectionId ? { itunesId: String(itunesAlbum.collectionId) } : {}) },
+            }).catch(() => {});
+            return;
           }
           // Deezer fallback for album art
           let albumDeezerId = a.deezerIdExt ? parseInt(a.deezerIdExt) : null;
@@ -315,17 +341,15 @@ export async function GET(
     }
   }
 
-  // --- 5. Validate album ownership: only remove albums with a wrong spotifyId ---
-  // Only clean up if Spotify returned a meaningful number of albums (> 3) to avoid
-  // deleting valid data when the API returns incomplete results
-  if (spotifyAlbums.length > 3) {
-    const validSpotifyIds = new Set(spotifyAlbums.map((a) => a.id));
+  // --- 5. Validate album ownership: only remove albums with a wrong itunesId ---
+  if (itunesAlbums.length > 3) {
+    const validItunesIds = new Set(itunesAlbums.map((a) => String(a.collectionId)));
     const dbAlbums = await prisma.album.findMany({
       where: { artistId: artist.id },
-      select: { id: true, slug: true, spotifyId: true },
+      select: { id: true, slug: true, itunesId: true },
     });
     for (const dbAlbum of dbAlbums) {
-      if (dbAlbum.spotifyId && !validSpotifyIds.has(dbAlbum.spotifyId)) {
+      if (dbAlbum.itunesId && !validItunesIds.has(dbAlbum.itunesId)) {
         await prisma.album.delete({ where: { id: dbAlbum.id } }).catch(() => {});
       }
     }

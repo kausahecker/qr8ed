@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-helpers";
 import { fetchItunesArt } from "@/lib/spotify-public";
-import { searchMusicBrainz, getCoverArt } from "@/lib/music-services";
+import { searchDeezer } from "@/lib/music-services";
 
 export async function POST(request: NextRequest) {
   const user = await getAuthUser();
@@ -41,10 +41,8 @@ export async function POST(request: NextRequest) {
   });
   let image = existing?.image ?? await fetchItunesArt(body.track, body.artist);
   if (!image) {
-    const mb = await searchMusicBrainz(body.track, body.artist);
-    if (mb.releaseGroupMbid) {
-      image = await getCoverArt(mb.releaseGroupMbid);
-    }
+    const deezer = await searchDeezer(body.track, body.artist);
+    if (deezer.albumCover) image = deezer.albumCover;
   }
 
   const scrobble = await prisma.scrobble.create({
