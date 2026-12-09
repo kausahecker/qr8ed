@@ -197,7 +197,7 @@ function DevicesSignalChain({
   const [expandedSlot, setExpandedSlot] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [wireKey, setWireKey] = useState(0);
-  const redrawWires = useCallback(() => setWireKey((k) => k + 1), []);
+  const redrawWires = useCallback(() => { requestAnimationFrame(() => setWireKey((k) => k + 1)); }, []);
 
   const computerName = clients[0]?.device || "MSI";
 
@@ -262,6 +262,8 @@ function DevicesSignalChain({
 
   useEffect(() => {
     redrawWires();
+    const t = setTimeout(redrawWires, 50);
+    return () => clearTimeout(t);
   }, [audioDevices, expandedSlot, redrawWires]);
 
   useEffect(() => {
@@ -269,6 +271,11 @@ function DevicesSignalChain({
     if (containerRef.current) ro.observe(containerRef.current);
     return () => ro.disconnect();
   }, [redrawWires]);
+
+  useEffect(() => {
+    const t = setTimeout(redrawWires, 100);
+    return () => clearTimeout(t);
+  }, []);
 
   if (devicesLoading) {
     return (
@@ -479,15 +486,7 @@ function DevicesSignalChain({
             />
           );
         })}
-        {audioDevices.length === 0 && (
-          <div
-            className="absolute flex items-center gap-3 px-4 py-3"
-            style={{ left: 560, top: 100 }}
-          >
-            <Headphones className="h-5 w-5 text-muted/30 shrink-0" />
-            <p className="text-[11px] text-muted/50">No outputs</p>
-          </div>
-        )}
+        {/* No outputs placeholder removed — empty state handled in mixer */}
       </div>
 
       <p className="text-[10px] text-muted/40 mt-2 ml-1">Drag components to rearrange — wires follow automatically</p>
@@ -538,14 +537,18 @@ function DraggableOutput({
       onPointerMove={drag.onPointerMove}
       onPointerUp={drag.onPointerUp}
     >
-      <div className="flex items-center gap-3 px-4 py-3">
-        <div className={`flex h-9 w-9 items-center justify-center rounded-lg shrink-0 ${device.isAllowed ? "bg-accent/10 text-accent" : "bg-white/5 text-muted"}`}>
-          <DeviceIcon type={device.deviceType} className="h-4 w-4" />
+      <div className="flex flex-col items-start gap-1.5">
+        <div className="rounded-xl ring-1 ring-white/[0.08] bg-[#0e0e0e] flex items-center gap-3 px-4 py-3 min-w-[220px]">
+          <div className={`flex h-9 w-9 items-center justify-center rounded-lg shrink-0 ${device.isAllowed ? "bg-accent/10 text-accent" : "bg-white/5 text-muted"}`}>
+            <DeviceIcon type={device.deviceType} className="h-4 w-4" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-medium truncate">{device.name}</p>
+            <p className="text-[10px] text-muted-foreground capitalize">{device.deviceType}</p>
+          </div>
+          <div className={`w-2 h-2 rounded-full shrink-0 ${device.isAllowed ? "bg-green-500 shadow-[0_0_6px_rgba(34,197,94,0.4)]" : "bg-red-500/60"}`} />
         </div>
-        <div className="min-w-0">
-          <p className="text-xs font-medium truncate">{device.name}</p>
-          <p className="text-[10px] text-muted-foreground capitalize">{device.deviceType}</p>
-        </div>
+        <p className="text-[10px] text-muted uppercase tracking-wider font-semibold ml-1">Output</p>
       </div>
     </div>
   );
