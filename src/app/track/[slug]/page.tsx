@@ -6,7 +6,15 @@ import Link from "next/link";
 import AppShell from "@/components/app-shell";
 import ExternalLinksBar, { buildExternalLinks } from "@/components/external-links";
 import { useImageColors } from "@/lib/use-image-color";
-import { Music, Play, Pause, ExternalLink, Disc3, GitBranch, FileText, ListPlus, Check, Plus, X, Loader2, Youtube, AlertCircle } from "lucide-react";
+import { Music, Play, Pause, ExternalLink, Disc3, GitBranch, FileText, ListPlus, Check, Plus, X, Loader2, AlertCircle } from "lucide-react";
+
+function YoutubeIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+    </svg>
+  );
+}
 import SyncedLyrics from "@/components/synced-lyrics";
 import { useMediaSSE } from "@/lib/use-media-sse";
 
@@ -513,7 +521,7 @@ function TrackContent() {
               <div className="flex items-center gap-3 mb-4">
                 <div className="h-px flex-1 bg-border" />
                 <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted flex items-center gap-2">
-                  <Youtube className="h-3.5 w-3.5 text-red-500" />
+                  <YoutubeIcon className="h-3.5 w-3.5 text-red-500" />
                   Listen
                 </h2>
                 <div className="h-px flex-1 bg-border" />
@@ -537,7 +545,7 @@ function TrackContent() {
                     <p className="text-sm font-medium text-foreground">Play full track</p>
                     <p className="text-xs text-muted mt-0.5">via YouTube Music</p>
                   </div>
-                  <Youtube className="h-5 w-5 text-muted group-hover:text-red-500 transition-colors" />
+                  <YoutubeIcon className="h-5 w-5 text-muted group-hover:text-red-500 transition-colors" />
                 </button>
               )}
 

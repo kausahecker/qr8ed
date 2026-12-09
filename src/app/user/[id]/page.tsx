@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
-import { User, Users, Music, Calendar, ArrowLeft, UserPlus, Check, Clock, Plus } from "lucide-react";
+import { User, Users, Music, Calendar, ArrowLeft, UserPlus, UserMinus, Check, Clock, Plus } from "lucide-react";
 import AppShell from "@/components/app-shell";
 
 export default function UserProfileWrapper() {
@@ -102,6 +102,22 @@ function UserProfilePage() {
     setActionLoading(false);
   };
 
+  const removeFriend = async () => {
+    if (!profile) return;
+    setActionLoading(true);
+    try {
+      const res = await fetch("/api/friends/remove", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: profile.user.id }),
+      });
+      if (res.ok) {
+        setProfile({ ...profile, friendshipStatus: "none", friendCount: Math.max(0, profile.friendCount - 1) });
+      }
+    } catch {}
+    setActionLoading(false);
+  };
+
   const acceptRequest = async () => {
     if (!profile) return;
     setActionLoading(true);
@@ -189,10 +205,16 @@ function UserProfilePage() {
               {!isMe && (
                 <div className="mt-4">
                   {profile.friendshipStatus === "friends" && (
-                    <span className="flex items-center gap-1.5 rounded-lg bg-accent/10 px-3 py-1.5 text-xs font-medium text-accent">
-                      <Check className="h-3 w-3" />
-                      Friends
-                    </span>
+                    <button
+                      onClick={removeFriend}
+                      disabled={actionLoading}
+                      className="group/btn flex items-center gap-1.5 rounded-lg bg-accent/10 px-3 py-1.5 text-xs font-medium text-accent transition-all hover:bg-red-500/15 hover:text-red-400 active:scale-[0.98] disabled:opacity-50"
+                    >
+                      <Check className="h-3 w-3 group-hover/btn:hidden" />
+                      <UserMinus className="h-3 w-3 hidden group-hover/btn:block" />
+                      <span className="group-hover/btn:hidden">Friends</span>
+                      <span className="hidden group-hover/btn:inline">{actionLoading ? "Removing..." : "Unfriend"}</span>
+                    </button>
                   )}
                   {profile.friendshipStatus === "pending_sent" && (
                     <span className="flex items-center gap-1.5 rounded-lg bg-surface ring-1 ring-border px-3 py-1.5 text-xs font-medium text-muted">
