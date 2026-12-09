@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useCallback } from "react";
-import { Menu, ChevronLeft, Music, Clock, Plus, X, Check, Camera, Disc, LogOut, Trash2, BookmarkPlus, Bookmark } from "lucide-react";
+import { Menu, ChevronLeft, Music, Clock, Plus, X, Check, Camera, Disc, LogOut, Trash2, BookmarkPlus, Bookmark, Search } from "lucide-react";
 import Sidebar from "@/components/sidebar";
 import { useImageColors } from "@/lib/use-image-color";
 
@@ -89,11 +89,20 @@ export default function PlaylistContent() {
   const [addingTrack, setAddingTrack] = useState<string | null>(null);
   const searchTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
 
+  const [filterQuery, setFilterQuery] = useState("");
+
   const [resolvedSource, setResolvedSource] = useState(source);
   const isYouTube = resolvedSource === "youtube";
   const isDbPlaylist = resolvedSource !== "spotify";
   const isCustomResolved = isDbPlaylist && !isYouTube;
   const artColors = useImageColors(playlist?.image);
+
+  const filteredTracks = filterQuery.trim()
+    ? tracks.filter((t) => {
+        const q = filterQuery.toLowerCase();
+        return t.name.toLowerCase().includes(q) || t.artists.toLowerCase().includes(q) || (t.album && t.album.toLowerCase().includes(q));
+      })
+    : tracks;
 
   const [editingName, setEditingName] = useState(false);
   const [editingDesc, setEditingDesc] = useState(false);
@@ -630,6 +639,28 @@ export default function PlaylistContent() {
 
           {/* Tracklist — vinyl sleeve style */}
           <div className="px-4 sm:px-6 pb-6">
+            {/* Search/filter bar */}
+            {tracks.length > 0 && (
+              <div className="relative mt-2 mb-3">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Find in playlist..."
+                  value={filterQuery}
+                  onChange={(e) => setFilterQuery(e.target.value)}
+                  className="w-full rounded-xl bg-white/[0.04] py-2.5 pl-10 pr-10 text-sm text-foreground placeholder:text-muted ring-1 ring-white/[0.06] outline-none transition-all focus:ring-accent/50 focus:bg-white/[0.06]"
+                />
+                {filterQuery && (
+                  <button
+                    onClick={() => setFilterQuery("")}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-foreground transition-colors"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            )}
+
             {/* Column headers */}
             <div className="flex items-center gap-3 px-3 py-3 text-[11px] font-semibold text-muted uppercase tracking-widest border-b border-white/[0.06]">
               <span className="w-8 text-center">#</span>
@@ -642,10 +673,19 @@ export default function PlaylistContent() {
               {isCustomResolved && <span className="w-8" />}
             </div>
 
+            {/* Filter result count */}
+            {filterQuery.trim() && (
+              <div className="px-3 py-2 text-xs text-muted">
+                {filteredTracks.length} of {tracks.length} track{tracks.length !== 1 ? "s" : ""}
+              </div>
+            )}
+
             {/* Track rows */}
-            {tracks.map((track, i) => (
-              <div key={`${track.id}-${i}`} className="flex items-center gap-3 rounded-lg px-3 py-2.5 transition-all hover:bg-accent/[0.04] group">
-                <span className="w-8 text-center text-xs font-mono text-muted tabular-nums">{String(i + 1).padStart(2, "0")}</span>
+            {filteredTracks.map((track) => {
+              const originalIndex = tracks.indexOf(track);
+              return (
+              <div key={`${track.id}-${originalIndex}`} className="flex items-center gap-3 rounded-lg px-3 py-2.5 transition-all hover:bg-accent/[0.04] group">
+                <span className="w-8 text-center text-xs font-mono text-muted tabular-nums">{String(originalIndex + 1).padStart(2, "0")}</span>
                 {track.image ? (
                   <img src={track.image} alt="" className="h-10 w-10 rounded-lg shrink-0 object-cover ring-1 ring-white/[0.06] shadow-md" />
                 ) : (
@@ -673,7 +713,15 @@ export default function PlaylistContent() {
                   </button>
                 )}
               </div>
-            ))}
+              ); })}
+
+            {/* No filter results */}
+            {filterQuery.trim() && filteredTracks.length === 0 && tracks.length > 0 && (
+              <div className="flex flex-col items-center justify-center py-12 text-muted">
+                <Search className="h-8 w-8 mb-2" />
+                <p className="text-sm text-muted-foreground">No matches for &ldquo;{filterQuery}&rdquo;</p>
+              </div>
+            )}
 
             {/* Empty states */}
             {!loading && tracks.length === 0 && !tracksAvailable && !isDbPlaylist && (
