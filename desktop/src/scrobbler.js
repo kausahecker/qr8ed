@@ -30,7 +30,15 @@ const APP_NAMES = {
   "opera.exe": "Opera",
 };
 
-const ALLOWED_SOURCES = new Set(["Spotify"]);
+const ALLOWED_SOURCES = new Set([
+  "Spotify",
+  "Chrome", "Edge", "Firefox", "Brave", "Opera",
+]);
+
+const BLOCKED_TITLES = new Set([
+  "qr8ed", "qr8ed.", "new tab", "google", "youtube",
+  "settings", "extensions", "downloads", "history",
+]);
 
 function friendlyAppName(appId) {
   if (!appId) return "Unknown";
@@ -164,7 +172,12 @@ class Scrobbler {
 
       const app = friendlyAppName(status.sourceAppUserModelId);
 
-      if (!ALLOWED_SOURCES.has(app)) {
+      const isBrowser = app !== "Spotify" && ALLOWED_SOURCES.has(app);
+      const blocked = !ALLOWED_SOURCES.has(app)
+        || (isBrowser && BLOCKED_TITLES.has(status.title.toLowerCase().trim()))
+        || (isBrowser && !status.artist);
+
+      if (blocked) {
         if (this.currentSessions.length > 0 || this.currentDisplay !== "Nothing playing") {
           this.currentSessions = [];
           this.lastTrackKeys.clear();
@@ -224,6 +237,8 @@ class Scrobbler {
       if (!status || !status.isAvailable) return null;
       const app = friendlyAppName(status.sourceAppUserModelId);
       if (!ALLOWED_SOURCES.has(app)) return null;
+      const isBrowser = app !== "Spotify" && ALLOWED_SOURCES.has(app);
+      if (isBrowser && (!status.artist || BLOCKED_TITLES.has((status.title || "").toLowerCase().trim()))) return null;
       return {
         title: status.title,
         artist: status.artist,
