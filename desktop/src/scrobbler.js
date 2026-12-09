@@ -58,6 +58,7 @@ class Scrobbler {
     this._sseReconnectTimer = null;
     this._lastPushTime = 0;
     this._pushTimer = null;
+    this._lastPushedAllowed = false;
     this.deviceName = os.hostname();
   }
 
@@ -121,11 +122,13 @@ class Scrobbler {
       });
 
       this._monitor.on("session-timeline-changed", (_appId, _timeline) => {
+        const status = this.getFullStatus();
         if (this.onStatusUpdate) {
-          const status = this.getFullStatus();
           this.onStatusUpdate(status);
         }
-        this._pushMediaStateThrottled();
+        if (status && ALLOWED_SOURCES.has(status.app)) {
+          this._pushMediaStateThrottled();
+        }
       });
 
       this._monitor.on("session-removed", () => {
@@ -189,8 +192,14 @@ class Scrobbler {
         this.onStatusUpdate(this.getFullStatus());
       }
 
-      this._pushMediaState();
-      this._lastPushTime = Date.now();
+      if (ALLOWED_SOURCES.has(app)) {
+        this._lastPushedAllowed = true;
+        this._pushMediaState();
+        this._lastPushTime = Date.now();
+      } else if (this._lastPushedAllowed) {
+        this._lastPushedAllowed = false;
+        this._pushClearedState();
+      }
     } catch {}
   }
 
@@ -352,6 +361,29 @@ class Scrobbler {
       this._pollCommands();
     }
     this._commandTimer = setTimeout(() => this._pollCommandsLoop(), COMMAND_POLL_INTERVAL);
+  }
+
+  _pushClearedState() {
+    if (!this.token || !this.serverUrl) return;
+    const payload = JSON.stringify({
+      track: null, artist: null, album: null, image: null,
+      playbackStatus: "stopped", position: 0, duration: 0,
+      volume: null, controls: null, app: null, audioDevice: null,
+    });
+    const url = new URL(`${this.serverUrl}/api/media-status`);
+    const mod = url.protocol === "https:" ? https : http;
+    const req = mod.request({
+      hostname: url.hostname, port: url.port, path: url.pathname,
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: `${this.cookieName}=${this.token}`,
+        "Content-Length": Buffer.byteLength(payload),
+      },
+    }, (res) => { res.resume(); });
+    req.on("error", () => {});
+    req.write(payload);
+    req.end();
   }
 
   _pushMediaState() {
