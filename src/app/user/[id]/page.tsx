@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { User, Users, Music, Calendar, ArrowLeft, UserPlus, Check, Clock, Plus } from "lucide-react";
@@ -18,6 +18,14 @@ type ProfileUser = {
   createdAt: string;
 };
 
+type TrackInfo = { name: string; artist: string; album: string | null; image: string | null };
+
+type Activity = {
+  playing: boolean;
+  track?: TrackInfo;
+  lastPlayed?: TrackInfo;
+} | null;
+
 type Playlist = {
   id: string;
   spotifyId?: string | null;
@@ -33,6 +41,7 @@ type ProfileData = {
   user: ProfileUser;
   friendshipStatus: "self" | "friends" | "pending_sent" | "pending_received" | "none";
   friendCount: number;
+  activity: Activity;
   playlists: Playlist[];
 };
 
@@ -43,11 +52,13 @@ function formatJoinDate(dateStr: string): string {
 function UserProfilePage() {
   const { id } = useParams<{ id: string }>();
   const { data: session } = useSession();
+  const router = useRouter();
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [actionLoading, setActionLoading] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -75,9 +86,50 @@ function UserProfilePage() {
     setSavingId(null);
   };
 
+  const sendRequest = async () => {
+    if (!profile) return;
+    setActionLoading(true);
+    try {
+      const res = await fetch("/api/friends/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: profile.user.id }),
+      });
+      if (res.ok) {
+        setProfile({ ...profile, friendshipStatus: "pending_sent" });
+      }
+    } catch {}
+    setActionLoading(false);
+  };
+
+  const acceptRequest = async () => {
+    if (!profile) return;
+    setActionLoading(true);
+    try {
+      const res = await fetch("/api/friends/respond", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: profile.user.id, action: "accept" }),
+      });
+      if (res.ok) {
+        setProfile({ ...profile, friendshipStatus: "friends", friendCount: profile.friendCount + 1 });
+      }
+    } catch {}
+    setActionLoading(false);
+  };
+
   return (
     <AppShell>
       <div className="p-5 sm:p-8 max-w-4xl mx-auto">
+        {/* Back button */}
+        <button
+          onClick={() => router.back()}
+          className="mb-6 flex items-center gap-1.5 text-sm text-muted hover:text-foreground transition-colors"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back
+        </button>
+
         {loading ? (
           <div className="flex justify-center py-20">
             <div className="h-7 w-7 animate-spin rounded-full border-2 border-muted border-t-accent" />
@@ -86,10 +138,6 @@ function UserProfilePage() {
           <div className="flex flex-col items-center justify-center py-20 text-muted">
             <User className="h-14 w-14 mb-4 opacity-40" />
             <p className="text-sm font-medium">{error ?? "Something went wrong"}</p>
-            <Link href="/friends" className="mt-4 flex items-center gap-1.5 text-xs text-accent hover:underline">
-              <ArrowLeft className="h-3 w-3" />
-              Back to friends
-            </Link>
           </div>
         ) : (
           <>
@@ -111,7 +159,22 @@ function UserProfilePage() {
                 {profile.user.name ?? "Unknown"}
               </h2>
 
-              <div className="mt-2 flex items-center gap-4 text-xs text-muted">
+              {/* Activity */}
+              {profile.activity?.playing && profile.activity.track ? (
+                <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <span className="relative flex h-2 w-2">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#1DB954] opacity-75" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-[#1DB954]" />
+                  </span>
+                  Listening to <span className="font-medium text-foreground">{profile.activity.track.name}</span> by {profile.activity.track.artist}
+                </p>
+              ) : profile.activity?.lastPlayed ? (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Last played <span className="font-medium text-muted">{profile.activity.lastPlayed.name}</span> by {profile.activity.lastPlayed.artist}
+                </p>
+              ) : null}
+
+              <div className="mt-2.5 flex items-center gap-4 text-xs text-muted">
                 <span className="flex items-center gap-1">
                   <Users className="h-3 w-3" />
                   {profile.friendCount} friend{profile.friendCount !== 1 && "s"}
@@ -138,16 +201,24 @@ function UserProfilePage() {
                     </span>
                   )}
                   {profile.friendshipStatus === "pending_received" && (
-                    <span className="flex items-center gap-1.5 rounded-lg bg-accent/10 px-3 py-1.5 text-xs font-medium text-accent">
-                      <UserPlus className="h-3 w-3" />
-                      Wants to be friends
-                    </span>
+                    <button
+                      onClick={acceptRequest}
+                      disabled={actionLoading}
+                      className="flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition-all hover:bg-accent-hover active:scale-[0.98] disabled:opacity-50"
+                    >
+                      <Check className="h-3 w-3" />
+                      {actionLoading ? "Accepting..." : "Accept friend request"}
+                    </button>
                   )}
                   {profile.friendshipStatus === "none" && (
-                    <span className="flex items-center gap-1.5 rounded-lg bg-surface ring-1 ring-border px-3 py-1.5 text-xs font-medium text-muted">
-                      <User className="h-3 w-3" />
-                      Not friends
-                    </span>
+                    <button
+                      onClick={sendRequest}
+                      disabled={actionLoading}
+                      className="flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition-all hover:bg-accent-hover active:scale-[0.98] disabled:opacity-50"
+                    >
+                      <UserPlus className="h-3 w-3" />
+                      {actionLoading ? "Sending..." : "Add friend"}
+                    </button>
                   )}
                 </div>
               )}

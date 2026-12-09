@@ -2,7 +2,8 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Search, X, Music, User } from "lucide-react";
+import Link from "next/link";
+import { Search, X, Music, User, UserPlus, Check, Clock } from "lucide-react";
 import AppShell from "@/components/app-shell";
 import EntityLink from "@/components/entity-link";
 
@@ -21,6 +22,11 @@ type Album = {
   releaseDate: string; totalTracks: number; type: string; url?: string;
 };
 
+type UserResult = {
+  id: string; name: string | null; image: string | null;
+  friendship: { status: string; direction: "sent" | "received" } | null;
+};
+
 export default function DiscoverPage() {
   return (
     <Suspense>
@@ -35,7 +41,9 @@ function DiscoverContent() {
   const [searchResults, setSearchResults] = useState<Track[]>([]);
   const [searchArtists, setSearchArtists] = useState<Artist[]>([]);
   const [searchAlbums, setSearchAlbums] = useState<Album[]>([]);
+  const [searchUsers, setSearchUsers] = useState<UserResult[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
+  const [requestLoading, setRequestLoading] = useState<Set<string>>(new Set());
   const searchTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
     clearTimeout(searchTimeout.current);
@@ -44,26 +52,40 @@ function DiscoverContent() {
       setSearchResults([]);
       setSearchArtists([]);
       setSearchAlbums([]);
+      setSearchUsers([]);
       return;
     }
     setSearchLoading(true);
     searchTimeout.current = setTimeout(() => {
-      fetch(`/api/spotify/search?q=${encodeURIComponent(q)}`)
-        .then((r) => r.json())
-        .then((d) => {
-          setSearchResults(d.tracks ?? []);
-          setSearchArtists(d.artists ?? []);
-          setSearchAlbums(d.albums ?? []);
-        })
-        .catch(() => {
-          setSearchResults([]);
-          setSearchArtists([]);
-          setSearchAlbums([]);
-        })
-        .finally(() => setSearchLoading(false));
+      Promise.all([
+        fetch(`/api/spotify/search?q=${encodeURIComponent(q)}`).then((r) => r.json()).catch(() => ({})),
+        fetch(`/api/friends/search?q=${encodeURIComponent(q)}`).then((r) => r.json()).catch(() => ({ users: [] })),
+      ]).then(([music, people]) => {
+        setSearchResults(music.tracks ?? []);
+        setSearchArtists(music.artists ?? []);
+        setSearchAlbums(music.albums ?? []);
+        setSearchUsers(people.users ?? []);
+      }).finally(() => setSearchLoading(false));
     }, 300);
     return () => clearTimeout(searchTimeout.current);
   }, [discoverQuery]);
+
+  const sendRequest = async (userId: string) => {
+    setRequestLoading((prev) => new Set(prev).add(userId));
+    try {
+      const res = await fetch("/api/friends/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId }),
+      });
+      if (res.ok) {
+        setSearchUsers((prev) => prev.map((u) =>
+          u.id === userId ? { ...u, friendship: { status: "pending", direction: "sent" as const } } : u
+        ));
+      }
+    } catch {}
+    setRequestLoading((prev) => { const next = new Set(prev); next.delete(userId); return next; });
+  };
 
   return (
     <AppShell>
@@ -73,7 +95,7 @@ function DiscoverContent() {
             <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted pointer-events-none" />
             <input
               type="text"
-              placeholder="Search artists, albums, songs..."
+              placeholder="Search artists, albums, songs, people..."
               value={discoverQuery}
               onChange={(e) => setDiscoverQuery(e.target.value)}
               className="w-full rounded-xl ring-1 ring-border bg-surface py-2.5 pl-10 pr-10 text-sm text-foreground placeholder:text-muted outline-none transition-all focus:ring-accent"
@@ -95,7 +117,7 @@ function DiscoverContent() {
               <div className="flex justify-center py-12">
                 <div className="h-7 w-7 animate-spin rounded-full border-2 border-muted border-t-accent" />
               </div>
-            ) : searchResults.length === 0 && searchArtists.length === 0 && searchAlbums.length === 0 ? (
+            ) : searchResults.length === 0 && searchArtists.length === 0 && searchAlbums.length === 0 && searchUsers.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 text-muted">
                 <p className="text-sm">No results for &ldquo;{discoverQuery}&rdquo;</p>
               </div>
@@ -128,6 +150,59 @@ function DiscoverContent() {
                           )}
                         </EntityLink>
                       ))}
+                    </div>
+                  </div>
+                )}
+
+                {searchUsers.length > 0 && (
+                  <div>
+                    <h3 className="flex items-center gap-2 text-xs font-semibold text-muted uppercase tracking-widest mb-4">
+                      <span className="h-1 w-1 rounded-full bg-purple-400" />
+                      People
+                    </h3>
+                    <div className="flex flex-col gap-0.5">
+                      {searchUsers.map((u) => {
+                        const isFriend = u.friendship?.status === "accepted";
+                        const isPending = u.friendship?.status === "pending";
+                        return (
+                          <div key={u.id} className="flex items-center gap-3 rounded-lg p-2.5 transition-all hover:bg-surface-hover">
+                            <Link href={`/user/${u.id}`} className="flex items-center gap-3 min-w-0 flex-1">
+                              {u.image ? (
+                                <img src={u.image} alt="" className="h-10 w-10 rounded-full ring-1 ring-border shrink-0" referrerPolicy="no-referrer" />
+                              ) : (
+                                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-surface ring-1 ring-border text-muted shrink-0">
+                                  <User className="h-5 w-5 opacity-40" />
+                                </div>
+                              )}
+                              <p className="truncate text-sm font-medium">{u.name ?? "Unknown"}</p>
+                            </Link>
+                            {isFriend ? (
+                              <Link href={`/user/${u.id}`} className="flex items-center gap-1 text-[11px] text-accent shrink-0">
+                                <Check className="h-3 w-3" />
+                                Friends
+                              </Link>
+                            ) : isPending && u.friendship?.direction === "sent" ? (
+                              <span className="flex items-center gap-1 text-[11px] text-muted shrink-0">
+                                <Clock className="h-3 w-3" />
+                                Sent
+                              </span>
+                            ) : isPending && u.friendship?.direction === "received" ? (
+                              <Link href={`/user/${u.id}`} className="rounded-lg bg-accent px-3 py-1.5 text-[11px] font-medium text-white hover:opacity-90 shrink-0">
+                                View request
+                              </Link>
+                            ) : (
+                              <button
+                                onClick={() => sendRequest(u.id)}
+                                disabled={requestLoading.has(u.id)}
+                                className="flex items-center gap-1 rounded-lg ring-1 ring-accent/50 px-3 py-1.5 text-[11px] font-medium text-accent hover:bg-accent/10 disabled:opacity-50 shrink-0"
+                              >
+                                <UserPlus className="h-3 w-3" />
+                                Add
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -205,8 +280,8 @@ function DiscoverContent() {
         ) : (
           <div className="flex flex-col items-center justify-center py-20 text-muted">
             <Search className="h-14 w-14 mb-4 opacity-30" />
-            <p className="text-sm font-medium">Search for artists, albums, and songs</p>
-            <p className="text-xs mt-1 text-muted-foreground">Start typing to discover music</p>
+            <p className="text-sm font-medium">Search for artists, albums, songs, and people</p>
+            <p className="text-xs mt-1 text-muted-foreground">Start typing to discover music and find friends</p>
           </div>
         )}
       </div>

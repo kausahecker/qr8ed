@@ -76,6 +76,24 @@ export async function GET(
     },
   });
 
+  let activity: { playing: boolean; track?: { name: string; artist: string; album: string | null; image: string | null }; lastPlayed?: { name: string; artist: string; album: string | null; image: string | null } } | null = null;
+
+  const latestScrobble = await prisma.scrobble.findFirst({
+    where: { userId: targetUserId },
+    orderBy: { timestamp: "desc" },
+  });
+
+  if (latestScrobble) {
+    const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+    const isRecent = latestScrobble.timestamp > fiveMinutesAgo;
+    activity = {
+      playing: isRecent,
+      ...(isRecent
+        ? { track: { name: latestScrobble.track, artist: latestScrobble.artist, album: latestScrobble.album, image: latestScrobble.image } }
+        : { lastPlayed: { name: latestScrobble.track, artist: latestScrobble.artist, album: latestScrobble.album, image: latestScrobble.image } }),
+    };
+  }
+
   return NextResponse.json({
     user: {
       id: targetUser.id,
@@ -85,6 +103,7 @@ export async function GET(
     },
     friendshipStatus,
     friendCount,
+    activity,
     playlists,
   });
 }
