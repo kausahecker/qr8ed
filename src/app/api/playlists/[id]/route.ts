@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-helpers";
-import { getClientToken, getEmbedToken, getPlaylistFromEmbed, fetchItunesArt } from "@/lib/spotify-public";
+import { getClientToken, getPlaylistFromEmbed, fetchItunesArt } from "@/lib/spotify-public";
 
 type SpotifyTrack = {
   id: string;
@@ -35,7 +35,7 @@ function extractSpotifyTracks(items: Array<Record<string, unknown>>): SpotifyTra
 
 async function fetchAllSpotifyTracks(token: string, spotifyId: string): Promise<{ tracks: SpotifyTrack[]; total: number } | null> {
   const firstRes = await fetch(
-    `https://api.spotify.com/v1/playlists/${spotifyId}/tracks?offset=0&limit=100`,
+    `https://api.spotify.com/v1/playlists/${spotifyId}/items?offset=0&limit=100`,
     { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }
   );
   if (!firstRes.ok) return null;
@@ -50,7 +50,7 @@ async function fetchAllSpotifyTracks(token: string, spotifyId: string): Promise<
     const results = await Promise.all(
       pages.map(async (off) => {
         const res = await fetch(
-          `https://api.spotify.com/v1/playlists/${spotifyId}/tracks?offset=${off}&limit=100`,
+          `https://api.spotify.com/v1/playlists/${spotifyId}/items?offset=${off}&limit=100`,
           { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }
         );
         if (!res.ok) return [];
@@ -69,25 +69,19 @@ async function syncSpotifyPlaylist(
   spotifyId: string,
   existingItems: Array<{ id: string; spotifyId: string | null; trackName: string; artist: string }>
 ): Promise<SpotifyTrack[] | null> {
-  let tracksToken: string;
-  let metaToken: string;
+  let token: string;
   try {
-    tracksToken = await getEmbedToken();
+    token = await getClientToken();
   } catch {
-    try { tracksToken = await getClientToken(); } catch { return null; }
-  }
-  try {
-    metaToken = await getClientToken();
-  } catch {
-    metaToken = tracksToken;
+    return null;
   }
 
   const [metaRes, tracksResult] = await Promise.all([
     fetch(`https://api.spotify.com/v1/playlists/${spotifyId}?fields=name,description,images,snapshot_id`, {
-      headers: { Authorization: `Bearer ${metaToken}` },
+      headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     }),
-    fetchAllSpotifyTracks(tracksToken, spotifyId),
+    fetchAllSpotifyTracks(token, spotifyId),
   ]);
 
   if (!tracksResult) return null;

@@ -29,29 +29,6 @@ export async function getClientToken(): Promise<string> {
   return cachedToken.token;
 }
 
-let cachedEmbedToken: { token: string; expiresAt: number } | null = null;
-
-export async function getEmbedToken(): Promise<string> {
-  if (cachedEmbedToken && Date.now() < cachedEmbedToken.expiresAt) {
-    return cachedEmbedToken.token;
-  }
-
-  const res = await fetch("https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M", {
-    headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error(`Embed page fetch failed: ${res.status}`);
-
-  const html = await res.text();
-  const tokenMatch = html.match(/"accessToken":"([^"]+)"/);
-  if (!tokenMatch) throw new Error("No access token in embed page");
-
-  cachedEmbedToken = {
-    token: tokenMatch[1],
-    expiresAt: Date.now() + 55 * 60 * 1000,
-  };
-  return cachedEmbedToken.token;
-}
 
 export async function searchPublic(query: string, type: string = "track") {
   const token = await getClientToken();

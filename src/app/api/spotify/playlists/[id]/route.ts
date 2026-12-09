@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getClientToken, getEmbedToken, getPlaylistFromEmbed, getTracksInfo, fetchItunesArt } from "@/lib/spotify-public";
+import { getClientToken, getPlaylistFromEmbed, getTracksInfo, fetchItunesArt } from "@/lib/spotify-public";
 
 type Track = {
   id: string;
@@ -51,9 +51,9 @@ async function backfillMissingArt(tracks: Track[]): Promise<Track[]> {
   return tracks.map((t) => (t.image ? t : { ...t, image: imageMap.get(t.id) }));
 }
 
-async function fetchAllTracks(token: string, id: string): Promise<{ tracks: Track[]; total: number } | null> {
+async function fetchAllItems(token: string, id: string): Promise<{ tracks: Track[]; total: number } | null> {
   const firstRes = await fetch(
-    `https://api.spotify.com/v1/playlists/${id}/tracks?offset=0&limit=100`,
+    `https://api.spotify.com/v1/playlists/${id}/items?offset=0&limit=100`,
     { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }
   );
   if (!firstRes.ok) return null;
@@ -69,7 +69,7 @@ async function fetchAllTracks(token: string, id: string): Promise<{ tracks: Trac
     const results = await Promise.all(
       pages.map(async (off) => {
         const res = await fetch(
-          `https://api.spotify.com/v1/playlists/${id}/tracks?offset=${off}&limit=100`,
+          `https://api.spotify.com/v1/playlists/${id}/items?offset=${off}&limit=100`,
           { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }
         );
         if (!res.ok) return [];
@@ -84,34 +84,22 @@ async function fetchAllTracks(token: string, id: string): Promise<{ tracks: Trac
   return { tracks: extractTracks(allItems), total };
 }
 
-async function getTracksToken(): Promise<{ token: string; source: string }> {
-  try {
-    const token = await getEmbedToken();
-    return { token, source: "embed" };
-  } catch {
-    const token = await getClientToken();
-    return { token, source: "client" };
-  }
-}
-
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const token = await getClientToken();
   const { id } = await params;
   const { searchParams } = new URL(request.url);
   const offset = Math.max(0, parseInt(searchParams.get("offset") ?? "0", 10) || 0);
-  const debug = searchParams.get("debug") === "1";
-
-  const { token: tracksToken, source: tokenSource } = await getTracksToken();
 
   if (offset > 0) {
     const limit = Math.min(100, Math.max(1, parseInt(searchParams.get("limit") ?? "50", 10) || 50));
     const tracksRes = await fetch(
-      `https://api.spotify.com/v1/playlists/${id}/tracks?offset=${offset}&limit=${limit}`,
-      { headers: { Authorization: `Bearer ${tracksToken}` }, cache: "no-store" }
+      `https://api.spotify.com/v1/playlists/${id}/items?offset=${offset}&limit=${limit}`,
+      { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }
     );
-    if (!tracksRes.ok) return NextResponse.json({ tracks: [], total: 0, ...(debug && { _debug: { tokenSource, tracksStatus: tracksRes.status } }) });
+    if (!tracksRes.ok) return NextResponse.json({ tracks: [], total: 0 });
     const tracksData = await tracksRes.json() as { total: number; items: Array<Record<string, unknown>> };
     const extracted = extractTracks(tracksData.items ?? []);
     const filled = await backfillMissingArt(extracted);
@@ -119,19 +107,17 @@ export async function GET(
   }
 
   // First request (offset=0): fetch playlist metadata + ALL tracks
-  const metaToken = await getClientToken();
   const [playlistRes, allTracksResult] = await Promise.all([
     fetch(`https://api.spotify.com/v1/playlists/${id}`, {
-      headers: { Authorization: `Bearer ${metaToken}` },
+      headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     }),
-    fetchAllTracks(tracksToken, id),
+    fetchAllItems(token, id),
   ]);
 
   const tracksAvailable = allTracksResult !== null && allTracksResult.tracks.length > 0;
   const allTracks = allTracksResult?.tracks ?? [];
   const total = allTracksResult?.total ?? 0;
-  const debugInfo = debug ? { tokenSource, tracksApiTotal: allTracksResult?.total ?? "null", tracksExtracted: allTracks.length, playlistMetaStatus: playlistRes.status } : undefined;
 
   if (!playlistRes.ok && playlistRes.status !== 403 && !tracksAvailable) {
     const embedData = await getPlaylistFromEmbed(id);
@@ -215,14 +201,13 @@ export async function GET(
         tracks: embedTracks,
         total: embedTracks.length,
         tracksAvailable: true,
-        ...(debugInfo && { _debug: { ...debugInfo, fallback: "embed_no_api_tracks" } }),
       });
     }
   }
 
   if (!p && !tracksAvailable) {
     return NextResponse.json(
-      { error: "Failed to fetch playlist", ...(debugInfo && { _debug: debugInfo }) },
+      { error: "Failed to fetch playlist" },
       { status: 404 }
     );
   }
@@ -246,6 +231,5 @@ export async function GET(
     tracks: filled,
     total,
     tracksAvailable,
-    ...(debugInfo && { _debug: debugInfo }),
   });
 }
