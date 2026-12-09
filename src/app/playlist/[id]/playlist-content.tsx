@@ -626,10 +626,10 @@ export default function PlaylistContent() {
               <span className="w-8 text-center">#</span>
               <span className="w-10" />
               <span className="flex-1">Title</span>
-              <span className="hidden sm:block w-40 truncate">Album</span>
-              <span className="w-12 text-right">
+              {tracks.some((t) => t.album) && <span className="hidden sm:block w-40 truncate">Album</span>}
+              {tracks.some((t) => t.duration_ms > 0) && <span className="w-12 text-right">
                 <Clock className="inline h-3.5 w-3.5" />
-              </span>
+              </span>}
               {isCustomResolved && <span className="w-8" />}
             </div>
 
@@ -648,11 +648,11 @@ export default function PlaylistContent() {
                   <Link href={`/track/${slugify(`${track.artists.split(",")[0].trim()}-${track.name}`)}?track=${encodeURIComponent(track.name)}&artist=${encodeURIComponent(track.artists.split(",")[0].trim())}${track.album ? `&album=${encodeURIComponent(track.album)}` : ""}`} className="truncate text-sm font-medium group-hover:text-accent transition-colors block">{track.name}</Link>
                   <Link href={`/artist/${slugify(track.artists.split(",")[0].trim())}?name=${encodeURIComponent(track.artists.split(",")[0].trim())}`} className="truncate text-xs text-muted hover:text-accent transition-colors block">{track.artists}</Link>
                 </div>
-                {track.album ? (
+                {tracks.some((t) => t.album) && (track.album ? (
                   <Link href={`/album/${slugify(`${track.artists.split(",")[0].trim()}-${track.album}`)}?album=${encodeURIComponent(track.album)}&artist=${encodeURIComponent(track.artists.split(",")[0].trim())}`} className="hidden sm:block w-40 truncate text-xs text-muted hover:text-accent transition-colors">{track.album}</Link>
                 ) : (
-                  <span className="hidden sm:block w-40 truncate text-xs text-muted">{track.album}</span>
-                )}
+                  <span className="hidden sm:block w-40 truncate text-xs text-muted" />
+                ))}
                 {track.duration_ms > 0 && <span className="w-12 text-right text-xs font-mono text-muted tabular-nums">{formatDuration(track.duration_ms)}</span>}
                 {isCustomResolved && (
                   <button
