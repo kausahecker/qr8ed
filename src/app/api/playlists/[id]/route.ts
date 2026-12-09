@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-helpers";
-import { getClientToken, getPlaylistFromEmbed, fetchItunesArt } from "@/lib/spotify-public";
+import { getClientToken, getEmbedToken, getPlaylistFromEmbed, fetchItunesArt } from "@/lib/spotify-public";
 
 type SpotifyTrack = {
   id: string;
@@ -69,19 +69,25 @@ async function syncSpotifyPlaylist(
   spotifyId: string,
   existingItems: Array<{ id: string; spotifyId: string | null; trackName: string; artist: string }>
 ): Promise<SpotifyTrack[] | null> {
-  let token: string;
+  let tracksToken: string;
+  let metaToken: string;
   try {
-    token = await getClientToken();
+    tracksToken = await getEmbedToken();
   } catch {
-    return null;
+    try { tracksToken = await getClientToken(); } catch { return null; }
+  }
+  try {
+    metaToken = await getClientToken();
+  } catch {
+    metaToken = tracksToken;
   }
 
   const [metaRes, tracksResult] = await Promise.all([
     fetch(`https://api.spotify.com/v1/playlists/${spotifyId}?fields=name,description,images,snapshot_id`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${metaToken}` },
       cache: "no-store",
     }),
-    fetchAllSpotifyTracks(token, spotifyId),
+    fetchAllSpotifyTracks(tracksToken, spotifyId),
   ]);
 
   if (!tracksResult) return null;

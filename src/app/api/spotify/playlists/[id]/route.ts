@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getClientToken, getPlaylistFromEmbed, getTracksInfo, fetchItunesArt } from "@/lib/spotify-public";
+import { getClientToken, getEmbedToken, getPlaylistFromEmbed, getTracksInfo, fetchItunesArt } from "@/lib/spotify-public";
 
 type Track = {
   id: string;
@@ -13,24 +13,25 @@ type Track = {
 };
 
 function extractTracks(items: Array<Record<string, unknown>>): Track[] {
-  return items
-    .filter((item) => item.track || item.item)
-    .map((item) => {
-      const t = (item.track ?? item.item) as Record<string, unknown>;
-      const artists = t.artists as Array<{ name: string }> | undefined;
-      const album = t.album as { name: string; images: Array<{ url: string }> } | undefined;
-      const urls = t.external_urls as { spotify: string } | undefined;
-      return {
-        id: t.id as string,
-        name: t.name as string,
-        artists: artists?.map((a) => a.name).join(", ") ?? "",
-        album: album?.name ?? "",
-        image: album?.images?.[album.images.length > 1 ? 1 : 0]?.url,
-        duration_ms: (t.duration_ms as number) ?? 0,
-        url: urls?.spotify,
-        added_at: (item.added_at as string) ?? "",
-      };
+  const results: Track[] = [];
+  for (const item of items) {
+    const t = (item.track ?? item.item) as Record<string, unknown> | undefined;
+    if (!t || !t.id) continue;
+    const artists = t.artists as Array<{ name: string }> | undefined;
+    const album = t.album as { name: string; images: Array<{ url: string }> } | undefined;
+    const urls = t.external_urls as { spotify: string } | undefined;
+    results.push({
+      id: t.id as string,
+      name: t.name as string,
+      artists: artists?.map((a) => a.name).join(", ") ?? "",
+      album: album?.name ?? "",
+      image: album?.images?.[album.images.length > 1 ? 1 : 0]?.url,
+      duration_ms: (t.duration_ms as number) ?? 0,
+      url: urls?.spotify,
+      added_at: (item.added_at as string) ?? "",
     });
+  }
+  return results;
 }
 
 async function backfillMissingArt(tracks: Track[]): Promise<Track[]> {
@@ -50,12 +51,12 @@ async function backfillMissingArt(tracks: Track[]): Promise<Track[]> {
   return tracks.map((t) => (t.image ? t : { ...t, image: imageMap.get(t.id) }));
 }
 
-async function fetchAllTracks(token: string, id: string): Promise<{ tracks: Track[]; total: number }> {
+async function fetchAllTracks(token: string, id: string): Promise<{ tracks: Track[]; total: number } | null> {
   const firstRes = await fetch(
     `https://api.spotify.com/v1/playlists/${id}/tracks?offset=0&limit=100`,
     { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }
   );
-  if (!firstRes.ok) return { tracks: [], total: 0 };
+  if (!firstRes.ok) return null;
 
   const firstData = await firstRes.json() as { total: number; items: Array<Record<string, unknown>> };
   const total = firstData.total;
@@ -83,21 +84,30 @@ async function fetchAllTracks(token: string, id: string): Promise<{ tracks: Trac
   return { tracks: extractTracks(allItems), total };
 }
 
+async function getTracksToken(): Promise<string> {
+  // client_credentials can't access /tracks — use embed token
+  try {
+    return await getEmbedToken();
+  } catch {
+    return await getClientToken();
+  }
+}
+
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const token = await getClientToken();
   const { id } = await params;
   const { searchParams } = new URL(request.url);
   const offset = Math.max(0, parseInt(searchParams.get("offset") ?? "0", 10) || 0);
 
+  const tracksToken = await getTracksToken();
+
   if (offset > 0) {
-    // Legacy pagination path — fetch a single page
     const limit = Math.min(100, Math.max(1, parseInt(searchParams.get("limit") ?? "50", 10) || 50));
     const tracksRes = await fetch(
       `https://api.spotify.com/v1/playlists/${id}/tracks?offset=${offset}&limit=${limit}`,
-      { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }
+      { headers: { Authorization: `Bearer ${tracksToken}` }, cache: "no-store" }
     );
     if (!tracksRes.ok) return NextResponse.json({ tracks: [], total: 0 });
     const tracksData = await tracksRes.json() as { total: number; items: Array<Record<string, unknown>> };
@@ -107,18 +117,20 @@ export async function GET(
   }
 
   // First request (offset=0): fetch playlist metadata + ALL tracks
+  const metaToken = await getClientToken();
   const [playlistRes, allTracksResult] = await Promise.all([
     fetch(`https://api.spotify.com/v1/playlists/${id}`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${metaToken}` },
       cache: "no-store",
     }),
-    fetchAllTracks(token, id),
+    fetchAllTracks(tracksToken, id),
   ]);
 
-  const { tracks: allTracks, total } = allTracksResult;
-  const tracksAvailable = allTracks.length > 0;
+  const tracksAvailable = allTracksResult !== null && allTracksResult.tracks.length > 0;
+  const allTracks = allTracksResult?.tracks ?? [];
+  const total = allTracksResult?.total ?? 0;
 
-  if (!playlistRes.ok && playlistRes.status !== 403) {
+  if (!playlistRes.ok && playlistRes.status !== 403 && !tracksAvailable) {
     const embedData = await getPlaylistFromEmbed(id);
     if (embedData) {
       const trackMeta = await getTracksInfo(
@@ -204,27 +216,27 @@ export async function GET(
     }
   }
 
-  if (!p) {
+  if (!p && !tracksAvailable) {
     return NextResponse.json(
       { error: "Failed to fetch playlist" },
       { status: 404 }
     );
   }
 
-  const images = p.images as Array<{ url: string }> | undefined;
-  const owner = p.owner as { display_name: string } | undefined;
-  const urls = p.external_urls as { spotify: string } | undefined;
-  const followers = p.followers as { total: number } | undefined;
+  const images = p?.images as Array<{ url: string }> | undefined;
+  const owner = p?.owner as { display_name: string } | undefined;
+  const urls = p?.external_urls as { spotify: string } | undefined;
+  const followers = p?.followers as { total: number } | undefined;
 
   const filled = await backfillMissingArt(allTracks);
   return NextResponse.json({
     playlist: {
-      id: p.id,
-      name: p.name,
-      description: p.description,
+      id: p?.id ?? id,
+      name: p?.name ?? "",
+      description: p?.description ?? "",
       image: images?.[0]?.url,
       owner: owner?.display_name ?? "",
-      url: urls?.spotify,
+      url: urls?.spotify ?? `https://open.spotify.com/playlist/${id}`,
       followers: followers?.total ?? 0,
     },
     tracks: filled,
