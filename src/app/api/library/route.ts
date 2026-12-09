@@ -54,6 +54,7 @@ export async function GET() {
   });
 
   return NextResponse.json({
+    userName: user.name ?? "",
     playlists: playlists.map((p) => ({
       id: p.id,
       spotifyId: p.spotifyId,
