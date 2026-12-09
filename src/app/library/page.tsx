@@ -35,8 +35,10 @@ function detectImportSource(input: string): { source: "spotify" | "youtube" | nu
 
 type ModalMode = null | "choose" | "import" | "create";
 
-function isOwnPlaylist(p: SavedPlaylist): boolean {
-  return p.source === "custom";
+function isOwnPlaylist(p: SavedPlaylist, userName: string): boolean {
+  if (p.source === "custom") return true;
+  if (p.source === "friend") return false;
+  return p.owner.toLowerCase() === userName.toLowerCase();
 }
 
 function PlaylistCard({ p, onRemove, isMine }: { p: SavedPlaylist; onRemove: (id: string) => void; isMine: boolean }) {
@@ -131,6 +133,7 @@ function slugify(text: string): string {
 
 export default function LibraryPage() {
   const [playlists, setPlaylists] = useState<SavedPlaylist[]>([]);
+  const [userName, setUserName] = useState("");
   const [savedItems, setSavedItems] = useState<SavedItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState<ModalMode>(null);
@@ -151,14 +154,15 @@ export default function LibraryPage() {
     ])
       .then(([libData, savedData]) => {
         setPlaylists(libData.playlists ?? []);
+        setUserName(libData.userName ?? "");
         setSavedItems(savedData.items ?? []);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 
-  const myPlaylists = playlists.filter((p) => isOwnPlaylist(p));
-  const savedPlaylists = playlists.filter((p) => !isOwnPlaylist(p));
+  const myPlaylists = playlists.filter((p) => isOwnPlaylist(p, userName));
+  const savedPlaylists = playlists.filter((p) => !isOwnPlaylist(p, userName));
 
   const savedTracks = savedItems.filter((i) => i.type === "track");
   const savedArtists = savedItems.filter((i) => i.type === "artist");
