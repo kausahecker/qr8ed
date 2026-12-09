@@ -586,7 +586,7 @@ function TrackContent() {
           )}
 
           {/* === AUDIO FEATURES === */}
-          {audioFeatures && (audioFeatures.bpm || audioFeatures.musicalKey != null || audioFeatures.energy != null) && (
+          {audioFeatures && (audioFeatures.bpm || audioFeatures.musicalKey != null) && (
             <div className="mt-12">
               <div className="flex items-center gap-3 mb-4">
                 <div className="h-px flex-1 bg-border" />
@@ -597,8 +597,7 @@ function TrackContent() {
                 <div className="h-px flex-1 bg-border" />
               </div>
               <div className="rounded-2xl bg-surface ring-1 ring-border p-6">
-                {/* Top row: BPM, Key, ISRC */}
-                <div className="flex flex-wrap gap-6 mb-6">
+                <div className="flex flex-wrap gap-6">
                   {audioFeatures.bpm != null && (
                     <div>
                       <p className="text-[10px] font-semibold text-muted uppercase tracking-[0.2em] mb-1">BPM</p>
@@ -621,35 +620,6 @@ function TrackContent() {
                       <p className="text-[10px] font-semibold text-muted uppercase tracking-[0.2em] mb-1">ISRC</p>
                       <p className="text-sm font-mono text-muted-foreground tracking-wider">{audioFeatures.isrc}</p>
                     </div>
-                  )}
-                  {audioFeatures.loudness != null && (
-                    <div>
-                      <p className="text-[10px] font-semibold text-muted uppercase tracking-[0.2em] mb-1">Loudness</p>
-                      <p className="text-sm font-mono text-muted-foreground">{audioFeatures.loudness.toFixed(1)} dB</p>
-                    </div>
-                  )}
-                </div>
-                {/* Gauges: Energy, Danceability, Valence */}
-                <div className="grid grid-cols-3 gap-4">
-                  {[
-                    { label: "Energy", value: audioFeatures.energy, color: "#ef4444" },
-                    { label: "Danceability", value: audioFeatures.danceability, color: "#8b5cf6" },
-                    { label: "Mood", value: audioFeatures.valence, color: "#f59e0b" },
-                  ].map(({ label, value, color }) =>
-                    value != null ? (
-                      <div key={label}>
-                        <div className="flex items-center justify-between mb-1.5">
-                          <p className="text-[10px] font-semibold text-muted uppercase tracking-[0.15em]">{label}</p>
-                          <p className="text-xs font-mono tabular-nums text-muted-foreground">{Math.round(value * 100)}%</p>
-                        </div>
-                        <div className="h-2 rounded-full bg-white/[0.06] overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all duration-700"
-                            style={{ width: `${value * 100}%`, backgroundColor: color }}
-                          />
-                        </div>
-                      </div>
-                    ) : null
                   )}
                 </div>
               </div>
