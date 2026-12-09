@@ -7,6 +7,7 @@ import AppShell from "@/components/app-shell";
 import ExternalLinksBar, { buildExternalLinks } from "@/components/external-links";
 import { useImageColors } from "@/lib/use-image-color";
 import { Disc } from "lucide-react";
+import SaveButton from "@/components/save-button";
 
 type ArtistData = {
   id: string;
@@ -136,7 +137,16 @@ function ArtistContent() {
                   ))}
                 </div>
               )}
-              <ExternalLinksBar links={externalLinks} className="mt-4" />
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <SaveButton
+                  type="artist"
+                  entityId={artist.id}
+                  name={artist.name}
+                  image={artist.image ?? undefined}
+                  slug={artist.slug}
+                />
+              </div>
+              <ExternalLinksBar links={externalLinks} className="mt-3" />
             </div>
           </div>
 

@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Disc, Music, Play, Pause } from "lucide-react";
+import SaveButton from "@/components/save-button";
 import AppShell from "@/components/app-shell";
 import ExternalLinksBar, { buildExternalLinks } from "@/components/external-links";
 import { useImageColors } from "@/lib/use-image-color";
@@ -214,8 +215,18 @@ function AlbumContent() {
                 <span>{trackCount} track{trackCount !== 1 && "s"}</span>
               </div>
 
-              {/* External links */}
-              <ExternalLinksBar links={externalLinks} className="mt-5" />
+              {/* Save + External links */}
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <SaveButton
+                  type="album"
+                  entityId={album.id}
+                  name={album.name}
+                  artist={album.artist.name}
+                  image={album.image ?? undefined}
+                  slug={album.slug}
+                />
+              </div>
+              <ExternalLinksBar links={externalLinks} className="mt-3" />
             </div>
           </div>
 

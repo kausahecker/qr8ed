@@ -20,6 +20,7 @@ model User {
   receivedRequests  Friendship[]      @relation("FriendshipReceiver")
   sentRequests      Friendship[]      @relation("FriendshipSender")
   playlists         Playlist[]
+  savedItems        SavedItem[]
   scrobbles         Scrobble[]
   bluetoothDevices  BluetoothDevice[]
   conversations     ConversationMember[]
@@ -195,6 +196,22 @@ model Track {
 
   @@index([artistId])
   @@index([albumId])
+}
+
+model SavedItem {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String   // "track", "artist", "album"
+  entityId  String
+  name      String
+  artist    String?
+  image     String?
+  slug      String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type, entityId])
+  @@index([userId, type])
 }
 
 model BluetoothDevice {

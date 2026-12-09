@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, Music, X, ChevronLeft, User, Users } from "lucide-react";
+import { Plus, Music, X, ChevronLeft, User, Users, Heart, Disc, Mic2 } from "lucide-react";
 import AppShell from "@/components/app-shell";
 
 type SavedPlaylist = { id: string; spotifyId?: string; youtubeId?: string; source?: string; name: string; image?: string; tracks: number; owner: string };
+type SavedItem = { id: string; type: string; entityId: string; name: string; artist?: string; image?: string; slug: string };
+type LibraryTab = "playlists" | "tracks" | "artists" | "albums";
 
 function extractSpotifyPlaylistId(input: string): string | null {
   const trimmed = input.trim();
@@ -123,10 +125,16 @@ function PlaylistSection({ title, icon, playlists, onRemove, isMine, count }: {
   );
 }
 
+function slugify(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 200);
+}
+
 export default function LibraryPage() {
   const [playlists, setPlaylists] = useState<SavedPlaylist[]>([]);
+  const [savedItems, setSavedItems] = useState<SavedItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState<ModalMode>(null);
+  const [tab, setTab] = useState<LibraryTab>("playlists");
 
   const [importUrl, setImportUrl] = useState("");
   const [importing, setImporting] = useState(false);
@@ -137,15 +145,33 @@ export default function LibraryPage() {
   const [createError, setCreateError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/library", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d) => setPlaylists(d.playlists ?? []))
+    Promise.all([
+      fetch("/api/library", { cache: "no-store" }).then((r) => r.json()),
+      fetch("/api/library/saved", { cache: "no-store" }).then((r) => r.json()),
+    ])
+      .then(([libData, savedData]) => {
+        setPlaylists(libData.playlists ?? []);
+        setSavedItems(savedData.items ?? []);
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 
   const myPlaylists = playlists.filter((p) => isOwnPlaylist(p));
   const savedPlaylists = playlists.filter((p) => !isOwnPlaylist(p));
+
+  const savedTracks = savedItems.filter((i) => i.type === "track");
+  const savedArtists = savedItems.filter((i) => i.type === "artist");
+  const savedAlbums = savedItems.filter((i) => i.type === "album");
+
+  const handleRemoveSaved = async (item: SavedItem) => {
+    setSavedItems((prev) => prev.filter((i) => i.id !== item.id));
+    await fetch("/api/library/saved", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: item.type, entityId: item.entityId }),
+    });
+  };
 
   const closeModal = () => {
     setModal(null);
@@ -256,49 +282,180 @@ export default function LibraryPage() {
     });
   };
 
+  const tabs: { key: LibraryTab; label: string; icon: React.ReactNode; count: number }[] = [
+    { key: "playlists", label: "Playlists", icon: <Music className="h-3.5 w-3.5" />, count: playlists.length },
+    { key: "tracks", label: "Tracks", icon: <Heart className="h-3.5 w-3.5" />, count: savedTracks.length },
+    { key: "artists", label: "Artists", icon: <Mic2 className="h-3.5 w-3.5" />, count: savedArtists.length },
+    { key: "albums", label: "Albums", icon: <Disc className="h-3.5 w-3.5" />, count: savedAlbums.length },
+  ];
+
   return (
     <AppShell>
       <div className="p-5 sm:p-8">
-        <div className="mb-8 flex items-center justify-between">
+        <div className="mb-6 flex items-center justify-between">
           <h2 className="text-xl font-bold tracking-tight">Library</h2>
-          <button
-            onClick={() => setModal("choose")}
-            className="flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white shadow-sm transition-all hover:bg-accent-hover active:scale-[0.98]"
-          >
-            <Plus className="h-4 w-4" />
-            Add Playlist
-          </button>
+          {tab === "playlists" && (
+            <button
+              onClick={() => setModal("choose")}
+              className="flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white shadow-sm transition-all hover:bg-accent-hover active:scale-[0.98]"
+            >
+              <Plus className="h-4 w-4" />
+              Add Playlist
+            </button>
+          )}
+        </div>
+
+        {/* Tabs */}
+        <div className="mb-8 flex gap-1 rounded-xl bg-white/[0.04] p-1 ring-1 ring-white/[0.06]">
+          {tabs.map((t) => (
+            <button
+              key={t.key}
+              onClick={() => setTab(t.key)}
+              className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
+                tab === t.key
+                  ? "bg-accent text-white shadow-sm"
+                  : "text-muted-foreground hover:text-foreground hover:bg-white/[0.04]"
+              }`}
+            >
+              {t.icon}
+              <span className="hidden sm:inline">{t.label}</span>
+              {t.count > 0 && <span className={`text-xs ${tab === t.key ? "text-white/70" : "text-muted"}`}>{t.count}</span>}
+            </button>
+          ))}
         </div>
 
         {loading ? (
           <div className="flex justify-center py-20">
             <div className="h-7 w-7 animate-spin rounded-full border-2 border-muted border-t-accent" />
           </div>
-        ) : playlists.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 text-muted">
-            <Music className="h-14 w-14 mb-4 opacity-40" />
-            <p className="text-sm font-medium">No playlists yet</p>
-            <p className="text-xs mt-1 text-muted-foreground">Hit &quot;Add Playlist&quot; to get started</p>
-          </div>
+        ) : tab === "playlists" ? (
+          playlists.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-20 text-muted">
+              <Music className="h-14 w-14 mb-4 opacity-40" />
+              <p className="text-sm font-medium">No playlists yet</p>
+              <p className="text-xs mt-1 text-muted-foreground">Hit &quot;Add Playlist&quot; to get started</p>
+            </div>
+          ) : (
+            <>
+              <PlaylistSection
+                title="My Playlists"
+                icon={<User className="h-3.5 w-3.5" />}
+                playlists={myPlaylists}
+                onRemove={handleRemove}
+                isMine={true}
+                count={myPlaylists.length}
+              />
+              <PlaylistSection
+                title="Saved Playlists"
+                icon={<Users className="h-3.5 w-3.5" />}
+                playlists={savedPlaylists}
+                onRemove={handleRemove}
+                isMine={false}
+                count={savedPlaylists.length}
+              />
+            </>
+          )
+        ) : tab === "tracks" ? (
+          savedTracks.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-20 text-muted">
+              <Heart className="h-14 w-14 mb-4 opacity-40" />
+              <p className="text-sm font-medium">No saved tracks</p>
+              <p className="text-xs mt-1 text-muted-foreground">Save tracks from their pages to see them here</p>
+            </div>
+          ) : (
+            <div className="space-y-1">
+              {savedTracks.map((item) => (
+                <div key={item.id} className="group flex items-center gap-3 rounded-lg px-3 py-2.5 transition-all hover:bg-accent/[0.04]">
+                  <Link href={`/track/${item.slug}?track=${encodeURIComponent(item.name)}&artist=${encodeURIComponent(item.artist ?? "")}`} className="flex items-center gap-3 min-w-0 flex-1">
+                    {item.image ? (
+                      <img src={item.image} alt="" className="h-10 w-10 rounded-lg shrink-0 object-cover ring-1 ring-white/[0.06] shadow-md" />
+                    ) : (
+                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface shrink-0 ring-1 ring-white/[0.06]">
+                        <Music className="h-4 w-4 text-muted" />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium group-hover:text-accent transition-colors">{item.name}</p>
+                      {item.artist && <p className="truncate text-xs text-muted">{item.artist}</p>}
+                    </div>
+                  </Link>
+                  <button
+                    onClick={() => handleRemoveSaved(item)}
+                    className="shrink-0 rounded-full p-1.5 text-muted opacity-0 group-hover:opacity-100 transition-all hover:text-red-400 hover:bg-red-400/10"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )
+        ) : tab === "artists" ? (
+          savedArtists.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-20 text-muted">
+              <Mic2 className="h-14 w-14 mb-4 opacity-40" />
+              <p className="text-sm font-medium">No saved artists</p>
+              <p className="text-xs mt-1 text-muted-foreground">Save artists from their pages to see them here</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+              {savedArtists.map((item) => (
+                <div key={item.id} className="group relative text-center">
+                  <Link href={`/artist/${item.slug}?name=${encodeURIComponent(item.name)}`}>
+                    <div className="relative mx-auto aspect-square overflow-hidden rounded-full bg-surface ring-1 ring-border transition-all group-hover:ring-accent/30 group-hover:shadow-lg group-hover:shadow-accent/5">
+                      {item.image ? (
+                        <img src={item.image} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-muted">
+                          <Mic2 className="h-10 w-10 opacity-40" />
+                        </div>
+                      )}
+                    </div>
+                    <p className="mt-2.5 truncate text-sm font-medium transition-colors group-hover:text-accent">{item.name}</p>
+                  </Link>
+                  <button
+                    onClick={() => handleRemoveSaved(item)}
+                    className="absolute top-1.5 right-1.5 rounded-full bg-black/70 backdrop-blur-sm p-1.5 text-white opacity-0 transition-all group-hover:opacity-100 hover:bg-destructive"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )
         ) : (
-          <>
-            <PlaylistSection
-              title="My Playlists"
-              icon={<User className="h-3.5 w-3.5" />}
-              playlists={myPlaylists}
-              onRemove={handleRemove}
-              isMine={true}
-              count={myPlaylists.length}
-            />
-            <PlaylistSection
-              title="Saved Playlists"
-              icon={<Users className="h-3.5 w-3.5" />}
-              playlists={savedPlaylists}
-              onRemove={handleRemove}
-              isMine={false}
-              count={savedPlaylists.length}
-            />
-          </>
+          savedAlbums.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-20 text-muted">
+              <Disc className="h-14 w-14 mb-4 opacity-40" />
+              <p className="text-sm font-medium">No saved albums</p>
+              <p className="text-xs mt-1 text-muted-foreground">Save albums from their pages to see them here</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+              {savedAlbums.map((item) => (
+                <div key={item.id} className="group relative">
+                  <Link href={`/album/${item.slug}?album=${encodeURIComponent(item.name)}&artist=${encodeURIComponent(item.artist ?? "")}`}>
+                    <div className="relative aspect-square overflow-hidden rounded-xl bg-surface ring-1 ring-border transition-all group-hover:ring-accent/30 group-hover:shadow-lg group-hover:shadow-accent/5">
+                      {item.image ? (
+                        <img src={item.image} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-muted">
+                          <Disc className="h-10 w-10 opacity-40" />
+                        </div>
+                      )}
+                    </div>
+                    <p className="mt-2.5 truncate text-sm font-medium transition-colors group-hover:text-accent">{item.name}</p>
+                    {item.artist && <p className="truncate text-xs text-muted">{item.artist}</p>}
+                  </Link>
+                  <button
+                    onClick={() => handleRemoveSaved(item)}
+                    className="absolute top-1.5 right-1.5 rounded-full bg-black/70 backdrop-blur-sm p-1.5 text-white opacity-0 transition-all group-hover:opacity-100 hover:bg-destructive"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )
         )}
       </div>
 

@@ -7,6 +7,7 @@ import AppShell from "@/components/app-shell";
 import ExternalLinksBar, { buildExternalLinks } from "@/components/external-links";
 import { useImageColors } from "@/lib/use-image-color";
 import { Music, Play, Pause, ExternalLink, Disc3, GitBranch, FileText, ListPlus, Check, Plus, X, Loader2, AlertCircle } from "lucide-react";
+import SaveButton from "@/components/save-button";
 
 function YoutubeIcon({ className }: { className?: string }) {
   return (
@@ -501,8 +502,18 @@ function TrackContent() {
                 </button>
               )}
 
-              {/* Add to playlist + External links */}
+              {/* Save + Add to playlist + External links */}
               <div className="mt-6 flex flex-wrap items-center gap-3">
+                {track && (
+                  <SaveButton
+                    type="track"
+                    entityId={track.id}
+                    name={track.name}
+                    artist={track.artist.name}
+                    image={track.image ?? undefined}
+                    slug={track.slug}
+                  />
+                )}
                 <button
                   onClick={openPlaylistPicker}
                   className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium ring-1 ring-border text-muted-foreground hover:text-foreground hover:bg-white/[0.04] transition-all"
