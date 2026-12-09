@@ -111,13 +111,11 @@ export default function NowPlayingSidebar() {
       .catch(() => {});
   }, []);
 
-  // Skip activity polling when SSE is actively providing state (prevents flickering)
   useEffect(() => {
-    if (!isDesktop && sseState?.track) return;
     fetchActivity();
     const interval = setInterval(fetchActivity, 10000);
     return () => clearInterval(interval);
-  }, [fetchActivity, isDesktop, sseState?.track]);
+  }, [fetchActivity]);
 
   // Desktop: poll SMTC status for rich media info + push to server for web sync
   useEffect(() => {
@@ -331,37 +329,49 @@ export default function NowPlayingSidebar() {
   }, [isMuted, volume, prevVolume, sendCommand]);
 
   // Merge desktop + server + remote sessions
+  // On web with active SSE, use SSE as primary source to avoid flicker from competing data
+  const remoteSrc = !isDesktop ? (sseState ?? remoteState) : null;
+  const hasRemote = !!remoteSrc?.track;
+
   const desktopKeys = new Set(desktopSessions.map((s) => `${s.track}|${s.artist}|${s.app}`));
   const serverOnly = playing.filter((s) => !desktopKeys.has(`${s.track}|${s.artist}|${s.app ?? ""}`));
   const serverByKey = new Map(playing.map((s) => [`${s.track}|${s.artist}`, s]));
 
-  const allSessions = [
-    ...desktopSessions.map((s) => {
+  const allSessions: { track: string; artist: string; album: string | null; image: string | null; app: string | null; device: string | null; source: string | undefined }[] = [];
+
+  if (hasRemote) {
+    const serverMatch = serverByKey.get(`${remoteSrc!.track}|${remoteSrc!.artist}`);
+    allSessions.push({
+      track: remoteSrc!.track!,
+      artist: remoteSrc!.artist ?? "",
+      album: remoteSrc!.album,
+      image: remoteSrc!.image ?? serverMatch?.image ?? null,
+      app: remoteSrc!.app ?? "Desktop",
+      device: "Desktop",
+      source: "remote",
+    });
+  }
+
+  if (isDesktop) {
+    allSessions.push(...desktopSessions.map((s) => {
       const server = serverByKey.get(`${s.track}|${s.artist}`);
       return {
         track: s.track, artist: s.artist, album: s.album,
         image: mediaStatus?.thumbnail ?? server?.image ?? null,
         app: s.app, device: "This device" as string | null, source: undefined as string | undefined,
       };
-    }),
-    ...serverOnly.map((s) => ({
-      track: s.track, artist: s.artist, album: s.album, image: s.image,
-      app: s.app, device: s.device, source: s.source,
-    })),
-  ];
+    }));
+  }
 
-  // If web-only and SSE/remote state has track info, inject it
-  const remoteSrc = sseState ?? remoteState;
-  if (!isDesktop && remoteSrc?.track && allSessions.length === 0) {
-    allSessions.push({
-      track: remoteSrc.track,
-      artist: remoteSrc.artist ?? "",
-      album: remoteSrc.album,
-      image: remoteSrc.image,
-      app: remoteSrc.app ?? "Desktop",
-      device: "Desktop" as string | null,
-      source: "remote",
-    });
+  // Add server-only sessions that aren't already covered by remote/desktop
+  const coveredKeys = new Set(allSessions.map((s) => `${s.track}|${s.artist}`));
+  for (const s of serverOnly) {
+    if (!coveredKeys.has(`${s.track}|${s.artist}`)) {
+      allSessions.push({
+        track: s.track, artist: s.artist, album: s.album, image: s.image,
+        app: s.app, device: s.device, source: s.source,
+      });
+    }
   }
 
   if (allSessions.length === 0) return null;
