@@ -370,13 +370,12 @@ export default function NowPlayingSidebar() {
     }
   }
 
+  const stableImageRef = useRef<{ key: string; image: string | null }>({ key: "", image: null });
+
   if (allSessions.length === 0) return null;
 
   const current = allSessions[0];
 
-  // Stabilize image: keep the previous image while the same track is playing
-  // to prevent flicker between base64 (SSE/SMTC) and URL (activity poll) sources
-  const stableImageRef = useRef<{ key: string; image: string | null }>({ key: "", image: null });
   const trackKey = `${current.track}|${current.artist}`;
   if (trackKey !== stableImageRef.current.key) {
     stableImageRef.current = { key: trackKey, image: current.image };
