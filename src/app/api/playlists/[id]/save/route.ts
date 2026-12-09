@@ -54,6 +54,7 @@ export async function POST(
       image: sourcePlaylist.image,
       tracks: sourcePlaylist.tracks,
       owner: owner?.name ?? "",
+      ownerId: sourcePlaylist.userId,
       items: {
         create: sourcePlaylist.items.map((t) => ({
           trackName: t.trackName,

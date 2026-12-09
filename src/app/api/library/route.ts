@@ -24,6 +24,7 @@ async function syncYouTubePlaylists(userId: string) {
             image: p.image ?? null,
             tracks: p.trackCount,
             owner: p.owner,
+            ownerId: userId,
           },
           update: {
             name: p.name,
@@ -64,6 +65,7 @@ export async function GET() {
       image: p.image,
       tracks: p.tracks,
       owner: p.owner,
+      ownerId: p.ownerId,
     })),
   });
 }
@@ -83,6 +85,7 @@ export async function POST(req: NextRequest) {
         userId: user.id,
         source: "custom",
         name: body.name,
+        ownerId: user.id,
       },
     });
     return NextResponse.json({ playlist: { id: playlist.id, name: playlist.name, source: "custom" } });
@@ -110,6 +113,7 @@ export async function POST(req: NextRequest) {
             image: p.image ?? null,
             tracks: p.tracks,
             owner: p.owner,
+            ownerId: user.id,
           },
           update: {
             name: p.name,
@@ -130,6 +134,7 @@ export async function POST(req: NextRequest) {
           image: p.image ?? null,
           tracks: p.tracks,
           owner: p.owner,
+          ownerId: user.id,
         },
         update: {
           name: p.name,
