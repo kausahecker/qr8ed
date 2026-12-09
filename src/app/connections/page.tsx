@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { RefreshCw, Headphones, Speaker, Car, Radio, Smartphone, Monitor, Trash2, Check, Plus, Globe } from "lucide-react";
 import AppShell from "@/components/app-shell";
 
@@ -106,6 +106,61 @@ function LaptopSvg({ className }: { className?: string }) {
 }
 
 
+type NodePos = { x: number; y: number };
+
+function useDrag(
+  initialPos: NodePos,
+  containerRef: React.RefObject<HTMLDivElement | null>,
+  onMove: () => void,
+) {
+  const [pos, setPos] = useState(initialPos);
+  const dragging = useRef(false);
+  const offset = useRef({ x: 0, y: 0 });
+
+  const onPointerDown = useCallback((e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest("button, input, select")) return;
+    dragging.current = true;
+    offset.current = { x: e.clientX - pos.x, y: e.clientY - pos.y };
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    e.preventDefault();
+  }, [pos]);
+
+  const onPointerMove = useCallback((e: React.PointerEvent) => {
+    if (!dragging.current) return;
+    const container = containerRef.current;
+    if (!container) return;
+    const rect = container.getBoundingClientRect();
+    const nx = Math.max(0, Math.min(e.clientX - offset.current.x, rect.width - 60));
+    const ny = Math.max(0, Math.min(e.clientY - offset.current.y, rect.height - 40));
+    setPos({ x: nx, y: ny });
+    onMove();
+  }, [containerRef, onMove]);
+
+  const onPointerUp = useCallback(() => {
+    dragging.current = false;
+  }, []);
+
+  return { pos, setPos, onPointerDown, onPointerMove, onPointerUp, isDragging: dragging };
+}
+
+function WirePath({ from, to, color = "#555" }: { from: { x: number; y: number }; to: { x: number; y: number }; color?: string }) {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const dist = Math.sqrt(dx * dx + dy * dy);
+  const sag = Math.min(dist * 0.15, 40);
+  const mx = (from.x + to.x) / 2;
+  const my = (from.y + to.y) / 2 + sag;
+  const d = `M${from.x},${from.y} Q${mx},${my} ${to.x},${to.y}`;
+  return (
+    <>
+      <path d={d} stroke="#222" strokeWidth="5" fill="none" strokeLinecap="round" />
+      <path d={d} stroke={color} strokeWidth="2.5" fill="none" strokeLinecap="round" />
+      <circle cx={from.x} cy={from.y} r="4" fill="#333" stroke={color} strokeWidth="1.5" />
+      <circle cx={to.x} cy={to.y} r="4" fill="#333" stroke={color} strokeWidth="1.5" />
+    </>
+  );
+}
+
 function DevicesSignalChain({
   clients,
   devices,
@@ -140,8 +195,80 @@ function DevicesSignalChain({
   fetchDevices: () => Promise<void>;
 }) {
   const [expandedSlot, setExpandedSlot] = useState<string | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [wireKey, setWireKey] = useState(0);
+  const redrawWires = useCallback(() => setWireKey((k) => k + 1), []);
 
   const computerName = clients[0]?.device || "MSI";
+
+  const sourceRef = useRef<HTMLDivElement | null>(null);
+  const mixerRef = useRef<HTMLDivElement | null>(null);
+  const outputRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+
+  const sourceDrag = useDrag({ x: 40, y: 100 }, containerRef, redrawWires);
+  const mixerDrag = useDrag({ x: 280, y: 40 }, containerRef, redrawWires);
+  const [outputPositions, setOutputPositions] = useState<Record<string, NodePos>>({});
+
+  useEffect(() => {
+    const base = { x: 560, y: 60 };
+    const newPositions: Record<string, NodePos> = {};
+    audioDevices.forEach((d, i) => {
+      if (!outputPositions[d.id]) {
+        newPositions[d.id] = { x: base.x, y: base.y + i * 80 };
+      }
+    });
+    if (Object.keys(newPositions).length > 0) {
+      setOutputPositions((prev) => ({ ...prev, ...newPositions }));
+    }
+  }, [audioDevices]);
+
+  const getConnectorPoint = (
+    el: HTMLDivElement | null,
+    container: HTMLDivElement | null,
+    side: "right" | "left",
+  ) => {
+    if (!el || !container) return null;
+    const cr = container.getBoundingClientRect();
+    const er = el.getBoundingClientRect();
+    return {
+      x: side === "right" ? er.right - cr.left : er.left - cr.left,
+      y: er.top - cr.top + er.height / 2,
+    };
+  };
+
+  const computeWires = () => {
+    const container = containerRef.current;
+    if (!container) return [];
+    const wires: { from: { x: number; y: number }; to: { x: number; y: number }; color: string }[] = [];
+    const sourcePoint = getConnectorPoint(sourceRef.current, container, "right");
+    const mixerPoint = getConnectorPoint(mixerRef.current, container, "left");
+    if (sourcePoint && mixerPoint) {
+      wires.push({ from: sourcePoint, to: mixerPoint, color: "#666" });
+    }
+    audioDevices.forEach((device) => {
+      const outEl = outputRefs.current.get(device.id);
+      const mixerRight = getConnectorPoint(mixerRef.current, container, "right");
+      const outLeft = getConnectorPoint(outEl ?? null, container, "left");
+      if (mixerRight && outLeft) {
+        wires.push({
+          from: mixerRight,
+          to: outLeft,
+          color: device.isAllowed ? "#4a7" : "#533",
+        });
+      }
+    });
+    return wires;
+  };
+
+  useEffect(() => {
+    redrawWires();
+  }, [audioDevices, expandedSlot, redrawWires]);
+
+  useEffect(() => {
+    const ro = new ResizeObserver(() => redrawWires());
+    if (containerRef.current) ro.observe(containerRef.current);
+    return () => ro.disconnect();
+  }, [redrawWires]);
 
   if (devicesLoading) {
     return (
@@ -152,9 +279,10 @@ function DevicesSignalChain({
     );
   }
 
+  const wires = computeWires();
+
   return (
     <div>
-      {/* Detected device prompt (desktop only) */}
       {isDesktop && activeDevice && !alreadyAdded && (
         <div className="mb-6 rounded-xl ring-1 ring-accent/30 bg-accent/5 p-4 max-w-2xl">
           <div className="flex items-center justify-between">
@@ -191,34 +319,48 @@ function DevicesSignalChain({
         </div>
       )}
 
-      {/* Signal Chain Visualization */}
-      <div className="flex flex-col lg:flex-row items-center lg:items-start gap-0 lg:gap-0 max-w-4xl">
+      <div
+        ref={containerRef}
+        className="relative w-full overflow-hidden rounded-2xl bg-[#060606]"
+        style={{ height: Math.max(400, 120 + audioDevices.length * 80) }}
+      >
+        {/* Wire SVG overlay */}
+        <svg
+          className="absolute inset-0 w-full h-full pointer-events-none"
+          key={wireKey}
+          style={{ zIndex: 0 }}
+        >
+          {wires.map((w, i) => (
+            <WirePath key={i} from={w.from} to={w.to} color={w.color} />
+          ))}
+        </svg>
 
-        {/* SOURCE — Laptop */}
-        <div className="flex flex-col items-center shrink-0 lg:mt-8">
-          <div className="p-5 flex flex-col items-center gap-2 w-40">
+        {/* SOURCE — Laptop (draggable) */}
+        <div
+          ref={sourceRef}
+          className="absolute select-none touch-none"
+          style={{ left: sourceDrag.pos.x, top: sourceDrag.pos.y, zIndex: 2, cursor: "grab" }}
+          onPointerDown={sourceDrag.onPointerDown}
+          onPointerMove={sourceDrag.onPointerMove}
+          onPointerUp={sourceDrag.onPointerUp}
+        >
+          <div className="p-4 flex flex-col items-center gap-2 w-36">
             <LaptopSvg className="h-14 w-14 opacity-80" />
             <p className="text-xs font-semibold text-foreground truncate max-w-full">{computerName}</p>
             <p className="text-[10px] text-muted uppercase tracking-wider font-semibold">Source</p>
           </div>
-
-          {/* Cable down (mobile) */}
-          <svg className="lg:hidden" width="4" height="32"><path d="M2 0 C2 8, 2 24, 2 32" stroke="#555" strokeWidth="2.5" fill="none" strokeLinecap="round" /><circle cx="2" cy="0" r="2.5" fill="#444" /><circle cx="2" cy="32" r="2.5" fill="#444" /></svg>
         </div>
 
-        {/* Cable left-to-mixer (desktop) */}
-        <div className="hidden lg:flex items-center self-center mt-16">
-          <svg width="56" height="12" className="overflow-visible">
-            <path d="M0 6 C12 6, 14 3, 28 3 S44 6, 56 6" stroke="#555" strokeWidth="2.5" fill="none" strokeLinecap="round" />
-            <circle cx="0" cy="6" r="3" fill="#444" />
-            <circle cx="56" cy="6" r="3" fill="#444" />
-          </svg>
-        </div>
-
-        {/* MIXER */}
-        <div className="flex flex-col items-center shrink-0 relative">
+        {/* MIXER (draggable) */}
+        <div
+          ref={mixerRef}
+          className="absolute select-none touch-none"
+          style={{ left: mixerDrag.pos.x, top: mixerDrag.pos.y, zIndex: 2, cursor: "grab" }}
+          onPointerDown={mixerDrag.onPointerDown}
+          onPointerMove={mixerDrag.onPointerMove}
+          onPointerUp={mixerDrag.onPointerUp}
+        >
           <div className="rounded-2xl ring-1 ring-border bg-[#0a0a0a] overflow-hidden min-w-[220px]">
-            {/* Mixer header */}
             <div className="px-4 py-3 border-b border-white/[0.06] flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="flex gap-0.5">
@@ -232,14 +374,13 @@ function DevicesSignalChain({
               <span className="text-[9px] font-mono text-muted/50">{audioDevices.length} CH</span>
             </div>
 
-            {/* Channel Slots */}
             <div className="p-3 flex flex-col gap-2">
               {audioDevices.map((device, i) => {
                 const isExpanded = expandedSlot === device.id;
                 return (
                   <div key={device.id}>
                     <button
-                      onClick={() => setExpandedSlot(isExpanded ? null : device.id)}
+                      onClick={() => { setExpandedSlot(isExpanded ? null : device.id); setTimeout(redrawWires, 10); }}
                       className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 transition-all text-left ring-1 ${
                         device.isAllowed
                           ? "ring-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04] hover:ring-accent/20"
@@ -257,7 +398,6 @@ function DevicesSignalChain({
                       <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${device.isAllowed ? "bg-green-500 shadow-[0_0_6px_rgba(34,197,94,0.4)]" : "bg-red-500/60"}`} />
                     </button>
 
-                    {/* Expanded controls */}
                     {isExpanded && (
                       <div className="mt-1.5 ml-8 mr-1 rounded-lg bg-white/[0.02] ring-1 ring-white/[0.06] p-3 flex flex-col gap-3">
                         <div className="flex items-center justify-between">
@@ -312,7 +452,6 @@ function DevicesSignalChain({
                 );
               })}
 
-              {/* Empty state when no devices */}
               {audioDevices.length === 0 && (
                 <div className="w-full flex items-center gap-3 rounded-lg px-3 py-2.5 ring-1 ring-dashed ring-white/[0.04]">
                   <span className="text-[10px] font-mono text-muted/30 w-5 shrink-0 tabular-nums">01</span>
@@ -324,64 +463,89 @@ function DevicesSignalChain({
               )}
             </div>
           </div>
-
-          {/* Cable down (mobile) */}
-          <svg className="lg:hidden" width="4" height="24"><path d="M2 0 C2 6, 2 18, 2 24" stroke="#555" strokeWidth="2.5" fill="none" strokeLinecap="round" /><circle cx="2" cy="0" r="2.5" fill="#444" /><circle cx="2" cy="24" r="2.5" fill="#444" /></svg>
         </div>
 
-        {/* Cable mixer-to-outputs (desktop) */}
-        <div className="hidden lg:flex items-start self-stretch flex-col justify-center mt-8">
-          {audioDevices.length > 0 ? audioDevices.map((_, i) => (
-            <div key={i} className="flex items-center" style={{ height: 48, marginTop: i === 0 ? 44 : 0 }}>
-              <svg width="48" height="12" className="overflow-visible">
-                <path d="M0 6 C10 6, 14 3, 24 3 S38 6, 48 6" stroke="#555" strokeWidth="2.5" fill="none" strokeLinecap="round" />
-                <circle cx="0" cy="6" r="3" fill="#444" />
-                <circle cx="48" cy="6" r="3" fill="#444" />
-              </svg>
-            </div>
-          )) : (
-            <div className="flex items-center mt-16">
-              <svg width="48" height="12" className="overflow-visible">
-                <path d="M0 6 C10 6, 14 3, 24 3 S38 6, 48 6" stroke="#333" strokeWidth="2.5" fill="none" strokeLinecap="round" />
-                <circle cx="0" cy="6" r="3" fill="#2a2a2a" />
-                <circle cx="48" cy="6" r="3" fill="#2a2a2a" />
-              </svg>
-            </div>
-          )}
-        </div>
-
-        {/* OUTPUT DEVICES */}
-        <div className="flex flex-col gap-3 shrink-0 lg:mt-10">
-          {audioDevices.length > 0 ? audioDevices.map((device) => (
-            <div
+        {/* OUTPUT DEVICES (each draggable) */}
+        {audioDevices.map((device, i) => {
+          const pos = outputPositions[device.id] ?? { x: 560, y: 60 + i * 80 };
+          return (
+            <DraggableOutput
               key={device.id}
-              className={`flex items-center gap-3 px-4 py-3 w-48 transition-all ${
-                device.isAllowed ? "opacity-100" : "opacity-40"
-              }`}
-            >
-              <div className={`flex h-9 w-9 items-center justify-center rounded-lg shrink-0 ${device.isAllowed ? "bg-accent/10 text-accent" : "bg-white/5 text-muted"}`}>
-                <DeviceIcon type={device.deviceType} className="h-4 w-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-medium truncate">{device.name}</p>
-                <p className="text-[10px] text-muted-foreground capitalize">{device.deviceType}</p>
-              </div>
-            </div>
-          )) : (
-            <div className="flex items-center gap-3 px-4 py-3 w-48">
-              <Headphones className="h-5 w-5 text-muted/30 shrink-0" />
-              <p className="text-[11px] text-muted/50">No outputs</p>
-            </div>
-          )}
-        </div>
+              device={device}
+              initialPos={pos}
+              containerRef={containerRef}
+              redrawWires={redrawWires}
+              outputRefs={outputRefs}
+            />
+          );
+        })}
+        {audioDevices.length === 0 && (
+          <div
+            className="absolute flex items-center gap-3 px-4 py-3"
+            style={{ left: 560, top: 100 }}
+          >
+            <Headphones className="h-5 w-5 text-muted/30 shrink-0" />
+            <p className="text-[11px] text-muted/50">No outputs</p>
+          </div>
+        )}
       </div>
 
-      {/* How it works */}
-      <div className="mt-8 max-w-2xl rounded-xl ring-1 ring-border/50 bg-surface/50 p-4">
+      <p className="text-[10px] text-muted/40 mt-2 ml-1">Drag components to rearrange — wires follow automatically</p>
+
+      <div className="mt-6 max-w-2xl rounded-xl ring-1 ring-border/50 bg-surface/50 p-4">
         <p className="text-[11px] text-muted-foreground leading-relaxed">
           <span className="font-semibold text-muted">Signal chain:</span>{" "}
           Your computer sends audio through the mixer to your output devices. Devices are automatically detected from the desktop app. Click a channel slot to change its type, toggle tracking, or remove it.
         </p>
+      </div>
+    </div>
+  );
+}
+
+function DraggableOutput({
+  device,
+  initialPos,
+  containerRef,
+  redrawWires,
+  outputRefs,
+}: {
+  device: Device;
+  initialPos: NodePos;
+  containerRef: React.RefObject<HTMLDivElement | null>;
+  redrawWires: () => void;
+  outputRefs: React.MutableRefObject<Map<string, HTMLDivElement>>;
+}) {
+  const drag = useDrag(initialPos, containerRef, redrawWires);
+  const elRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (elRef.current) {
+      outputRefs.current.set(device.id, elRef.current);
+    }
+    return () => { outputRefs.current.delete(device.id); };
+  }, [device.id, outputRefs]);
+
+  useEffect(() => {
+    redrawWires();
+  });
+
+  return (
+    <div
+      ref={elRef}
+      className={`absolute select-none touch-none transition-opacity ${device.isAllowed ? "opacity-100" : "opacity-40"}`}
+      style={{ left: drag.pos.x, top: drag.pos.y, zIndex: 2, cursor: "grab" }}
+      onPointerDown={drag.onPointerDown}
+      onPointerMove={drag.onPointerMove}
+      onPointerUp={drag.onPointerUp}
+    >
+      <div className="flex items-center gap-3 px-4 py-3">
+        <div className={`flex h-9 w-9 items-center justify-center rounded-lg shrink-0 ${device.isAllowed ? "bg-accent/10 text-accent" : "bg-white/5 text-muted"}`}>
+          <DeviceIcon type={device.deviceType} className="h-4 w-4" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-xs font-medium truncate">{device.name}</p>
+          <p className="text-[10px] text-muted-foreground capitalize">{device.deviceType}</p>
+        </div>
       </div>
     </div>
   );
