@@ -227,27 +227,35 @@ function DevicesSignalChain({
   }, [audioDevices]);
 
   const computeWires = useCallback(() => {
-    const container = containerRef.current;
     const mixerEl = mixerRef.current;
-    if (!container || !mixerEl) return;
+    if (!mixerEl) return;
 
     const result: { from: { x: number; y: number }; to: { x: number; y: number }; color: string }[] = [];
 
-    // Source: p-4 w-36 (144px), icon centered vertically ~50px tall
-    const sourceRight = { x: sourceDrag.pos.x + 144, y: sourceDrag.pos.y + 50 };
-    // Mixer: use actual rendered height for vertical center
+    // Source: w-36 (144px), p-4 (16px), icon h-14 (56px) centered
+    // Icon vertical center = padding(16) + iconHeight/2(28) = 44
+    // Right connector at right edge of element
+    const srcX = sourceDrag.pos.x;
+    const srcY = sourceDrag.pos.y;
+    const sourceRight = { x: srcX + 144, y: srcY + 44 };
+
+    // Mixer: actual rendered size from ref
     const mixerH = mixerEl.offsetHeight;
     const mixerW = mixerEl.offsetWidth;
-    const mixerLeft = { x: mixerDrag.pos.x, y: mixerDrag.pos.y + mixerH / 2 };
-    const mixerRight = { x: mixerDrag.pos.x + mixerW, y: mixerDrag.pos.y + mixerH / 2 };
+    const mxX = mixerDrag.pos.x;
+    const mxY = mixerDrag.pos.y;
+    const mixerLeft = { x: mxX, y: mxY + mixerH / 2 };
+    const mixerRight = { x: mxX + mixerW, y: mxY + mixerH / 2 };
 
     result.push({ from: sourceRight, to: mixerLeft, color: "#666" });
 
     audioDevices.forEach((device) => {
       const pos = outputPositions[device.id];
       if (!pos) return;
-      // Output: p-4 w-36 (144px), icon centered ~50px tall
-      const outLeft = { x: pos.x, y: pos.y + 50 };
+      // Output: w-36 (144px), p-4 (16px), icon h-14 (56px) centered
+      // Icon vertical center = padding(16) + iconHeight/2(28) = 44
+      // Left connector at left edge of element
+      const outLeft = { x: pos.x, y: pos.y + 44 };
       result.push({
         from: mixerRight,
         to: outLeft,
