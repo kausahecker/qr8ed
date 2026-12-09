@@ -253,7 +253,7 @@ function UserProfilePage() {
                   <Music className="h-3.5 w-3.5" />
                 </div>
                 <h3 className="text-sm font-semibold tracking-tight">
-                  {isMe ? "My Library" : `${profile.user.name?.split(" ")[0] ?? "Their"}'s Library`}
+                  {isMe ? "My Playlists" : `${profile.user.name?.split(" ")[0] ?? "Their"}'s Playlists`}
                 </h3>
                 <span className="text-xs text-muted">{profile.playlists.length}</span>
               </div>

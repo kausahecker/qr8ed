@@ -54,7 +54,7 @@ export async function GET(
 
   if (canSeeLibrary) {
     const raw = await prisma.playlist.findMany({
-      where: { userId: targetUserId },
+      where: { userId: targetUserId, source: "custom" },
       orderBy: { createdAt: "desc" },
     });
     playlists = raw.map((p) => ({
