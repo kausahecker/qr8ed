@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { Music, Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Volume1 } from "lucide-react";
 import EntityLink from "@/components/entity-link";
 import { useMediaSSE } from "@/lib/use-media-sse";
@@ -37,20 +37,6 @@ type MediaStatus = {
   app: string;
 };
 
-type RemoteMediaState = {
-  track: string | null;
-  artist: string | null;
-  album: string | null;
-  image: string | null;
-  playbackStatus: string;
-  position: number;
-  duration: number;
-  volume: number | null;
-  controls: Record<string, boolean> | null;
-  app: string | null;
-  audioDevice: string | null;
-  ts: number;
-};
 
 declare global {
   interface Window {
@@ -79,7 +65,6 @@ export default function NowPlayingSidebar() {
   const [playing, setPlaying] = useState<PlayingSession[]>([]);
   const [desktopSessions, setDesktopSessions] = useState<DesktopSession[]>([]);
   const [mediaStatus, setMediaStatus] = useState<MediaStatus | null>(null);
-  const [remoteState, setRemoteState] = useState<RemoteMediaState | null>(null);
   const [isDesktop, setIsDesktop] = useState(false);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -180,17 +165,23 @@ export default function NowPlayingSidebar() {
     return () => clearInterval(interval);
   }, [seekDragging]);
 
-  // Web: apply SSE state to local UI state
+  // Web: apply SSE state to local UI state (only update what actually changed)
+  const lastAppliedSse = useRef<{ ts: number; status: string }>({ ts: 0, status: "" });
   useEffect(() => {
     if (window.deviceConnector || !sseState) return;
-    setRemoteState(sseState);
-    setIsPlaying(sseState.playbackStatus === "playing");
-    if (!seekDragging) setPosition(sseState.position ?? 0);
-    setDuration(sseState.duration ?? 0);
-    setAudioDevice(sseState.audioDevice ?? null);
-    if (sseState.volume != null && !volDragging) {
-      setVolume(Math.round(sseState.volume));
-      setIsMuted(sseState.volume === 0);
+    const prev = lastAppliedSse.current;
+    const isNewPush = sseState.ts !== prev.ts;
+    const statusChanged = sseState.playbackStatus !== prev.status;
+    if (isNewPush || statusChanged) {
+      lastAppliedSse.current = { ts: sseState.ts, status: sseState.playbackStatus };
+      setIsPlaying(sseState.playbackStatus === "playing");
+      if (!seekDragging) setPosition(sseState.position ?? 0);
+      setDuration(sseState.duration ?? 0);
+      setAudioDevice(sseState.audioDevice ?? null);
+      if (sseState.volume != null && !volDragging) {
+        setVolume(Math.round(sseState.volume));
+        setIsMuted(sseState.volume === 0);
+      }
     }
   }, [sseState, seekDragging, volDragging]);
 
@@ -330,7 +321,7 @@ export default function NowPlayingSidebar() {
 
   // Merge desktop + server + remote sessions
   // On web with active SSE, use SSE as primary source to avoid flicker from competing data
-  const remoteSrc = !isDesktop ? (sseState ?? remoteState) : null;
+  const remoteSrc = !isDesktop ? sseState : null;
   const hasRemote = !!remoteSrc?.track;
 
   const desktopKeys = new Set(desktopSessions.map((s) => `${s.track}|${s.artist}|${s.app}`));
@@ -377,6 +368,18 @@ export default function NowPlayingSidebar() {
   if (allSessions.length === 0) return null;
 
   const current = allSessions[0];
+
+  // Stabilize image: keep the previous image while the same track is playing
+  // to prevent flicker between base64 (SSE/SMTC) and URL (activity poll) sources
+  const stableImageRef = useRef<{ key: string; image: string | null }>({ key: "", image: null });
+  const trackKey = `${current.track}|${current.artist}`;
+  if (trackKey !== stableImageRef.current.key) {
+    stableImageRef.current = { key: trackKey, image: current.image };
+  } else if (current.image && !stableImageRef.current.image) {
+    stableImageRef.current.image = current.image;
+  }
+  const stableImage = stableImageRef.current.image;
+
   const progress = duration > 0 ? position / duration : 0;
   const VolumeIcon = isMuted || volume === 0 ? VolumeX : volume < 50 ? Volume1 : Volume2;
 
@@ -385,8 +388,8 @@ export default function NowPlayingSidebar() {
       {/* Track info row */}
       <div className="flex items-center gap-2.5">
         <div className="relative shrink-0">
-          {current.image ? (
-            <img src={current.image} alt="" className="h-11 w-11 rounded-md object-cover shadow-md" />
+          {stableImage ? (
+            <img src={stableImage} alt="" className="h-11 w-11 rounded-md object-cover shadow-md" />
           ) : (
             <div className="flex h-11 w-11 items-center justify-center rounded-md bg-accent/10">
               <Music className="h-4.5 w-4.5 text-accent" />
@@ -498,7 +501,7 @@ export default function NowPlayingSidebar() {
       <p className="text-center text-[9px] text-muted/40 mt-1 font-mono truncate">
         {current.app ?? current.device ?? ""}
         {audioDevice ? ` · ${audioDevice}` : isDesktop ? " · This PC" : ""}
-        {!isDesktop && remoteState ? " · via desktop" : ""}
+        {!isDesktop && sseState?.track ? " · via desktop" : ""}
       </p>
     </div>
   );
