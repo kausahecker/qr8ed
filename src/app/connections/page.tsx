@@ -202,9 +202,11 @@ function DevicesSignalChain({
 
   const sourceRef = useRef<HTMLDivElement | null>(null);
   const mixerRef = useRef<HTMLDivElement | null>(null);
-  const outputRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
   const redrawRef = useRef(() => {});
+  const handleOutputMove = useCallback((id: string, pos: NodePos) => {
+    setOutputPositions((prev) => ({ ...prev, [id]: pos }));
+  }, []);
   const triggerRedraw = useCallback(() => { redrawRef.current(); }, []);
 
   const sourceDrag = useDrag({ x: 40, y: 100 }, containerRef, triggerRedraw);
@@ -224,43 +226,36 @@ function DevicesSignalChain({
     }
   }, [audioDevices]);
 
-  const getConnectorPoint = (
-    el: HTMLDivElement | null,
-    container: HTMLDivElement | null,
-    side: "right" | "left",
-  ) => {
-    if (!el || !container) return null;
-    const cr = container.getBoundingClientRect();
-    const er = el.getBoundingClientRect();
-    return {
-      x: side === "right" ? er.right - cr.left : er.left - cr.left,
-      y: er.top - cr.top + er.height / 2,
-    };
-  };
-
   const computeWires = useCallback(() => {
     const container = containerRef.current;
-    if (!container) return;
+    const mixerEl = mixerRef.current;
+    if (!container || !mixerEl) return;
+
     const result: { from: { x: number; y: number }; to: { x: number; y: number }; color: string }[] = [];
-    const sourcePoint = getConnectorPoint(sourceRef.current, container, "right");
-    const mixerPoint = getConnectorPoint(mixerRef.current, container, "left");
-    if (sourcePoint && mixerPoint) {
-      result.push({ from: sourcePoint, to: mixerPoint, color: "#666" });
-    }
+
+    // Source: p-4 w-36 (144px), icon centered vertically ~50px tall
+    const sourceRight = { x: sourceDrag.pos.x + 144, y: sourceDrag.pos.y + 50 };
+    // Mixer: use actual rendered height for vertical center
+    const mixerH = mixerEl.offsetHeight;
+    const mixerW = mixerEl.offsetWidth;
+    const mixerLeft = { x: mixerDrag.pos.x, y: mixerDrag.pos.y + mixerH / 2 };
+    const mixerRight = { x: mixerDrag.pos.x + mixerW, y: mixerDrag.pos.y + mixerH / 2 };
+
+    result.push({ from: sourceRight, to: mixerLeft, color: "#666" });
+
     audioDevices.forEach((device) => {
-      const outEl = outputRefs.current.get(device.id);
-      const mixerRight = getConnectorPoint(mixerRef.current, container, "right");
-      const outLeft = getConnectorPoint(outEl ?? null, container, "left");
-      if (mixerRight && outLeft) {
-        result.push({
-          from: mixerRight,
-          to: outLeft,
-          color: device.isAllowed ? "#4a7" : "#533",
-        });
-      }
+      const pos = outputPositions[device.id];
+      if (!pos) return;
+      // Output: p-4 w-36 (144px), icon centered ~50px tall
+      const outLeft = { x: pos.x, y: pos.y + 50 };
+      result.push({
+        from: mixerRight,
+        to: outLeft,
+        color: device.isAllowed ? "#4a7" : "#533",
+      });
     });
     setWires(result);
-  }, [audioDevices]);
+  }, [audioDevices, sourceDrag.pos, mixerDrag.pos, outputPositions]);
 
   const redrawWires = useCallback(() => {
     requestAnimationFrame(computeWires);
@@ -484,7 +479,7 @@ function DevicesSignalChain({
               initialPos={pos}
               containerRef={containerRef}
               redrawWires={redrawWires}
-              outputRefs={outputRefs}
+              onPositionChange={handleOutputMove}
             />
           );
         })}
@@ -508,31 +503,24 @@ function DraggableOutput({
   initialPos,
   containerRef,
   redrawWires,
-  outputRefs,
+  onPositionChange,
 }: {
   device: Device;
   initialPos: NodePos;
   containerRef: React.RefObject<HTMLDivElement | null>;
   redrawWires: () => void;
-  outputRefs: React.MutableRefObject<Map<string, HTMLDivElement>>;
+  onPositionChange: (id: string, pos: NodePos) => void;
 }) {
-  const drag = useDrag(initialPos, containerRef, redrawWires);
-  const elRef = useRef<HTMLDivElement | null>(null);
+  const onMove = useCallback(() => {}, []);
+  const drag = useDrag(initialPos, containerRef, onMove);
 
   useEffect(() => {
-    if (elRef.current) {
-      outputRefs.current.set(device.id, elRef.current);
-    }
-    return () => { outputRefs.current.delete(device.id); };
-  }, [device.id, outputRefs]);
-
-  useEffect(() => {
+    onPositionChange(device.id, drag.pos);
     redrawWires();
-  });
+  }, [drag.pos, device.id, onPositionChange, redrawWires]);
 
   return (
     <div
-      ref={elRef}
       className={`absolute select-none touch-none transition-opacity ${device.isAllowed ? "opacity-100" : "opacity-40"}`}
       style={{ left: drag.pos.x, top: drag.pos.y, zIndex: 2, cursor: "grab" }}
       onPointerDown={drag.onPointerDown}
