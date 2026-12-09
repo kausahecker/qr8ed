@@ -120,11 +120,17 @@ function LaptopSvg({ className }: { className?: string }) {
 
 function SourceNode({ data }: NodeProps) {
   return (
-    <div className="flex flex-col items-center gap-2">
-      <LaptopSvg className="h-14 w-14 opacity-80" />
-      <p className="text-xs font-semibold text-foreground">{data.label as string}</p>
-      <p className="text-[10px] text-muted uppercase tracking-wider font-semibold">Source</p>
+    <div className="rounded-2xl ring-1 ring-border bg-[#0a0a0a] p-4 min-w-[180px]">
       <Handle type="source" position={Position.Right} className="!w-3 !h-3 !bg-[#444] !border-2 !border-[#666] !-right-1.5" />
+      <div className="flex items-center gap-3">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.06] shrink-0">
+          <LaptopSvg className="h-6 w-6 opacity-80" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-foreground">{data.label as string}</p>
+          <p className="text-[10px] text-muted uppercase tracking-wider font-semibold">Source</p>
+        </div>
+      </div>
     </div>
   );
 }
@@ -250,13 +256,17 @@ function MixerNode({ data }: NodeProps) {
 function OutputNode({ data }: NodeProps) {
   const device = data.device as Device;
   return (
-    <div className={`flex flex-col items-center gap-2 transition-opacity ${device.isAllowed ? "opacity-100" : "opacity-40"}`}>
+    <div className={`rounded-2xl ring-1 ring-border bg-[#0a0a0a] p-4 min-w-[180px] transition-opacity ${device.isAllowed ? "opacity-100" : "opacity-40"}`}>
       <Handle type="target" position={Position.Left} className="!w-3 !h-3 !bg-[#444] !border-2 !border-[#666] !-left-1.5" />
-      <div className={`flex h-14 w-14 items-center justify-center rounded-2xl ${device.isAllowed ? "bg-white/[0.04]" : "bg-white/[0.02]"}`}>
-        <DeviceIcon type={device.deviceType} className={`h-7 w-7 ${device.isAllowed ? "text-foreground/70" : "text-muted/40"}`} />
+      <div className="flex items-center gap-3">
+        <div className={`flex h-10 w-10 items-center justify-center rounded-xl shrink-0 ${device.isAllowed ? "bg-white/[0.06]" : "bg-white/[0.02]"}`}>
+          <DeviceIcon type={device.deviceType} className={`h-5 w-5 ${device.isAllowed ? "text-foreground/70" : "text-muted/40"}`} />
+        </div>
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-foreground truncate">{device.name}</p>
+          <p className="text-[10px] text-muted uppercase tracking-wider font-semibold">Output</p>
+        </div>
       </div>
-      <p className="text-xs font-semibold text-foreground truncate max-w-[120px] text-center">{device.name}</p>
-      <p className="text-[10px] text-muted uppercase tracking-wider font-semibold">Output</p>
     </div>
   );
 }
@@ -690,6 +700,24 @@ export default function ConnectionsPage() {
                     </div>
                     <span className="rounded-full ring-1 ring-green-500/30 bg-green-500/10 px-3 py-1 text-[11px] font-medium text-green-400">
                       Built-in
+                    </span>
+                  </div>
+                </div>
+
+                {/* YouTube Music */}
+                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#FF000020" }}>
+                        <img src="/icons/youtubemusic.svg" alt="YouTube Music" className="h-6 w-6" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium">YouTube Music</p>
+                        <p className="text-[11px] text-muted-foreground">Playlist import via Google account</p>
+                      </div>
+                    </div>
+                    <span className="rounded-full ring-1 ring-green-500/30 bg-green-500/10 px-3 py-1 text-[11px] font-medium text-green-400">
+                      Connected
                     </span>
                   </div>
                 </div>
