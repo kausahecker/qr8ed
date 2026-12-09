@@ -1,7 +1,19 @@
 "use client";
 
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { RefreshCw, Headphones, Speaker, Car, Radio, Smartphone, Monitor, Trash2, Check, Plus, Globe } from "lucide-react";
+import {
+  ReactFlow,
+  Background,
+  type Node,
+  type Edge,
+  type NodeProps,
+  Handle,
+  Position,
+  useNodesState,
+  useEdgesState,
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
 import AppShell from "@/components/app-shell";
 
 type Device = {
@@ -106,184 +118,215 @@ function LaptopSvg({ className }: { className?: string }) {
 }
 
 
-type NodePos = { x: number; y: number };
-
-function useDrag(
-  initialPos: NodePos,
-  containerRef: React.RefObject<HTMLDivElement | null>,
-  onMove: () => void,
-) {
-  const [pos, setPos] = useState(initialPos);
-  const dragging = useRef(false);
-  const offset = useRef({ x: 0, y: 0 });
-
-  const onPointerDown = useCallback((e: React.PointerEvent) => {
-    if ((e.target as HTMLElement).closest("button, input, select")) return;
-    dragging.current = true;
-    offset.current = { x: e.clientX - pos.x, y: e.clientY - pos.y };
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
-    e.preventDefault();
-  }, [pos]);
-
-  const onPointerMove = useCallback((e: React.PointerEvent) => {
-    if (!dragging.current) return;
-    const container = containerRef.current;
-    if (!container) return;
-    const rect = container.getBoundingClientRect();
-    const nx = Math.max(0, Math.min(e.clientX - offset.current.x, rect.width - 60));
-    const ny = Math.max(0, Math.min(e.clientY - offset.current.y, rect.height - 40));
-    setPos({ x: nx, y: ny });
-    onMove();
-  }, [containerRef, onMove]);
-
-  const onPointerUp = useCallback(() => {
-    dragging.current = false;
-  }, []);
-
-  return { pos, setPos, onPointerDown, onPointerMove, onPointerUp, isDragging: dragging };
-}
-
-function WirePath({ from, to, color = "#555" }: { from: { x: number; y: number }; to: { x: number; y: number }; color?: string }) {
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  const dist = Math.sqrt(dx * dx + dy * dy);
-  const sag = Math.min(dist * 0.15, 40);
-  const mx = (from.x + to.x) / 2;
-  const my = (from.y + to.y) / 2 + sag;
-  const d = `M${from.x},${from.y} Q${mx},${my} ${to.x},${to.y}`;
+function SourceNode({ data }: NodeProps) {
   return (
-    <>
-      <path d={d} stroke="#222" strokeWidth="5" fill="none" strokeLinecap="round" />
-      <path d={d} stroke={color} strokeWidth="2.5" fill="none" strokeLinecap="round" />
-      <circle cx={from.x} cy={from.y} r="4" fill="#333" stroke={color} strokeWidth="1.5" />
-      <circle cx={to.x} cy={to.y} r="4" fill="#333" stroke={color} strokeWidth="1.5" />
-    </>
+    <div className="flex flex-col items-center gap-2">
+      <LaptopSvg className="h-14 w-14 opacity-80" />
+      <p className="text-xs font-semibold text-foreground">{data.label as string}</p>
+      <p className="text-[10px] text-muted uppercase tracking-wider font-semibold">Source</p>
+      <Handle type="source" position={Position.Right} className="!w-3 !h-3 !bg-[#444] !border-2 !border-[#666] !-right-1.5" />
+    </div>
   );
 }
 
+function MixerNode({ data }: NodeProps) {
+  const devices = data.devices as Device[];
+  const expandedSlot = data.expandedSlot as string | null;
+  const setExpandedSlot = data.setExpandedSlot as (id: string | null) => void;
+  const toggleDevice = data.toggleDevice as (id: string, allowed: boolean) => void;
+  const deleteDevice = data.deleteDevice as (id: string) => void;
+  const changeType = data.changeType as (id: string, type: string) => void;
+  const isDesktop = data.isDesktop as boolean;
+
+  return (
+    <div className="rounded-2xl ring-1 ring-border bg-[#0a0a0a] overflow-hidden min-w-[220px]">
+      <Handle type="target" position={Position.Left} className="!w-3 !h-3 !bg-[#444] !border-2 !border-[#666] !-left-1.5" />
+      <Handle type="source" position={Position.Right} className="!w-3 !h-3 !bg-[#444] !border-2 !border-[#666] !-right-1.5" />
+      <div className="px-4 py-3 border-b border-white/[0.06] flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <div className="flex gap-0.5">
+            <div className="w-1.5 h-3 rounded-sm bg-accent/60" />
+            <div className="w-1.5 h-4 rounded-sm bg-accent/40" />
+            <div className="w-1.5 h-5 rounded-sm bg-accent/70" />
+            <div className="w-1.5 h-3 rounded-sm bg-accent/50" />
+          </div>
+          <span className="text-[10px] font-bold text-muted uppercase tracking-[0.2em]">Mixer</span>
+        </div>
+        <span className="text-[9px] font-mono text-muted/50">{devices.length} CH</span>
+      </div>
+
+      <div className="p-3 flex flex-col gap-2">
+        {devices.map((device, i) => {
+          const isExpanded = expandedSlot === device.id;
+          return (
+            <div key={device.id}>
+              <button
+                onClick={() => setExpandedSlot(isExpanded ? null : device.id)}
+                className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 transition-all text-left ring-1 ${
+                  device.isAllowed
+                    ? "ring-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04] hover:ring-accent/20"
+                    : "ring-white/[0.04] bg-white/[0.01] opacity-50 hover:opacity-70"
+                }`}
+              >
+                <span className="text-[10px] font-mono text-muted/40 w-5 shrink-0 tabular-nums">{String(i + 1).padStart(2, "0")}</span>
+                <div className={`flex h-7 w-7 items-center justify-center rounded-md shrink-0 ${device.isAllowed ? "bg-accent/10 text-accent" : "bg-white/5 text-muted"}`}>
+                  <DeviceIcon type={device.deviceType} className="h-3.5 w-3.5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-medium truncate">{device.name}</p>
+                  <p className="text-[10px] text-muted-foreground capitalize">{device.deviceType}</p>
+                </div>
+                <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${device.isAllowed ? "bg-green-500 shadow-[0_0_6px_rgba(34,197,94,0.4)]" : "bg-red-500/60"}`} />
+              </button>
+
+              {isExpanded && (
+                <div className="mt-1.5 ml-8 mr-1 rounded-lg bg-white/[0.02] ring-1 ring-white/[0.06] p-3 flex flex-col gap-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-semibold text-muted uppercase tracking-wider">Status</span>
+                    <button
+                      onClick={() => toggleDevice(device.id, device.isAllowed)}
+                      className={`rounded-full px-3 py-1 text-[10px] font-medium transition-colors ring-1 ${
+                        device.isAllowed
+                          ? "ring-green-500/30 bg-green-500/10 text-green-400 hover:bg-green-500/20"
+                          : "ring-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20"
+                      }`}
+                    >
+                      {device.isAllowed ? "Tracking" : "Ignored"}
+                    </button>
+                  </div>
+
+                  <div>
+                    <span className="text-[10px] font-semibold text-muted uppercase tracking-wider block mb-1.5">Type</span>
+                    <div className="flex flex-wrap gap-1">
+                      {DEVICE_TYPES.map((t) => (
+                        <button
+                          key={t.value}
+                          onClick={() => changeType(device.id, t.value)}
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors ring-1 ${
+                            device.deviceType === t.value
+                              ? "ring-accent/30 bg-accent/10 text-accent"
+                              : "ring-border bg-transparent text-muted-foreground hover:ring-accent/20"
+                          }`}
+                        >
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1 border-t border-white/[0.04]">
+                    <span className="text-[10px] text-muted-foreground">
+                      {device.scrobbleCount > 0 ? `${device.scrobbleCount} listen${device.scrobbleCount !== 1 ? "s" : ""}` : "No listens yet"}
+                      {" · "}Last seen {timeAgo(device.lastSeen)}
+                    </span>
+                    <button
+                      onClick={() => { deleteDevice(device.id); setExpandedSlot(null); }}
+                      className="rounded-lg p-1.5 text-muted-foreground/40 hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                      title="Remove device"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        {devices.length === 0 && (
+          <div className="w-full flex items-center gap-3 rounded-lg px-3 py-2.5 ring-1 ring-dashed ring-white/[0.04]">
+            <span className="text-[10px] font-mono text-muted/30 w-5 shrink-0 tabular-nums">01</span>
+            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-white/[0.03]">
+              <Headphones className="h-3.5 w-3.5 text-muted/30" />
+            </div>
+            <span className="text-xs text-muted/40">{isDesktop ? "Play music to detect devices" : "Connect the desktop app to add devices"}</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function OutputNode({ data }: NodeProps) {
+  const device = data.device as Device;
+  return (
+    <div className={`flex flex-col items-center gap-2 transition-opacity ${device.isAllowed ? "opacity-100" : "opacity-40"}`}>
+      <Handle type="target" position={Position.Left} className="!w-3 !h-3 !bg-[#444] !border-2 !border-[#666] !-left-1.5" />
+      <div className={`flex h-14 w-14 items-center justify-center rounded-2xl ${device.isAllowed ? "bg-white/[0.04]" : "bg-white/[0.02]"}`}>
+        <DeviceIcon type={device.deviceType} className={`h-7 w-7 ${device.isAllowed ? "text-foreground/70" : "text-muted/40"}`} />
+      </div>
+      <p className="text-xs font-semibold text-foreground truncate max-w-[120px] text-center">{device.name}</p>
+      <p className="text-[10px] text-muted uppercase tracking-wider font-semibold">Output</p>
+    </div>
+  );
+}
+
+const nodeTypes = { source: SourceNode, mixer: MixerNode, output: OutputNode };
+
 function DevicesSignalChain({
   clients,
-  devices,
   audioDevices,
   devicesLoading,
   isDesktop,
   activeDevice,
   alreadyAdded,
   adding,
-  checking,
   addActiveDevice,
-  checkActiveDevice,
   toggleDevice,
   deleteDevice,
   changeType,
-  fetchDevices,
 }: {
   clients: ClientInfo[];
-  devices: Device[];
   audioDevices: Device[];
   devicesLoading: boolean;
   isDesktop: boolean;
   activeDevice: ActiveDevice | null;
   alreadyAdded: boolean;
   adding: boolean;
-  checking: boolean;
   addActiveDevice: () => void;
-  checkActiveDevice: () => void;
   toggleDevice: (id: string, allowed: boolean) => void;
   deleteDevice: (id: string) => void;
   changeType: (id: string, type: string) => void;
-  fetchDevices: () => Promise<void>;
 }) {
   const [expandedSlot, setExpandedSlot] = useState<string | null>(null);
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const [wires, setWires] = useState<{ from: { x: number; y: number }; to: { x: number; y: number }; color: string }[]>([]);
-
   const computerName = clients[0]?.device || "MSI";
 
-  const sourceRef = useRef<HTMLDivElement | null>(null);
-  const mixerRef = useRef<HTMLDivElement | null>(null);
-
-  const redrawRef = useRef(() => {});
-  const handleOutputMove = useCallback((id: string, pos: NodePos) => {
-    setOutputPositions((prev) => ({ ...prev, [id]: pos }));
-  }, []);
-  const triggerRedraw = useCallback(() => { redrawRef.current(); }, []);
-
-  const sourceDrag = useDrag({ x: 40, y: 100 }, containerRef, triggerRedraw);
-  const mixerDrag = useDrag({ x: 280, y: 40 }, containerRef, triggerRedraw);
-  const [outputPositions, setOutputPositions] = useState<Record<string, NodePos>>({});
-
-  useEffect(() => {
-    const base = { x: 560, y: 60 };
-    const newPositions: Record<string, NodePos> = {};
+  const initialNodes = useMemo((): Node[] => {
+    const result: Node[] = [
+      { id: "source", type: "source", position: { x: 0, y: 80 }, data: { label: computerName } },
+      {
+        id: "mixer", type: "mixer", position: { x: 250, y: 0 },
+        data: { devices: audioDevices, expandedSlot, setExpandedSlot, toggleDevice, deleteDevice, changeType, isDesktop },
+      },
+    ];
     audioDevices.forEach((d, i) => {
-      if (!outputPositions[d.id]) {
-        newPositions[d.id] = { x: base.x, y: base.y + i * 80 };
-      }
-    });
-    if (Object.keys(newPositions).length > 0) {
-      setOutputPositions((prev) => ({ ...prev, ...newPositions }));
-    }
-  }, [audioDevices]);
-
-  const computeWires = useCallback(() => {
-    const mixerEl = mixerRef.current;
-    if (!mixerEl) return;
-
-    const result: { from: { x: number; y: number }; to: { x: number; y: number }; color: string }[] = [];
-
-    // Source: w-36 (144px), p-4 (16px), icon h-14 (56px) centered
-    // Icon vertical center = padding(16) + iconHeight/2(28) = 44
-    // Right connector at right edge of element
-    const srcX = sourceDrag.pos.x;
-    const srcY = sourceDrag.pos.y;
-    const sourceRight = { x: srcX + 144, y: srcY + 44 };
-
-    // Mixer: actual rendered size from ref
-    const mixerH = mixerEl.offsetHeight;
-    const mixerW = mixerEl.offsetWidth;
-    const mxX = mixerDrag.pos.x;
-    const mxY = mixerDrag.pos.y;
-    const mixerLeft = { x: mxX, y: mxY + mixerH / 2 };
-    const mixerRight = { x: mxX + mixerW, y: mxY + mixerH / 2 };
-
-    result.push({ from: sourceRight, to: mixerLeft, color: "#666" });
-
-    audioDevices.forEach((device) => {
-      const pos = outputPositions[device.id];
-      if (!pos) return;
-      // Output: w-36 (144px), p-4 (16px), icon h-14 (56px) centered
-      // Icon vertical center = padding(16) + iconHeight/2(28) = 44
-      // Left connector at left edge of element
-      const outLeft = { x: pos.x, y: pos.y + 44 };
       result.push({
-        from: mixerRight,
-        to: outLeft,
-        color: device.isAllowed ? "#4a7" : "#533",
+        id: `out-${d.id}`, type: "output", position: { x: 620, y: 20 + i * 110 },
+        data: { device: d },
       });
     });
-    setWires(result);
-  }, [audioDevices, sourceDrag.pos, mixerDrag.pos, outputPositions]);
+    return result;
+  }, [computerName, audioDevices, expandedSlot, toggleDevice, deleteDevice, changeType, isDesktop]);
 
-  const redrawWires = useCallback(() => {
-    requestAnimationFrame(computeWires);
-  }, [computeWires]);
+  const initialEdges = useMemo((): Edge[] => {
+    const result: Edge[] = [
+      { id: "e-source-mixer", source: "source", target: "mixer", style: { stroke: "#666", strokeWidth: 2.5 }, type: "default" },
+    ];
+    audioDevices.forEach((d) => {
+      result.push({
+        id: `e-mixer-${d.id}`, source: "mixer", target: `out-${d.id}`,
+        style: { stroke: d.isAllowed ? "#4a7" : "#533", strokeWidth: 2.5 },
+        type: "default",
+      });
+    });
+    return result;
+  }, [audioDevices]);
 
-  useEffect(() => {
-    redrawRef.current = redrawWires;
-  }, [redrawWires]);
+  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
 
-  useEffect(() => {
-    redrawWires();
-    const t = setTimeout(redrawWires, 100);
-    return () => clearTimeout(t);
-  }, [audioDevices, expandedSlot, redrawWires]);
-
-  useEffect(() => {
-    const ro = new ResizeObserver(() => redrawWires());
-    if (containerRef.current) ro.observe(containerRef.current);
-    return () => ro.disconnect();
-  }, [redrawWires]);
+  useEffect(() => { setNodes(initialNodes); }, [initialNodes, setNodes]);
+  useEffect(() => { setEdges(initialEdges); }, [initialEdges, setEdges]);
 
   if (devicesLoading) {
     return (
@@ -332,166 +375,26 @@ function DevicesSignalChain({
         </div>
       )}
 
-      <div
-        ref={containerRef}
-        className="relative w-full overflow-hidden rounded-2xl bg-[#060606]"
-        style={{ height: Math.max(400, 120 + audioDevices.length * 80) }}
-      >
-        {/* Wire SVG overlay */}
-        <svg
-          className="absolute inset-0 w-full h-full pointer-events-none"
-          style={{ zIndex: 0 }}
+      <div className="w-full rounded-2xl overflow-hidden bg-[#060606]" style={{ height: Math.max(350, 100 + audioDevices.length * 110) }}>
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          nodeTypes={nodeTypes}
+          fitView
+          proOptions={{ hideAttribution: true }}
+          panOnDrag
+          zoomOnScroll={false}
+          zoomOnPinch={false}
+          zoomOnDoubleClick={false}
+          nodesDraggable
+          nodesConnectable={false}
+          elementsSelectable={false}
+          className="signal-chain-flow"
         >
-          {wires.map((w, i) => (
-            <WirePath key={i} from={w.from} to={w.to} color={w.color} />
-          ))}
-        </svg>
-
-        {/* SOURCE — Laptop (draggable) */}
-        <div
-          ref={sourceRef}
-          className="absolute select-none touch-none"
-          style={{ left: sourceDrag.pos.x, top: sourceDrag.pos.y, zIndex: 2, cursor: "grab" }}
-          onPointerDown={sourceDrag.onPointerDown}
-          onPointerMove={sourceDrag.onPointerMove}
-          onPointerUp={sourceDrag.onPointerUp}
-        >
-          <div className="p-4 flex flex-col items-center gap-2 w-36">
-            <LaptopSvg className="h-14 w-14 opacity-80" />
-            <p className="text-xs font-semibold text-foreground truncate max-w-full">{computerName}</p>
-            <p className="text-[10px] text-muted uppercase tracking-wider font-semibold">Source</p>
-          </div>
-        </div>
-
-        {/* MIXER (draggable) */}
-        <div
-          ref={mixerRef}
-          className="absolute select-none touch-none"
-          style={{ left: mixerDrag.pos.x, top: mixerDrag.pos.y, zIndex: 2, cursor: "grab" }}
-          onPointerDown={mixerDrag.onPointerDown}
-          onPointerMove={mixerDrag.onPointerMove}
-          onPointerUp={mixerDrag.onPointerUp}
-        >
-          <div className="rounded-2xl ring-1 ring-border bg-[#0a0a0a] overflow-hidden min-w-[220px]">
-            <div className="px-4 py-3 border-b border-white/[0.06] flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="flex gap-0.5">
-                  <div className="w-1.5 h-3 rounded-sm bg-accent/60" />
-                  <div className="w-1.5 h-4 rounded-sm bg-accent/40" />
-                  <div className="w-1.5 h-5 rounded-sm bg-accent/70" />
-                  <div className="w-1.5 h-3 rounded-sm bg-accent/50" />
-                </div>
-                <span className="text-[10px] font-bold text-muted uppercase tracking-[0.2em]">Mixer</span>
-              </div>
-              <span className="text-[9px] font-mono text-muted/50">{audioDevices.length} CH</span>
-            </div>
-
-            <div className="p-3 flex flex-col gap-2">
-              {audioDevices.map((device, i) => {
-                const isExpanded = expandedSlot === device.id;
-                return (
-                  <div key={device.id}>
-                    <button
-                      onClick={() => { setExpandedSlot(isExpanded ? null : device.id); setTimeout(redrawWires, 10); }}
-                      className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 transition-all text-left ring-1 ${
-                        device.isAllowed
-                          ? "ring-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04] hover:ring-accent/20"
-                          : "ring-white/[0.04] bg-white/[0.01] opacity-50 hover:opacity-70"
-                      }`}
-                    >
-                      <span className="text-[10px] font-mono text-muted/40 w-5 shrink-0 tabular-nums">{String(i + 1).padStart(2, "0")}</span>
-                      <div className={`flex h-7 w-7 items-center justify-center rounded-md shrink-0 ${device.isAllowed ? "bg-accent/10 text-accent" : "bg-white/5 text-muted"}`}>
-                        <DeviceIcon type={device.deviceType} className="h-3.5 w-3.5" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs font-medium truncate">{device.name}</p>
-                        <p className="text-[10px] text-muted-foreground capitalize">{device.deviceType}</p>
-                      </div>
-                      <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${device.isAllowed ? "bg-green-500 shadow-[0_0_6px_rgba(34,197,94,0.4)]" : "bg-red-500/60"}`} />
-                    </button>
-
-                    {isExpanded && (
-                      <div className="mt-1.5 ml-8 mr-1 rounded-lg bg-white/[0.02] ring-1 ring-white/[0.06] p-3 flex flex-col gap-3">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-semibold text-muted uppercase tracking-wider">Status</span>
-                          <button
-                            onClick={() => toggleDevice(device.id, device.isAllowed)}
-                            className={`rounded-full px-3 py-1 text-[10px] font-medium transition-colors ring-1 ${
-                              device.isAllowed
-                                ? "ring-green-500/30 bg-green-500/10 text-green-400 hover:bg-green-500/20"
-                                : "ring-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20"
-                            }`}
-                          >
-                            {device.isAllowed ? "Tracking" : "Ignored"}
-                          </button>
-                        </div>
-
-                        <div>
-                          <span className="text-[10px] font-semibold text-muted uppercase tracking-wider block mb-1.5">Type</span>
-                          <div className="flex flex-wrap gap-1">
-                            {DEVICE_TYPES.map((t) => (
-                              <button
-                                key={t.value}
-                                onClick={() => changeType(device.id, t.value)}
-                                className={`rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors ring-1 ${
-                                  device.deviceType === t.value
-                                    ? "ring-accent/30 bg-accent/10 text-accent"
-                                    : "ring-border bg-transparent text-muted-foreground hover:ring-accent/20"
-                                }`}
-                              >
-                                {t.label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-
-                        <div className="flex items-center justify-between pt-1 border-t border-white/[0.04]">
-                          <span className="text-[10px] text-muted-foreground">
-                            {device.scrobbleCount > 0 ? `${device.scrobbleCount} listen${device.scrobbleCount !== 1 ? "s" : ""}` : "No listens yet"}
-                            {" · "}Last seen {timeAgo(device.lastSeen)}
-                          </span>
-                          <button
-                            onClick={() => { deleteDevice(device.id); setExpandedSlot(null); }}
-                            className="rounded-lg p-1.5 text-muted-foreground/40 hover:text-red-400 hover:bg-red-500/10 transition-colors"
-                            title="Remove device"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-
-              {audioDevices.length === 0 && (
-                <div className="w-full flex items-center gap-3 rounded-lg px-3 py-2.5 ring-1 ring-dashed ring-white/[0.04]">
-                  <span className="text-[10px] font-mono text-muted/30 w-5 shrink-0 tabular-nums">01</span>
-                  <div className="flex h-7 w-7 items-center justify-center rounded-md bg-white/[0.03]">
-                    <Headphones className="h-3.5 w-3.5 text-muted/30" />
-                  </div>
-                  <span className="text-xs text-muted/40">{isDesktop ? "Play music to detect devices" : "Connect the desktop app to add devices"}</span>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* OUTPUT DEVICES (each draggable) */}
-        {audioDevices.map((device, i) => {
-          const pos = outputPositions[device.id] ?? { x: 560, y: 60 + i * 80 };
-          return (
-            <DraggableOutput
-              key={device.id}
-              device={device}
-              initialPos={pos}
-              containerRef={containerRef}
-              redrawWires={redrawWires}
-              onPositionChange={handleOutputMove}
-            />
-          );
-        })}
-        {/* No outputs placeholder removed — empty state handled in mixer */}
+          <Background color="#1a1a1a" gap={20} />
+        </ReactFlow>
       </div>
 
       <p className="text-[10px] text-muted/40 mt-2 ml-1">Drag components to rearrange — wires follow automatically</p>
@@ -501,46 +404,6 @@ function DevicesSignalChain({
           <span className="font-semibold text-muted">Signal chain:</span>{" "}
           Your computer sends audio through the mixer to your output devices. Devices are automatically detected from the desktop app. Click a channel slot to change its type, toggle tracking, or remove it.
         </p>
-      </div>
-    </div>
-  );
-}
-
-function DraggableOutput({
-  device,
-  initialPos,
-  containerRef,
-  redrawWires,
-  onPositionChange,
-}: {
-  device: Device;
-  initialPos: NodePos;
-  containerRef: React.RefObject<HTMLDivElement | null>;
-  redrawWires: () => void;
-  onPositionChange: (id: string, pos: NodePos) => void;
-}) {
-  const onMove = useCallback(() => {}, []);
-  const drag = useDrag(initialPos, containerRef, onMove);
-
-  useEffect(() => {
-    onPositionChange(device.id, drag.pos);
-    redrawWires();
-  }, [drag.pos, device.id, onPositionChange, redrawWires]);
-
-  return (
-    <div
-      className={`absolute select-none touch-none transition-opacity ${device.isAllowed ? "opacity-100" : "opacity-40"}`}
-      style={{ left: drag.pos.x, top: drag.pos.y, zIndex: 2, cursor: "grab" }}
-      onPointerDown={drag.onPointerDown}
-      onPointerMove={drag.onPointerMove}
-      onPointerUp={drag.onPointerUp}
-    >
-      <div className="p-4 flex flex-col items-center gap-2 w-36">
-        <div className={`flex h-14 w-14 items-center justify-center rounded-2xl ${device.isAllowed ? "bg-white/[0.04]" : "bg-white/[0.02]"}`}>
-          <DeviceIcon type={device.deviceType} className={`h-7 w-7 ${device.isAllowed ? "text-foreground/70" : "text-muted/40"}`} />
-        </div>
-        <p className="text-xs font-semibold text-foreground truncate max-w-full text-center">{device.name}</p>
-        <p className="text-[10px] text-muted uppercase tracking-wider font-semibold">Output</p>
       </div>
     </div>
   );
@@ -929,20 +792,16 @@ export default function ConnectionsPage() {
         {tab === "devices" && (
           <DevicesSignalChain
             clients={clients}
-            devices={devices}
             audioDevices={audioDevices}
             devicesLoading={devicesLoading}
             isDesktop={isDesktop}
             activeDevice={activeDevice}
             alreadyAdded={alreadyAdded}
             adding={adding}
-            checking={checking}
             addActiveDevice={addActiveDevice}
-            checkActiveDevice={checkActiveDevice}
             toggleDevice={toggleDevice}
             deleteDevice={deleteDevice}
             changeType={changeType}
-            fetchDevices={fetchDevices}
           />
         )}
       </div>
