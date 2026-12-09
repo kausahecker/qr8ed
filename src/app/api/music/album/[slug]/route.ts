@@ -89,9 +89,10 @@ export async function GET(
     }
   }
 
-  // --- 2b. Re-verify against Spotify: correct totalTracks and name if needed ---
+  // --- 2b. Re-verify against Spotify and populate tracks ---
+  let spotifyAlbum: Awaited<ReturnType<typeof getSpotifyAlbum>> = null;
   if (album.spotifyId) {
-    const spotifyAlbum = await getSpotifyAlbum(album.spotifyId);
+    spotifyAlbum = await getSpotifyAlbum(album.spotifyId);
     if (spotifyAlbum) {
       const verifyUpdates: Record<string, string | number> = {};
       if (spotifyAlbum.totalTracks > album.totalTracks) {
@@ -110,7 +111,7 @@ export async function GET(
     }
   }
 
-  // --- 3. Populate tracks: iTunes first, then Deezer fallback ---
+  // --- 3. Populate tracks: Spotify first, then iTunes, then Deezer ---
   const expectedTracks = album.totalTracks || 0;
   const needsTrackPopulation = album.tracks.length === 0
     || (expectedTracks > 0 && album.tracks.length < expectedTracks);
@@ -118,60 +119,108 @@ export async function GET(
   if (needsTrackPopulation) {
     let populated = false;
 
-    // Try iTunes
-    let itunesCollectionId = album.itunesId ? parseInt(album.itunesId) : null;
-    if (!itunesCollectionId) {
-      const itunesAlbum = await searchItunesAlbum(album.name, album.artist.name);
-      if (itunesAlbum.collectionId) {
-        itunesCollectionId = itunesAlbum.collectionId;
-        const updates: Record<string, string | number> = { itunesId: String(itunesAlbum.collectionId) };
-        if (itunesAlbum.collectionViewUrl) updates.itunesUrl = itunesAlbum.collectionViewUrl;
-        if (!album.image && itunesAlbum.artworkUrl) updates.image = itunesAlbum.artworkUrl;
-        await prisma.album.update({ where: { id: album.id }, data: updates }).catch(() => {});
-      }
-    }
-    if (itunesCollectionId) {
-      const itunesAlbum = await getItunesAlbumTracks(itunesCollectionId);
-      if (itunesAlbum.tracks.length > 0) {
-        const albumUpdate: Record<string, string | number> = {};
-        if (!album.image && itunesAlbum.albumArt) albumUpdate.image = itunesAlbum.albumArt;
-        if (!album.releaseDate && itunesAlbum.releaseDate) albumUpdate.releaseDate = itunesAlbum.releaseDate;
-        if (album.totalTracks === 0) albumUpdate.totalTracks = itunesAlbum.tracks.length;
-        if (Object.keys(albumUpdate).length > 0) {
-          await prisma.album.update({ where: { id: album.id }, data: albumUpdate }).catch(() => {});
+    // Try Spotify (best source — we already have the full track list)
+    if (spotifyAlbum && spotifyAlbum.tracks.length > 0) {
+      for (const st of spotifyAlbum.tracks) {
+        const primaryArtist = st.artists[0];
+        const primaryArtistName = primaryArtist?.name ?? album.artist.name;
+        const trackSlug = makeTrackSlug(st.name, primaryArtistName);
+
+        let primaryArtistId = album.artist.id;
+        if (primaryArtistName.toLowerCase() !== album.artist.name.toLowerCase()) {
+          const artistSlug = makeArtistSlug(primaryArtistName);
+          let artist = await prisma.artist.findUnique({ where: { slug: artistSlug } });
+          if (!artist) {
+            artist = await prisma.artist.create({
+              data: {
+                name: primaryArtistName, slug: artistSlug,
+                spotifyId: primaryArtist?.id, spotifyUrl: primaryArtist?.url,
+              },
+            }).catch(() => null);
+            if (!artist) artist = await prisma.artist.findUnique({ where: { slug: artistSlug } });
+          }
+          if (artist) primaryArtistId = artist.id;
         }
 
-        for (const it of itunesAlbum.tracks) {
-          const primaryArtistName = it.artistName || album.artist.name;
-          const trackSlug = makeTrackSlug(it.name, primaryArtistName);
-
-          let primaryArtistId = album.artist.id;
-          if (primaryArtistName.toLowerCase() !== album.artist.name.toLowerCase()) {
-            const artistSlug = makeArtistSlug(primaryArtistName);
-            const artist = await prisma.artist.upsert({
-              where: { slug: artistSlug },
-              update: {},
-              create: { name: primaryArtistName, slug: artistSlug },
-            }).catch(() => null);
-            if (artist) primaryArtistId = artist.id;
+        const existing = await prisma.track.findUnique({ where: { slug: trackSlug } });
+        if (existing) {
+          if (!existing.albumId || existing.albumId !== album.id) {
+            await prisma.track.update({ where: { id: existing.id }, data: { albumId: album.id } }).catch(() => {});
           }
-
-          await prisma.track.upsert({
-            where: { slug: trackSlug },
-            update: { albumId: album.id },
-            create: {
-              name: it.name,
+        } else {
+          await prisma.track.create({
+            data: {
+              name: st.name,
               slug: trackSlug,
               artistId: primaryArtistId,
               albumId: album.id,
-              image: itunesAlbum.albumArt,
-              durationMs: it.durationMs,
-              previewUrl: it.previewUrl,
-              itunesUrl: it.trackViewUrl,
+              image: album.image,
+              durationMs: st.durationMs,
+              spotifyId: st.id,
+              spotifyUrl: st.url,
             },
           }).catch(() => null);
         }
-        populated = true;
+      }
+      populated = true;
+    }
+
+    // iTunes fallback
+    if (!populated) {
+      let itunesCollectionId = album.itunesId ? parseInt(album.itunesId) : null;
+      if (!itunesCollectionId) {
+        const itunesAlbum = await searchItunesAlbum(album.name, album.artist.name);
+        if (itunesAlbum.collectionId) {
+          itunesCollectionId = itunesAlbum.collectionId;
+          const updates: Record<string, string | number> = { itunesId: String(itunesAlbum.collectionId) };
+          if (itunesAlbum.collectionViewUrl) updates.itunesUrl = itunesAlbum.collectionViewUrl;
+          if (!album.image && itunesAlbum.artworkUrl) updates.image = itunesAlbum.artworkUrl;
+          await prisma.album.update({ where: { id: album.id }, data: updates }).catch(() => {});
+        }
+      }
+      if (itunesCollectionId) {
+        const itunesAlbum = await getItunesAlbumTracks(itunesCollectionId);
+        if (itunesAlbum.tracks.length > 0) {
+          const albumUpdate: Record<string, string | number> = {};
+          if (!album.image && itunesAlbum.albumArt) albumUpdate.image = itunesAlbum.albumArt;
+          if (!album.releaseDate && itunesAlbum.releaseDate) albumUpdate.releaseDate = itunesAlbum.releaseDate;
+          if (album.totalTracks === 0) albumUpdate.totalTracks = itunesAlbum.tracks.length;
+          if (Object.keys(albumUpdate).length > 0) {
+            await prisma.album.update({ where: { id: album.id }, data: albumUpdate }).catch(() => {});
+          }
+
+          for (const it of itunesAlbum.tracks) {
+            const primaryArtistName = it.artistName || album.artist.name;
+            const trackSlug = makeTrackSlug(it.name, primaryArtistName);
+
+            let primaryArtistId = album.artist.id;
+            if (primaryArtistName.toLowerCase() !== album.artist.name.toLowerCase()) {
+              const artistSlug = makeArtistSlug(primaryArtistName);
+              const artist = await prisma.artist.upsert({
+                where: { slug: artistSlug },
+                update: {},
+                create: { name: primaryArtistName, slug: artistSlug },
+              }).catch(() => null);
+              if (artist) primaryArtistId = artist.id;
+            }
+
+            await prisma.track.upsert({
+              where: { slug: trackSlug },
+              update: { albumId: album.id },
+              create: {
+                name: it.name,
+                slug: trackSlug,
+                artistId: primaryArtistId,
+                albumId: album.id,
+                image: itunesAlbum.albumArt,
+                durationMs: it.durationMs,
+                previewUrl: it.previewUrl,
+                itunesUrl: it.trackViewUrl,
+              },
+            }).catch(() => null);
+          }
+          populated = true;
+        }
       }
     }
 
