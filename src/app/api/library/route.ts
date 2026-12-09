@@ -1,12 +1,52 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-helpers";
+import { getYouTubeToken, getUserYouTubePlaylists } from "@/lib/youtube";
+
+async function syncYouTubePlaylists(userId: string) {
+  try {
+    const token = await getYouTubeToken(userId);
+    if (!token) return;
+
+    const ytPlaylists = await getUserYouTubePlaylists(token.accessToken);
+    if (!ytPlaylists.length) return;
+
+    await Promise.allSettled(
+      ytPlaylists.map((p) =>
+        prisma.playlist.upsert({
+          where: { userId_youtubeId: { userId, youtubeId: p.id } },
+          create: {
+            userId,
+            youtubeId: p.id,
+            source: "youtube",
+            name: p.name,
+            description: p.description || null,
+            image: p.image ?? null,
+            tracks: p.trackCount,
+            owner: p.owner,
+          },
+          update: {
+            name: p.name,
+            description: p.description || null,
+            image: p.image ?? null,
+            tracks: p.trackCount,
+            owner: p.owner,
+          },
+        })
+      )
+    );
+  } catch {
+    // YouTube sync failed — serve whatever we have
+  }
+}
 
 export async function GET() {
   const user = await getAuthUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  await syncYouTubePlaylists(user.id);
 
   const playlists = await prisma.playlist.findMany({
     where: { userId: user.id },
