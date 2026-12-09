@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { RefreshCw, Headphones, Speaker, Car, Radio, Smartphone, Monitor, Trash2, Check, X, Plus, Globe } from "lucide-react";
+import { RefreshCw, Headphones, Speaker, Car, Radio, Smartphone, Monitor, Trash2, Check, Plus, Globe } from "lucide-react";
 import AppShell from "@/components/app-shell";
 
 type Device = {
@@ -140,36 +140,8 @@ function DevicesSignalChain({
   fetchDevices: () => Promise<void>;
 }) {
   const [expandedSlot, setExpandedSlot] = useState<string | null>(null);
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [newName, setNewName] = useState("");
-  const [newType, setNewType] = useState("headphones");
-  const [addingManual, setAddingManual] = useState(false);
 
-  const computerName = clients[0]?.device || "Your Computer";
-  const handleAddManual = async () => {
-    if (!newName.trim()) return;
-    setAddingManual(true);
-    const iconMap: Record<string, string> = { earbuds: "🎧", headphones: "🎧", speaker: "🔊", computer: "💻", car: "🚗", audio: "🎵" };
-    try {
-      await fetch("/api/devices", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "sync",
-          devices: [{
-            mac: `manual_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-            name: newName.trim(),
-            deviceType: newType,
-            icon: iconMap[newType] ?? "📡",
-          }],
-        }),
-      });
-      await fetchDevices();
-      setNewName("");
-      setShowAddForm(false);
-    } catch { /* ignore */ }
-    setAddingManual(false);
-  };
+  const computerName = clients[0]?.device || "MSI";
 
   if (devicesLoading) {
     return (
@@ -224,20 +196,22 @@ function DevicesSignalChain({
 
         {/* SOURCE — Laptop */}
         <div className="flex flex-col items-center shrink-0 lg:mt-8">
-          <div className="rounded-2xl ring-1 ring-border bg-surface p-5 flex flex-col items-center gap-2 w-40">
+          <div className="p-5 flex flex-col items-center gap-2 w-40">
             <LaptopSvg className="h-14 w-14 opacity-80" />
             <p className="text-xs font-semibold text-foreground truncate max-w-full">{computerName}</p>
             <p className="text-[10px] text-muted uppercase tracking-wider font-semibold">Source</p>
           </div>
 
-          {/* Cable down (mobile) / right (desktop) */}
-          <div className="lg:hidden w-px h-8 border-l-2 border-dashed border-accent/30" />
+          {/* Cable down (mobile) */}
+          <svg className="lg:hidden" width="4" height="32"><path d="M2 0 C2 8, 2 24, 2 32" stroke="#555" strokeWidth="2.5" fill="none" strokeLinecap="round" /><circle cx="2" cy="0" r="2.5" fill="#444" /><circle cx="2" cy="32" r="2.5" fill="#444" /></svg>
         </div>
 
         {/* Cable left-to-mixer (desktop) */}
         <div className="hidden lg:flex items-center self-center mt-16">
-          <svg width="48" height="2" className="overflow-visible">
-            <line x1="0" y1="1" x2="48" y2="1" stroke="rgba(var(--accent-rgb, 200,160,100),0.3)" strokeWidth="2" strokeDasharray="6 4" />
+          <svg width="56" height="12" className="overflow-visible">
+            <path d="M0 6 C12 6, 14 3, 28 3 S44 6, 56 6" stroke="#555" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+            <circle cx="0" cy="6" r="3" fill="#444" />
+            <circle cx="56" cy="6" r="3" fill="#444" />
           </svg>
         </div>
 
@@ -338,36 +312,39 @@ function DevicesSignalChain({
                 );
               })}
 
-              {/* Empty slot / Add button */}
-              <button
-                onClick={() => setShowAddForm(true)}
-                className="w-full flex items-center gap-3 rounded-lg px-3 py-2.5 transition-all text-left ring-1 ring-dashed ring-white/[0.06] hover:ring-accent/20 hover:bg-white/[0.02] group"
-              >
-                <span className="text-[10px] font-mono text-muted/30 w-5 shrink-0 tabular-nums">{String(audioDevices.length + 1).padStart(2, "0")}</span>
-                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-white/[0.03] group-hover:bg-accent/10 transition-colors">
-                  <Plus className="h-3.5 w-3.5 text-muted group-hover:text-accent transition-colors" />
+              {/* Empty state when no devices */}
+              {audioDevices.length === 0 && (
+                <div className="w-full flex items-center gap-3 rounded-lg px-3 py-2.5 ring-1 ring-dashed ring-white/[0.04]">
+                  <span className="text-[10px] font-mono text-muted/30 w-5 shrink-0 tabular-nums">01</span>
+                  <div className="flex h-7 w-7 items-center justify-center rounded-md bg-white/[0.03]">
+                    <Headphones className="h-3.5 w-3.5 text-muted/30" />
+                  </div>
+                  <span className="text-xs text-muted/40">{isDesktop ? "Play music to detect devices" : "Connect the desktop app to add devices"}</span>
                 </div>
-                <span className="text-xs text-muted group-hover:text-accent transition-colors">Add device</span>
-              </button>
+              )}
             </div>
           </div>
 
           {/* Cable down (mobile) */}
-          <div className="lg:hidden w-px h-6 border-l-2 border-dashed border-accent/30" />
+          <svg className="lg:hidden" width="4" height="24"><path d="M2 0 C2 6, 2 18, 2 24" stroke="#555" strokeWidth="2.5" fill="none" strokeLinecap="round" /><circle cx="2" cy="0" r="2.5" fill="#444" /><circle cx="2" cy="24" r="2.5" fill="#444" /></svg>
         </div>
 
         {/* Cable mixer-to-outputs (desktop) */}
         <div className="hidden lg:flex items-start self-stretch flex-col justify-center mt-8">
           {audioDevices.length > 0 ? audioDevices.map((_, i) => (
             <div key={i} className="flex items-center" style={{ height: 48, marginTop: i === 0 ? 44 : 0 }}>
-              <svg width="40" height="2" className="overflow-visible">
-                <line x1="0" y1="1" x2="40" y2="1" stroke="rgba(var(--accent-rgb, 200,160,100),0.3)" strokeWidth="2" strokeDasharray="6 4" />
+              <svg width="48" height="12" className="overflow-visible">
+                <path d="M0 6 C10 6, 14 3, 24 3 S38 6, 48 6" stroke="#555" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+                <circle cx="0" cy="6" r="3" fill="#444" />
+                <circle cx="48" cy="6" r="3" fill="#444" />
               </svg>
             </div>
           )) : (
             <div className="flex items-center mt-16">
-              <svg width="40" height="2" className="overflow-visible">
-                <line x1="0" y1="1" x2="40" y2="1" stroke="rgba(100,100,100,0.2)" strokeWidth="2" strokeDasharray="6 4" />
+              <svg width="48" height="12" className="overflow-visible">
+                <path d="M0 6 C10 6, 14 3, 24 3 S38 6, 48 6" stroke="#333" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+                <circle cx="0" cy="6" r="3" fill="#2a2a2a" />
+                <circle cx="48" cy="6" r="3" fill="#2a2a2a" />
               </svg>
             </div>
           )}
@@ -378,8 +355,8 @@ function DevicesSignalChain({
           {audioDevices.length > 0 ? audioDevices.map((device) => (
             <div
               key={device.id}
-              className={`flex items-center gap-3 rounded-xl ring-1 bg-surface px-4 py-3 w-48 transition-all ${
-                device.isAllowed ? "ring-border hover:ring-accent/20" : "ring-border/50 opacity-50"
+              className={`flex items-center gap-3 px-4 py-3 w-48 transition-all ${
+                device.isAllowed ? "opacity-100" : "opacity-40"
               }`}
             >
               <div className={`flex h-9 w-9 items-center justify-center rounded-lg shrink-0 ${device.isAllowed ? "bg-accent/10 text-accent" : "bg-white/5 text-muted"}`}>
@@ -391,7 +368,7 @@ function DevicesSignalChain({
               </div>
             </div>
           )) : (
-            <div className="flex items-center gap-3 rounded-xl ring-1 ring-dashed ring-border/50 bg-surface/50 px-4 py-3 w-48">
+            <div className="flex items-center gap-3 px-4 py-3 w-48">
               <Headphones className="h-5 w-5 text-muted/30 shrink-0" />
               <p className="text-[11px] text-muted/50">No outputs</p>
             </div>
@@ -399,66 +376,11 @@ function DevicesSignalChain({
         </div>
       </div>
 
-      {/* Add Device Modal */}
-      {showAddForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowAddForm(false)} />
-          <div className="relative z-10 w-full max-w-sm mx-4 rounded-2xl bg-surface ring-1 ring-border shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-              <h3 className="text-sm font-bold tracking-tight">Add Device</h3>
-              <button onClick={() => setShowAddForm(false)} className="text-muted-foreground hover:text-foreground transition-colors p-1.5 rounded-lg hover:bg-white/[0.04]">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="p-5 flex flex-col gap-4">
-              <div>
-                <label className="text-[10px] font-semibold text-muted uppercase tracking-wider block mb-1.5">Device Name</label>
-                <input
-                  type="text"
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  placeholder="e.g. Sony WH-1000XM5"
-                  autoFocus
-                  className="w-full rounded-lg bg-background py-2 px-3 text-sm text-foreground placeholder:text-muted ring-1 ring-border outline-none transition-all focus:ring-accent"
-                  onKeyDown={(e) => { if (e.key === "Enter") handleAddManual(); }}
-                />
-              </div>
-              <div>
-                <label className="text-[10px] font-semibold text-muted uppercase tracking-wider block mb-1.5">Type</label>
-                <div className="flex flex-wrap gap-1.5">
-                  {DEVICE_TYPES.map((t) => (
-                    <button
-                      key={t.value}
-                      onClick={() => setNewType(t.value)}
-                      className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium transition-colors ring-1 ${
-                        newType === t.value
-                          ? "ring-accent/30 bg-accent/10 text-accent"
-                          : "ring-border bg-transparent text-muted-foreground hover:ring-accent/20"
-                      }`}
-                    >
-                      <DeviceIcon type={t.value} className="h-3 w-3" />
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <button
-                onClick={handleAddManual}
-                disabled={!newName.trim() || addingManual}
-                className="w-full rounded-lg bg-accent py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-              >
-                {addingManual ? "Adding…" : "Add to Mixer"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* How it works */}
       <div className="mt-8 max-w-2xl rounded-xl ring-1 ring-border/50 bg-surface/50 p-4">
         <p className="text-[11px] text-muted-foreground leading-relaxed">
           <span className="font-semibold text-muted">Signal chain:</span>{" "}
-          Your computer sends audio through the mixer to your output devices. Add any device — headphones, speakers, car audio — and track which one you&apos;re listening on. Click a channel slot to change its type, toggle tracking, or remove it.
+          Your computer sends audio through the mixer to your output devices. Devices are automatically detected from the desktop app. Click a channel slot to change its type, toggle tracking, or remove it.
         </p>
       </div>
     </div>
