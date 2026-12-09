@@ -375,14 +375,14 @@ function DevicesSignalChain({
         </div>
       )}
 
-      <div className="w-full rounded-2xl overflow-hidden bg-[#060606]" style={{ height: Math.max(350, 100 + audioDevices.length * 110) }}>
+      <div className="w-full rounded-2xl overflow-hidden bg-[#060606]" style={{ height: "calc(100vh - 220px)", minHeight: 400 }}>
         <ReactFlow
           nodes={nodes}
           edges={edges}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           nodeTypes={nodeTypes}
-          fitView
+          defaultViewport={{ x: 40, y: 40, zoom: 1 }}
           proOptions={{ hideAttribution: true }}
           panOnDrag
           zoomOnScroll={false}
