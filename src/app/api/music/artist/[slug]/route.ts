@@ -23,7 +23,6 @@ const albumSelect = {
   id: true, name: true, slug: true, image: true, releaseDate: true,
   albumType: true, totalTracks: true, deezerIdExt: true, spotifyId: true, spotifyUrl: true,
 };
-
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ slug: string }> }

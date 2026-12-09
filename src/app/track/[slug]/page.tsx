@@ -6,7 +6,8 @@ import Link from "next/link";
 import AppShell from "@/components/app-shell";
 import ExternalLinksBar, { buildExternalLinks } from "@/components/external-links";
 import { useImageColors } from "@/lib/use-image-color";
-import { Music, Play, Pause, ExternalLink, Disc3, GitBranch, FileText, ListPlus, Check, Plus, X, Loader2 } from "lucide-react";
+import { Music, Play, Pause, ExternalLink, Disc3, GitBranch, FileText, ListPlus, Check, Plus, X, Loader2, Activity } from "lucide-react";
+import { formatKey, getCamelotCode } from "@/lib/audiometa";
 import SyncedLyrics from "@/components/synced-lyrics";
 import { useMediaSSE } from "@/lib/use-media-sse";
 
@@ -24,6 +25,17 @@ type TrackData = {
   geniusUrl: string | null;
   artist: { id: string; name: string; slug: string; image: string | null };
   album: { id: string; name: string; slug: string; image: string | null } | null;
+};
+
+type AudioFeatures = {
+  bpm: number | null;
+  musicalKey: number | null;
+  musicalMode: number | null;
+  energy: number | null;
+  danceability: number | null;
+  valence: number | null;
+  loudness: number | null;
+  isrc: string | null;
 };
 
 type GeniusData = {
@@ -168,6 +180,19 @@ function TrackContent() {
   const [creatingNew, setCreatingNew] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState("");
   const [previewAvailable, setPreviewAvailable] = useState(false);
+  const [audioFeatures, setAudioFeatures] = useState<AudioFeatures | null>(null);
+
+  useEffect(() => {
+    if (!track?.id) return;
+    fetch("/api/music/enrich", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ trackId: track.id }),
+    })
+      .then((r) => r.ok ? r.json() : null)
+      .then((d) => { if (d?.enriched && d.track) setAudioFeatures(d.track); })
+      .catch(() => {});
+  }, [track?.id]);
 
   const openPlaylistPicker = async () => {
     setShowPlaylistPicker(true);
@@ -554,6 +579,77 @@ function TrackContent() {
                         );
                       })}
                     </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* === AUDIO FEATURES === */}
+          {audioFeatures && (audioFeatures.bpm || audioFeatures.musicalKey != null || audioFeatures.energy != null) && (
+            <div className="mt-12">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="h-px flex-1 bg-border" />
+                <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted flex items-center gap-2">
+                  <Activity className="h-3.5 w-3.5" />
+                  Audio DNA
+                </h2>
+                <div className="h-px flex-1 bg-border" />
+              </div>
+              <div className="rounded-2xl bg-surface ring-1 ring-border p-6">
+                {/* Top row: BPM, Key, ISRC */}
+                <div className="flex flex-wrap gap-6 mb-6">
+                  {audioFeatures.bpm != null && (
+                    <div>
+                      <p className="text-[10px] font-semibold text-muted uppercase tracking-[0.2em] mb-1">BPM</p>
+                      <p className="text-2xl font-bold tabular-nums">{Math.round(audioFeatures.bpm)}</p>
+                    </div>
+                  )}
+                  {audioFeatures.musicalKey != null && (
+                    <div>
+                      <p className="text-[10px] font-semibold text-muted uppercase tracking-[0.2em] mb-1">Key</p>
+                      <p className="text-2xl font-bold">{formatKey(audioFeatures.musicalKey, audioFeatures.musicalMode)}</p>
+                      {getCamelotCode(audioFeatures.musicalKey, audioFeatures.musicalMode) && (
+                        <p className="text-[10px] text-accent font-mono mt-0.5">
+                          Camelot {getCamelotCode(audioFeatures.musicalKey, audioFeatures.musicalMode)}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  {audioFeatures.isrc && (
+                    <div>
+                      <p className="text-[10px] font-semibold text-muted uppercase tracking-[0.2em] mb-1">ISRC</p>
+                      <p className="text-sm font-mono text-muted-foreground tracking-wider">{audioFeatures.isrc}</p>
+                    </div>
+                  )}
+                  {audioFeatures.loudness != null && (
+                    <div>
+                      <p className="text-[10px] font-semibold text-muted uppercase tracking-[0.2em] mb-1">Loudness</p>
+                      <p className="text-sm font-mono text-muted-foreground">{audioFeatures.loudness.toFixed(1)} dB</p>
+                    </div>
+                  )}
+                </div>
+                {/* Gauges: Energy, Danceability, Valence */}
+                <div className="grid grid-cols-3 gap-4">
+                  {[
+                    { label: "Energy", value: audioFeatures.energy, color: "#ef4444" },
+                    { label: "Danceability", value: audioFeatures.danceability, color: "#8b5cf6" },
+                    { label: "Mood", value: audioFeatures.valence, color: "#f59e0b" },
+                  ].map(({ label, value, color }) =>
+                    value != null ? (
+                      <div key={label}>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <p className="text-[10px] font-semibold text-muted uppercase tracking-[0.15em]">{label}</p>
+                          <p className="text-xs font-mono tabular-nums text-muted-foreground">{Math.round(value * 100)}%</p>
+                        </div>
+                        <div className="h-2 rounded-full bg-white/[0.06] overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all duration-700"
+                            style={{ width: `${value * 100}%`, backgroundColor: color }}
+                          />
+                        </div>
+                      </div>
+                    ) : null
                   )}
                 </div>
               </div>

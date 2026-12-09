@@ -11,7 +11,6 @@ const trackInclude = {
   artist: { select: { id: true, name: true, slug: true, image: true, spotifyUrl: true, itunesUrl: true, deezerUrl: true } },
   album: { select: { id: true, name: true, slug: true, image: true, spotifyUrl: true, itunesUrl: true, deezerUrl: true } },
 };
-
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ slug: string }> }
