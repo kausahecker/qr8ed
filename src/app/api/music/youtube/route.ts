@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { searchYouTubeVideo, getSpotifyIsrc } from "@/lib/music-services";
+import { searchYouTubeVideo } from "@/lib/music-services";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -15,8 +15,6 @@ export async function GET(request: Request) {
     select: {
       id: true,
       name: true,
-      spotifyId: true,
-      isrc: true,
       youtubeVideoId: true,
       durationMs: true,
       artist: { select: { name: true } },
@@ -32,20 +30,9 @@ export async function GET(request: Request) {
     return NextResponse.json({ videoId: track.youtubeVideoId });
   }
 
-  // Backfill ISRC if missing
-  let isrc = track.isrc;
-  if (!isrc && track.spotifyId) {
-    isrc = await getSpotifyIsrc(track.spotifyId);
-    if (isrc) {
-      await prisma.track.update({ where: { id: track.id }, data: { isrc } }).catch(() => {});
-    }
-  }
-
-  // Search YouTube
   const videoId = await searchYouTubeVideo(
     track.name,
     track.artist.name,
-    isrc,
     track.durationMs
   );
 

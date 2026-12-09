@@ -1064,11 +1064,6 @@ function cleanLyricsHtml(html: string): string {
 // --- Unified enrichment: resolve a track name + artist into full metadata ---
 // Search: Spotify | Images: iTunes > Genius | Previews: Deezer | Details: Genius
 
-export async function getSpotifyIsrc(spotifyId: string): Promise<string | null> {
-  const data = await spotifyFetch(`/tracks/${spotifyId}`) as { external_ids?: { isrc?: string } } | null;
-  return data?.external_ids?.isrc ?? null;
-}
-
 export async function enrichTrack(
   trackName: string,
   artistName: string
@@ -1098,7 +1093,6 @@ export async function enrichTrack(
   geniusArtistId: string | null;
   geniusArtistUrl: string | null;
   durationMs: number | null;
-  isrc: string | null;
 }> {
   // 1. Spotify for search/discovery + iTunes & Genius in parallel for images & details
   const [spotify, itunes, genius] = await Promise.all([
@@ -1107,11 +1101,8 @@ export async function enrichTrack(
     searchGenius(trackName, artistName),
   ]);
 
-  // 2. Deezer for preview URLs (Spotify killed previews) + ISRC from Spotify
-  const [deezer, isrc] = await Promise.all([
-    searchDeezer(trackName, artistName),
-    spotify.id ? getSpotifyIsrc(spotify.id) : Promise.resolve(null),
-  ]);
+  // 2. Deezer for preview URLs (Spotify killed previews)
+  const deezer = await searchDeezer(trackName, artistName);
 
   // 3. Genius song details for image fallback
   let geniusImage: string | null = null;
@@ -1149,7 +1140,6 @@ export async function enrichTrack(
     geniusArtistId: genius.artistId?.toString() ?? null,
     geniusArtistUrl: genius.artistUrl,
     durationMs: spotify.durationMs,
-    isrc,
   };
 }
 
@@ -1160,19 +1150,11 @@ const YOUTUBE_DATA_API = "https://www.googleapis.com/youtube/v3";
 export async function searchYouTubeVideo(
   trackName: string,
   artistName: string,
-  isrc?: string | null,
   durationMs?: number | null
 ): Promise<string | null> {
   const apiKey = process.env.YOUTUBE_API_KEY;
   if (!apiKey) return null;
 
-  // Try ISRC search first — most reliable match
-  if (isrc) {
-    const videoId = await youtubeSearch(apiKey, isrc);
-    if (videoId) return videoId;
-  }
-
-  // Fallback: artist + track name, filter to music
   const query = `${artistName} ${trackName}`;
   const videoId = await youtubeSearch(apiKey, query);
   if (!videoId) return null;

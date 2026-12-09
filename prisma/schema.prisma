@@ -20,6 +20,7 @@ model User {
   receivedRequests  Friendship[]      @relation("FriendshipReceiver")
   sentRequests      Friendship[]      @relation("FriendshipSender")
   playlists         Playlist[]
+  ownedPlaylists    Playlist[]        @relation("PlaylistOwner")
   savedItems        SavedItem[]
   scrobbles         Scrobble[]
   bluetoothDevices  BluetoothDevice[]
@@ -57,13 +58,16 @@ model Playlist {
   image       String?
   tracks      Int             @default(0)
   owner     String          @default("")
+  ownerId   String?
   createdAt DateTime        @default(now())
   user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ownerUser User?           @relation("PlaylistOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   items     PlaylistTrack[]
 
   @@unique([userId, spotifyId])
   @@unique([userId, youtubeId])
   @@index([userId])
+  @@index([ownerId])
 }
 
 model PlaylistTrack {
@@ -184,7 +188,6 @@ model Track {
   geniusUrl   String?
   lyrics      String?
   syncedLyrics String?
-  isrc         String?
   youtubeVideoId String?
   bpm          Float?
   musicalKey   Int?
