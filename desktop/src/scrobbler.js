@@ -409,7 +409,7 @@ class Scrobbler {
       image: status.thumbnail || null,
       playbackStatus: status.playbackStatus || "unknown",
       position: status.timeline?.position ?? 0,
-      duration: status.timeline?.duration ?? 0,
+      duration: status.timeline?.endTime ?? 0,
       volume: null,
       controls: status.controls || null,
       app: status.app || null,
