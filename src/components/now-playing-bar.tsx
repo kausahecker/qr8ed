@@ -182,12 +182,9 @@ export default function NowPlayingSidebar() {
     return () => clearInterval(interval);
   }, [seekDragging]);
 
-  // Web: apply SSE state to local UI state (use ts to avoid re-applying same update)
-  const lastSseTs = useRef(0);
+  // Web: apply SSE state to local UI state
   useEffect(() => {
     if (window.deviceConnector || !sseState) return;
-    if (sseState.ts === lastSseTs.current) return;
-    lastSseTs.current = sseState.ts;
     setRemoteState(sseState);
     setIsPlaying(sseState.playbackStatus === "playing");
     if (!seekDragging) setPosition(sseState.position ?? 0);
