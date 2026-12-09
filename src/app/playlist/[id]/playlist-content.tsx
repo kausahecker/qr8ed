@@ -225,7 +225,7 @@ export default function PlaylistContent() {
     if (trackTotal > 0 && trackOffset.current >= trackTotal) return;
     setLoading(true);
     const off = trackOffset.current;
-    fetch(`/api/spotify/playlists/${id}?offset=${off}&limit=50`)
+    fetch(`/api/spotify/playlists/${id}?offset=${off}&limit=100`)
       .then(async (r) => {
         if (!r.ok) {
           const body = await r.json().catch(() => ({}));
@@ -262,11 +262,12 @@ export default function PlaylistContent() {
     if (isCustomResolved) return;
     const el = sentinel.current;
     if (!el) return;
+    const scrollRoot = el.closest("main");
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0].isIntersecting) loadMore.current();
       },
-      { rootMargin: "200px" }
+      { root: scrollRoot, rootMargin: "400px" }
     );
     observer.observe(el);
     return () => observer.disconnect();
