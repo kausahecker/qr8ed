@@ -20,15 +20,15 @@ export async function GET() {
     (s) => s.timestamp > fiveMinutesAgo
   );
 
-  const deviceMap = new Map<string, typeof recentScrobbles[number]>();
+  const deduped = new Map<string, typeof recentScrobbles[number]>();
   for (const s of nowPlaying) {
-    const key = s.app ?? s.source;
-    if (!deviceMap.has(key)) {
-      deviceMap.set(key, s);
+    const key = `${s.track}|${s.artist}`;
+    if (!deduped.has(key)) {
+      deduped.set(key, s);
     }
   }
 
-  const playing = Array.from(deviceMap.values()).map((s) => ({
+  const playing = Array.from(deduped.values()).map((s) => ({
     track: s.track,
     artist: s.artist,
     album: s.album,

@@ -1,9 +1,6 @@
 const https = require("https");
 const http = require("http");
 const os = require("os");
-const path = require("path");
-const { execFile } = require("child_process");
-
 let smtc;
 try {
   smtc = require("@eisland/windows-smtc-helper");
@@ -62,8 +59,6 @@ class Scrobbler {
     this._pushTimer = null;
     this._lastPushedAllowed = false;
     this.deviceName = os.hostname();
-    this._isLocalPlayback = true;
-    this._localCheckTimer = null;
   }
 
   setToken(token, cookieName) {
@@ -82,7 +77,6 @@ class Scrobbler {
     this._poll();
     this._connectSSE();
     this._pollCommandsLoop();
-    this._pollLocalPlayback();
   }
 
   stop() {
@@ -111,10 +105,6 @@ class Scrobbler {
       clearTimeout(this._sseReconnectTimer);
       this._sseReconnectTimer = null;
     }
-    if (this._localCheckTimer) {
-      clearTimeout(this._localCheckTimer);
-      this._localCheckTimer = null;
-    }
   }
 
   _startMonitor() {
@@ -135,7 +125,7 @@ class Scrobbler {
         if (this.onStatusUpdate) {
           this.onStatusUpdate(status);
         }
-        if (status && ALLOWED_SOURCES.has(status.app) && this._isLocalPlayback) {
+        if (status && ALLOWED_SOURCES.has(status.app)) {
           this._pushMediaStateThrottled();
         }
       });
@@ -181,7 +171,7 @@ class Scrobbler {
       const key = `${status.title}|${status.artist}`;
       if (!this.lastTrackKeys.has(app) || this.lastTrackKeys.get(app) !== key) {
         this.lastTrackKeys.set(app, key);
-        if (this.enabled && this.token && ALLOWED_SOURCES.has(app) && this._isLocalPlayback) {
+        if (this.enabled && this.token && ALLOWED_SOURCES.has(app)) {
           this._sendScrobble({
             track: status.title,
             artist: status.artist,
@@ -201,7 +191,7 @@ class Scrobbler {
         this.onStatusUpdate(this.getFullStatus());
       }
 
-      if (ALLOWED_SOURCES.has(app) && this._isLocalPlayback) {
+      if (ALLOWED_SOURCES.has(app)) {
         this._lastPushedAllowed = true;
         this._pushMediaState();
         this._lastPushTime = Date.now();
@@ -229,7 +219,6 @@ class Scrobbler {
         timeline: status.timeline,
         controls: status.controls,
         app: friendlyAppName(status.sourceAppUserModelId),
-        isLocalPlayback: this._isLocalPlayback,
       };
     } catch {
       return null;
@@ -451,30 +440,6 @@ class Scrobbler {
         this._pushMediaState();
       }, 3000 - elapsed);
     }
-  }
-
-  _pollLocalPlayback() {
-    if (!this.running) return;
-    this._checkLocalAudio();
-    this._localCheckTimer = setTimeout(() => this._pollLocalPlayback(), 5000);
-  }
-
-  _checkLocalAudio() {
-    if (process.platform !== "win32") return;
-    const scriptPath = path.join(__dirname, "check-audio-output.ps1");
-    execFile("powershell.exe",
-      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", scriptPath],
-      { timeout: 5000 },
-      (err, stdout) => {
-        if (err) { this._isLocalPlayback = true; return; }
-        const wasLocal = this._isLocalPlayback;
-        this._isLocalPlayback = stdout.trim() === "true";
-        if (wasLocal && !this._isLocalPlayback && this._lastPushedAllowed) {
-          this._lastPushedAllowed = false;
-          this._pushClearedState();
-        }
-      }
-    );
   }
 
   _sendScrobble(info) {

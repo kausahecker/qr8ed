@@ -35,7 +35,6 @@ type MediaStatus = {
   timeline: { startTime: number; endTime: number; position: number; sampledAtMs?: number } | null;
   controls: Record<string, boolean> | null;
   app: string;
-  isLocalPlayback?: boolean;
 };
 
 
@@ -118,11 +117,6 @@ export default function NowPlayingSidebar() {
       setAudioDevice(audioDevName);
       if (status) {
         setMediaStatus(status);
-        const isRemote = status.isLocalPlayback === false;
-        if (isRemote) {
-          setDesktopSessions([]);
-          return;
-        }
         setDesktopSessions(sessions.sessions ?? []);
         const isTransient = status.playbackStatus === "changing" || status.playbackStatus === "opened" || status.playbackStatus === "unknown";
         if (!isTransient) setIsPlaying(status.playbackStatus === "playing");
