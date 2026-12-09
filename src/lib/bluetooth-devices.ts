@@ -80,7 +80,7 @@ export async function scanBluetoothDevices(): Promise<BluetoothDeviceInfo[]> {
         };
       })
       .filter((d: BluetoothDeviceInfo) =>
-        ["earbuds", "headphones", "speaker", "car", "audio"].includes(d.deviceType)
+        ["earbuds", "headphones", "speaker", "computer", "car", "audio"].includes(d.deviceType)
       );
   } catch {
     return [];

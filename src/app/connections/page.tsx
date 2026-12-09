@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { Bluetooth, RefreshCw, Headphones, Speaker, Car, Radio, Smartphone, Trash2, Check, X, Plus, Globe } from "lucide-react";
+import { Bluetooth, RefreshCw, Headphones, Speaker, Car, Radio, Smartphone, Monitor, Trash2, Check, X, Plus, Globe } from "lucide-react";
 import AppShell from "@/components/app-shell";
 
 type Device = {
@@ -42,6 +42,7 @@ const DEVICE_TYPES = [
   { value: "earbuds", label: "Earbuds" },
   { value: "headphones", label: "Headphones" },
   { value: "speaker", label: "Speaker" },
+  { value: "computer", label: "Computer" },
   { value: "car", label: "Car Audio" },
   { value: "audio", label: "Audio Device" },
 ] as const;
@@ -54,6 +55,8 @@ function DeviceIcon({ type, className }: { type: string; className?: string }) {
       return <Headphones className={cn} />;
     case "speaker":
       return <Speaker className={cn} />;
+    case "computer":
+      return <Monitor className={cn} />;
     case "car":
       return <Car className={cn} />;
     case "phone":
@@ -119,7 +122,7 @@ function DeviceCard({
               {device.scrobbleCount > 0 && (
                 <>
                   <span className="text-muted/30">·</span>
-                  <span>{device.scrobbleCount} scrobble{device.scrobbleCount !== 1 ? "s" : ""}</span>
+                  <span>{device.scrobbleCount} listen{device.scrobbleCount !== 1 ? "s" : ""}</span>
                 </>
               )}
             </div>
@@ -301,6 +304,7 @@ export default function ConnectionsPage() {
       earbuds: "🎧",
       headphones: "🎧",
       speaker: "🔊",
+      computer: "💻",
       car: "🚗",
       audio: "🎵",
     };
@@ -319,7 +323,7 @@ export default function ConnectionsPage() {
   };
 
   const audioDevices = devices.filter((d) =>
-    ["earbuds", "headphones", "speaker", "car", "audio"].includes(d.deviceType)
+    ["earbuds", "headphones", "speaker", "computer", "car", "audio"].includes(d.deviceType)
   );
 
   const alreadyAdded = activeDevice
@@ -583,7 +587,7 @@ export default function ConnectionsPage() {
         {/* Devices Tab */}
         {tab === "devices" && (
           <div>
-            {isDesktop && activeDevice && activeDevice.isBluetooth && !alreadyAdded && (
+            {isDesktop && activeDevice && !alreadyAdded && (
               <div className="mb-6 rounded-xl ring-1 ring-accent/30 bg-accent/5 p-4 max-w-lg">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
@@ -593,7 +597,7 @@ export default function ConnectionsPage() {
                     <div>
                       <p className="text-sm font-medium">{activeDevice.name}</p>
                       <p className="text-[11px] text-muted-foreground">
-                        Currently connected {activeDevice.isBluetooth ? "via Bluetooth" : ""}
+                        Currently active{activeDevice.isBluetooth ? " via Bluetooth" : ""}
                       </p>
                     </div>
                   </div>
@@ -609,7 +613,7 @@ export default function ConnectionsPage() {
               </div>
             )}
 
-            {isDesktop && activeDevice && activeDevice.isBluetooth && alreadyAdded && (
+            {isDesktop && activeDevice && alreadyAdded && (
               <div className="mb-6 rounded-xl ring-1 ring-green-500/20 bg-green-500/5 p-3 max-w-lg">
                 <div className="flex items-center gap-2 text-[12px] text-green-400">
                   <Check className="h-3.5 w-3.5" />
@@ -627,13 +631,13 @@ export default function ConnectionsPage() {
             ) : audioDevices.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 text-center">
                 <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-accent/10 mb-4">
-                  <Bluetooth className="h-8 w-8 text-accent" />
+                  <Headphones className="h-8 w-8 text-accent" />
                 </div>
                 <h3 className="text-sm font-medium mb-1">No devices yet</h3>
                 <p className="text-xs text-muted-foreground max-w-xs">
                   {isDesktop
-                    ? "Connect a Bluetooth audio device to your computer, then come back here to add it."
-                    : "Open qr8ed on the desktop app while a Bluetooth device is connected to add it. Once added, you can manage devices here."}
+                    ? "Your current audio output device will appear here. Click refresh to detect it, then add it."
+                    : "Open qr8ed on the desktop app to detect your audio output device. Once added, you can manage devices here."}
                 </p>
               </div>
             ) : (
@@ -651,8 +655,8 @@ export default function ConnectionsPage() {
                 <div className="mt-4 rounded-xl ring-1 ring-border/50 bg-surface/50 p-4">
                   <p className="text-[11px] text-muted-foreground leading-relaxed">
                     <span className="font-semibold text-muted">How it works:</span>{" "}
-                    Connect a Bluetooth audio device to your computer, then open this page on the desktop app to add it.
-                    When a tracked device is active during playback, your scrobbles are tagged with that device.
+                    Connect an audio device to your computer, then open this page on the desktop app to add it.
+                    When a tracked device is active during playback, your activity is tagged with that device.
                   </p>
                 </div>
               </div>

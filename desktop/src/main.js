@@ -233,6 +233,8 @@ ipcMain.handle("get-active-audio-device", async () => {
       deviceType = "speaker"; icon = "🔊";
     } else if (lower.includes("car")) {
       deviceType = "car"; icon = "🚗";
+    } else if (lower.includes("realtek") || lower.includes("high definition") || lower.includes("msi") || lower.includes("nahimic") || !result.isBluetooth) {
+      deviceType = "computer"; icon = "💻";
     }
     const mac = result.deviceId.replace(/[^a-fA-F0-9]/g, "").slice(-12) || result.deviceId;
     return { mac, name: result.name, deviceType, icon, isBluetooth: result.isBluetooth };
