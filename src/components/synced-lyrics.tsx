@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { useMediaSSE } from "@/lib/use-media-sse";
 
 type LrcLine = { time: number; text: string };
@@ -11,15 +12,28 @@ function AnnotationPopup({ ann, triggerRef }: { ann: Annotation; triggerRef: Rea
 
   useEffect(() => {
     if (!triggerRef.current) return;
-    const rect = triggerRef.current.getBoundingClientRect();
-    setPos({ top: rect.bottom + 6, left: Math.max(8, Math.min(rect.left, window.innerWidth - 330)) });
+    const update = () => {
+      if (!triggerRef.current) return;
+      const rect = triggerRef.current.getBoundingClientRect();
+      const popupWidth = 320;
+      let top = rect.bottom + 6;
+      if (top + 200 > window.innerHeight) top = rect.top - 206;
+      setPos({ top, left: Math.max(8, Math.min(rect.left, window.innerWidth - popupWidth - 8)) });
+    };
+    update();
+    window.addEventListener("scroll", update, true);
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update, true);
+      window.removeEventListener("resize", update);
+    };
   }, [triggerRef]);
 
   if (!pos) return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed z-[9999] w-72 sm:w-80 rounded-xl px-4 py-3 text-sm leading-relaxed"
+      className="fixed z-[9999] w-72 sm:w-80 rounded-xl px-4 py-3 text-sm leading-relaxed pointer-events-none"
       style={{
         top: pos.top,
         left: pos.left,
@@ -33,7 +47,8 @@ function AnnotationPopup({ ann, triggerRef }: { ann: Annotation; triggerRef: Rea
       <span className="block text-xs font-semibold uppercase tracking-widest mb-1.5" style={{ color: "#b8a67e" }}>Annotation</span>
       {ann.body.length > 400 ? ann.body.slice(0, 400) + "…" : ann.body}
       {ann.votes > 0 && <span className="block text-xs mt-2" style={{ color: "#8a7d6a" }}>{ann.votes} upvote{ann.votes !== 1 ? "s" : ""}</span>}
-    </div>
+    </div>,
+    document.body
   );
 }
 
