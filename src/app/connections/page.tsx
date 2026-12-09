@@ -196,8 +196,7 @@ function DevicesSignalChain({
 }) {
   const [expandedSlot, setExpandedSlot] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [wireKey, setWireKey] = useState(0);
-  const redrawWires = useCallback(() => { requestAnimationFrame(() => setWireKey((k) => k + 1)); }, []);
+  const [wires, setWires] = useState<{ from: { x: number; y: number }; to: { x: number; y: number }; color: string }[]>([]);
 
   const computerName = clients[0]?.device || "MSI";
 
@@ -205,8 +204,11 @@ function DevicesSignalChain({
   const mixerRef = useRef<HTMLDivElement | null>(null);
   const outputRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
-  const sourceDrag = useDrag({ x: 40, y: 100 }, containerRef, redrawWires);
-  const mixerDrag = useDrag({ x: 280, y: 40 }, containerRef, redrawWires);
+  const redrawRef = useRef(() => {});
+  const triggerRedraw = useCallback(() => { redrawRef.current(); }, []);
+
+  const sourceDrag = useDrag({ x: 40, y: 100 }, containerRef, triggerRedraw);
+  const mixerDrag = useDrag({ x: 280, y: 40 }, containerRef, triggerRedraw);
   const [outputPositions, setOutputPositions] = useState<Record<string, NodePos>>({});
 
   useEffect(() => {
@@ -236,33 +238,41 @@ function DevicesSignalChain({
     };
   };
 
-  const computeWires = () => {
+  const computeWires = useCallback(() => {
     const container = containerRef.current;
-    if (!container) return [];
-    const wires: { from: { x: number; y: number }; to: { x: number; y: number }; color: string }[] = [];
+    if (!container) return;
+    const result: { from: { x: number; y: number }; to: { x: number; y: number }; color: string }[] = [];
     const sourcePoint = getConnectorPoint(sourceRef.current, container, "right");
     const mixerPoint = getConnectorPoint(mixerRef.current, container, "left");
     if (sourcePoint && mixerPoint) {
-      wires.push({ from: sourcePoint, to: mixerPoint, color: "#666" });
+      result.push({ from: sourcePoint, to: mixerPoint, color: "#666" });
     }
     audioDevices.forEach((device) => {
       const outEl = outputRefs.current.get(device.id);
       const mixerRight = getConnectorPoint(mixerRef.current, container, "right");
       const outLeft = getConnectorPoint(outEl ?? null, container, "left");
       if (mixerRight && outLeft) {
-        wires.push({
+        result.push({
           from: mixerRight,
           to: outLeft,
           color: device.isAllowed ? "#4a7" : "#533",
         });
       }
     });
-    return wires;
-  };
+    setWires(result);
+  }, [audioDevices]);
+
+  const redrawWires = useCallback(() => {
+    requestAnimationFrame(computeWires);
+  }, [computeWires]);
+
+  useEffect(() => {
+    redrawRef.current = redrawWires;
+  }, [redrawWires]);
 
   useEffect(() => {
     redrawWires();
-    const t = setTimeout(redrawWires, 50);
+    const t = setTimeout(redrawWires, 100);
     return () => clearTimeout(t);
   }, [audioDevices, expandedSlot, redrawWires]);
 
@@ -272,11 +282,6 @@ function DevicesSignalChain({
     return () => ro.disconnect();
   }, [redrawWires]);
 
-  useEffect(() => {
-    const t = setTimeout(redrawWires, 100);
-    return () => clearTimeout(t);
-  }, []);
-
   if (devicesLoading) {
     return (
       <div className="flex items-center gap-2 text-muted text-sm py-8 justify-center">
@@ -285,8 +290,6 @@ function DevicesSignalChain({
       </div>
     );
   }
-
-  const wires = computeWires();
 
   return (
     <div>
@@ -334,7 +337,6 @@ function DevicesSignalChain({
         {/* Wire SVG overlay */}
         <svg
           className="absolute inset-0 w-full h-full pointer-events-none"
-          key={wireKey}
           style={{ zIndex: 0 }}
         >
           {wires.map((w, i) => (
