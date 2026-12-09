@@ -539,18 +539,12 @@ function DraggableOutput({
       onPointerMove={drag.onPointerMove}
       onPointerUp={drag.onPointerUp}
     >
-      <div className="flex flex-col items-start gap-1.5">
-        <div className="rounded-xl ring-1 ring-white/[0.08] bg-[#0e0e0e] flex items-center gap-3 px-4 py-3 min-w-[220px]">
-          <div className={`flex h-9 w-9 items-center justify-center rounded-lg shrink-0 ${device.isAllowed ? "bg-accent/10 text-accent" : "bg-white/5 text-muted"}`}>
-            <DeviceIcon type={device.deviceType} className="h-4 w-4" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium truncate">{device.name}</p>
-            <p className="text-[10px] text-muted-foreground capitalize">{device.deviceType}</p>
-          </div>
-          <div className={`w-2 h-2 rounded-full shrink-0 ${device.isAllowed ? "bg-green-500 shadow-[0_0_6px_rgba(34,197,94,0.4)]" : "bg-red-500/60"}`} />
+      <div className="p-4 flex flex-col items-center gap-2 w-36">
+        <div className={`flex h-14 w-14 items-center justify-center rounded-2xl ${device.isAllowed ? "bg-white/[0.04]" : "bg-white/[0.02]"}`}>
+          <DeviceIcon type={device.deviceType} className={`h-7 w-7 ${device.isAllowed ? "text-foreground/70" : "text-muted/40"}`} />
         </div>
-        <p className="text-[10px] text-muted uppercase tracking-wider font-semibold ml-1">Output</p>
+        <p className="text-xs font-semibold text-foreground truncate max-w-full text-center">{device.name}</p>
+        <p className="text-[10px] text-muted uppercase tracking-wider font-semibold">Output</p>
       </div>
     </div>
   );
