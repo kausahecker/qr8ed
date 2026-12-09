@@ -37,34 +37,38 @@ export const authOptions: AuthOptions = {
         });
 
         if (account) {
-          await prisma.account.upsert({
-            where: {
-              provider_providerAccountId: {
+          try {
+            await prisma.account.upsert({
+              where: {
+                provider_providerAccountId: {
+                  provider: account.provider,
+                  providerAccountId: account.providerAccountId,
+                },
+              },
+              update: {
+                accessToken: account.access_token ?? null,
+                refreshToken: account.refresh_token ?? null,
+                expiresAt: account.expires_at ?? null,
+                tokenType: account.token_type ?? null,
+                scope: account.scope ?? null,
+              },
+              create: {
+                userId: dbUser.id,
                 provider: account.provider,
                 providerAccountId: account.providerAccountId,
+                accessToken: account.access_token ?? null,
+                refreshToken: account.refresh_token ?? null,
+                expiresAt: account.expires_at ?? null,
+                tokenType: account.token_type ?? null,
+                scope: account.scope ?? null,
               },
-            },
-            update: {
-              accessToken: account.access_token ?? null,
-              refreshToken: account.refresh_token ?? null,
-              expiresAt: account.expires_at ?? null,
-              tokenType: account.token_type ?? null,
-              scope: account.scope ?? null,
-            },
-            create: {
-              userId: dbUser.id,
-              provider: account.provider,
-              providerAccountId: account.providerAccountId,
-              accessToken: account.access_token ?? null,
-              refreshToken: account.refresh_token ?? null,
-              expiresAt: account.expires_at ?? null,
-              tokenType: account.token_type ?? null,
-              scope: account.scope ?? null,
-            },
-          });
+            });
+          } catch (e) {
+            console.error("Failed to upsert account (table may not exist yet):", e);
+          }
         }
       } catch (e) {
-        console.error("Failed to upsert user/account in DB:", e);
+        console.error("Failed to upsert user in DB:", e);
       }
       return true;
     },
