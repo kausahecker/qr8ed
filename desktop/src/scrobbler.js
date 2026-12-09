@@ -163,6 +163,22 @@ class Scrobbler {
       }
 
       const app = friendlyAppName(status.sourceAppUserModelId);
+
+      if (!ALLOWED_SOURCES.has(app)) {
+        if (this.currentSessions.length > 0 || this.currentDisplay !== "Nothing playing") {
+          this.currentSessions = [];
+          this.lastTrackKeys.clear();
+          this.currentDisplay = "Nothing playing";
+          if (this.onTrackChange) this.onTrackChange("Nothing playing");
+          if (this.onStatusUpdate) this.onStatusUpdate(this.getFullStatus());
+        }
+        if (this._lastPushedAllowed) {
+          this._lastPushedAllowed = false;
+          this._pushClearedState();
+        }
+        return;
+      }
+
       const session = {
         track: status.title,
         artist: status.artist || "Unknown",
@@ -175,7 +191,7 @@ class Scrobbler {
       const key = `${status.title}|${status.artist}`;
       if (!this.lastTrackKeys.has(app) || this.lastTrackKeys.get(app) !== key) {
         this.lastTrackKeys.set(app, key);
-        if (this.enabled && this.token && ALLOWED_SOURCES.has(app)) {
+        if (this.enabled && this.token) {
           this._sendScrobble({
             track: status.title,
             artist: status.artist,
@@ -195,14 +211,9 @@ class Scrobbler {
         this.onStatusUpdate(this.getFullStatus());
       }
 
-      if (ALLOWED_SOURCES.has(app)) {
-        this._lastPushedAllowed = true;
-        this._pushMediaState();
-        this._lastPushTime = Date.now();
-      } else if (this._lastPushedAllowed) {
-        this._lastPushedAllowed = false;
-        this._pushClearedState();
-      }
+      this._lastPushedAllowed = true;
+      this._pushMediaState();
+      this._lastPushTime = Date.now();
     } catch {}
   }
 
@@ -211,6 +222,8 @@ class Scrobbler {
     try {
       const status = smtc.getStatus();
       if (!status || !status.isAvailable) return null;
+      const app = friendlyAppName(status.sourceAppUserModelId);
+      if (!ALLOWED_SOURCES.has(app)) return null;
       return {
         title: status.title,
         artist: status.artist,
