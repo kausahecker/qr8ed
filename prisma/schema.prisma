@@ -130,14 +130,6 @@ model Artist {
   mbid        String?  @unique
   geniusId    String?  @unique
   geniusUrl   String?
-  audioMetaId String?  @unique
-  spotifyMonthlyListeners Int?
-  spotifyFollowers        Int?
-  youtubeFollowers        Int?
-  instagramFollowers      Int?
-  tiktokFollowers         Int?
-  soundcloudFollowers     Int?
-  socialReachUpdatedAt    DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   albums       Album[]
@@ -192,14 +184,9 @@ model Track {
   lyrics      String?
   syncedLyrics String?
   isrc         String?
-  audioMetaId  String?  @unique
   bpm          Float?
   musicalKey   Int?
   musicalMode  Int?
-  energy       Float?
-  danceability Float?
-  valence      Float?
-  loudness     Float?
   audioFeaturesUpdatedAt DateTime?
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt

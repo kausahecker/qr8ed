@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useMemo } from "react";
-import { RefreshCw, Headphones, Speaker, Car, Radio, Smartphone, Monitor, Trash2, Check, Plus, Globe, Activity } from "lucide-react";
+import { RefreshCw, Headphones, Speaker, Car, Radio, Smartphone, Monitor, Trash2, Check, Plus, Globe } from "lucide-react";
 import {
   ReactFlow,
   Background,
@@ -786,24 +786,6 @@ export default function ConnectionsPage() {
                       <div>
                         <p className="text-sm font-medium">LRCLIB</p>
                         <p className="text-[11px] text-muted-foreground">Synced &amp; live lyrics</p>
-                      </div>
-                    </div>
-                    <span className="rounded-full ring-1 ring-green-500/30 bg-green-500/10 px-3 py-1 text-[11px] font-medium text-green-400">
-                      Built-in
-                    </span>
-                  </div>
-                </div>
-
-                {/* AudioMeta */}
-                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#3B82F620" }}>
-                        <Activity className="h-5 w-5 text-blue-400" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium">AudioMeta</p>
-                        <p className="text-[11px] text-muted-foreground">BPM, key, ISRC &amp; social reach</p>
                       </div>
                     </div>
                     <span className="rounded-full ring-1 ring-green-500/30 bg-green-500/10 px-3 py-1 text-[11px] font-medium text-green-400">
