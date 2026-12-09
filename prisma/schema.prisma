@@ -24,12 +24,32 @@ model User {
   bluetoothDevices  BluetoothDevice[]
   conversations     ConversationMember[]
   messages          Message[]
+  accounts          Account[]
+}
+
+model Account {
+  id                String   @id @default(cuid())
+  userId            String
+  provider          String
+  providerAccountId String
+  accessToken       String?
+  refreshToken      String?
+  expiresAt         Int?
+  tokenType         String?
+  scope             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
 }
 
 model Playlist {
   id        String          @id @default(cuid())
   userId    String
   spotifyId String?
+  youtubeId String?
   source    String          @default("custom")
   name        String
   description String?
@@ -41,6 +61,7 @@ model Playlist {
   items     PlaylistTrack[]
 
   @@unique([userId, spotifyId])
+  @@unique([userId, youtubeId])
   @@index([userId])
 }
 
@@ -54,6 +75,7 @@ model PlaylistTrack {
   image      String?
   duration   Int      @default(0)
   spotifyId  String?
+  youtubeId  String?
   url        String?
   position   Int      @default(0)
   addedAt    DateTime @default(now())

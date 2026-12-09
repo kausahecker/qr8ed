@@ -17,6 +17,7 @@ export async function GET() {
     playlists: playlists.map((p) => ({
       id: p.id,
       spotifyId: p.spotifyId,
+      youtubeId: p.youtubeId,
       source: p.source,
       name: p.name,
       image: p.image,
@@ -46,9 +47,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ playlist: { id: playlist.id, name: playlist.name, source: "custom" } });
   }
 
-  // Batch import Spotify playlists
+  // Batch import playlists (Spotify or YouTube)
   const { playlists } = body as {
-    playlists: { spotifyId: string; name: string; image?: string; tracks: number; owner: string }[];
+    playlists: { spotifyId?: string; youtubeId?: string; name: string; image?: string; tracks: number; owner: string }[];
   };
 
   if (!playlists?.length) {
@@ -56,9 +57,30 @@ export async function POST(req: NextRequest) {
   }
 
   const results = await Promise.allSettled(
-    playlists.map((p) =>
-      prisma.playlist.upsert({
-        where: { userId_spotifyId: { userId: user.id, spotifyId: p.spotifyId } },
+    playlists.map((p) => {
+      if (p.youtubeId) {
+        return prisma.playlist.upsert({
+          where: { userId_youtubeId: { userId: user.id, youtubeId: p.youtubeId } },
+          create: {
+            userId: user.id,
+            youtubeId: p.youtubeId,
+            source: "youtube",
+            name: p.name,
+            image: p.image ?? null,
+            tracks: p.tracks,
+            owner: p.owner,
+          },
+          update: {
+            name: p.name,
+            image: p.image ?? null,
+            tracks: p.tracks,
+            owner: p.owner,
+            source: "youtube",
+          },
+        });
+      }
+      return prisma.playlist.upsert({
+        where: { userId_spotifyId: { userId: user.id, spotifyId: p.spotifyId! } },
         create: {
           userId: user.id,
           spotifyId: p.spotifyId,
@@ -75,8 +97,8 @@ export async function POST(req: NextRequest) {
           owner: p.owner,
           source: "spotify",
         },
-      })
-    )
+      });
+    })
   );
 
   const added = results.filter((r) => r.status === "fulfilled").length;

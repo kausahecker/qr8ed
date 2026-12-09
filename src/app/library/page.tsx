@@ -5,14 +5,30 @@ import Link from "next/link";
 import { Plus, Music, X, ChevronLeft } from "lucide-react";
 import AppShell from "@/components/app-shell";
 
-type SavedPlaylist = { id: string; spotifyId?: string; source?: string; name: string; image?: string; tracks: number; owner: string };
+type SavedPlaylist = { id: string; spotifyId?: string; youtubeId?: string; source?: string; name: string; image?: string; tracks: number; owner: string };
 
-function extractPlaylistId(input: string): string | null {
+function extractSpotifyPlaylistId(input: string): string | null {
   const trimmed = input.trim();
   const urlMatch = trimmed.match(/open\.spotify\.com\/playlist\/([a-zA-Z0-9]+)/);
   if (urlMatch) return urlMatch[1];
   if (/^[a-zA-Z0-9]{22}$/.test(trimmed)) return trimmed;
   return null;
+}
+
+function extractYouTubePlaylistId(input: string): string | null {
+  const trimmed = input.trim();
+  const urlMatch = trimmed.match(/[?&]list=([a-zA-Z0-9_-]+)/);
+  if (urlMatch) return urlMatch[1];
+  if (/^[A-Z][A-Za-z0-9_-]{10,}$/.test(trimmed)) return trimmed;
+  return null;
+}
+
+function detectImportSource(input: string): { source: "spotify" | "youtube" | null; id: string | null } {
+  const spotifyId = extractSpotifyPlaylistId(input);
+  if (spotifyId) return { source: "spotify", id: spotifyId };
+  const youtubeId = extractYouTubePlaylistId(input);
+  if (youtubeId) return { source: "youtube", id: youtubeId };
+  return { source: null, id: null };
 }
 
 type ModalMode = null | "choose" | "import" | "create";
@@ -48,20 +64,32 @@ export default function LibraryPage() {
 
   const handleImport = async () => {
     setImportError(null);
-    const id = extractPlaylistId(importUrl);
-    if (!id) {
-      setImportError("Paste a valid Spotify playlist URL or ID");
+    const { source: importSource, id } = detectImportSource(importUrl);
+    if (!importSource || !id) {
+      setImportError("Paste a Spotify or YouTube Music playlist URL");
       return;
     }
-    if (playlists.some((p) => p.id === id)) {
+    if (importSource === "spotify" && playlists.some((p) => p.spotifyId === id)) {
+      setImportError("Already in your library");
+      return;
+    }
+    if (importSource === "youtube" && playlists.some((p) => p.youtubeId === id)) {
       setImportError("Already in your library");
       return;
     }
     setImporting(true);
     try {
-      const res = await fetch(`/api/spotify/playlists/${id}`);
+      const apiUrl = importSource === "youtube"
+        ? `/api/youtube/playlists/${id}`
+        : `/api/spotify/playlists/${id}`;
+      const res = await fetch(apiUrl);
       if (!res.ok) {
-        setImportError("Could not find that playlist. Make sure it's public.");
+        const err = await res.json().catch(() => ({}));
+        if (importSource === "youtube" && res.status === 403) {
+          setImportError("Sign out and back in to grant YouTube access.");
+        } else {
+          setImportError(err.error || "Could not find that playlist. Make sure it's public.");
+        }
         return;
       }
       const data = await res.json();
@@ -70,12 +98,27 @@ export default function LibraryPage() {
         setImportError("Could not find that playlist.");
         return;
       }
+
+      const libraryPayload = importSource === "youtube"
+        ? { playlists: [{ youtubeId: pl.id, name: pl.name, image: pl.image, tracks: data.total ?? 0, owner: pl.owner }] }
+        : { playlists: [{ spotifyId: pl.id, name: pl.name, image: pl.image, tracks: data.total ?? 0, owner: pl.owner }] };
+
       await fetch("/api/library", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playlists: [{ spotifyId: pl.id, name: pl.name, image: pl.image, tracks: data.total ?? 0, owner: pl.owner }] }),
+        body: JSON.stringify(libraryPayload),
       });
-      setPlaylists([{ id: pl.id, spotifyId: pl.id, source: "spotify", name: pl.name, image: pl.image, tracks: data.total ?? 0, owner: pl.owner }, ...playlists]);
+
+      const newPlaylist: SavedPlaylist = {
+        id: pl.id,
+        ...(importSource === "youtube" ? { youtubeId: pl.id } : { spotifyId: pl.id }),
+        source: importSource,
+        name: pl.name,
+        image: pl.image,
+        tracks: data.total ?? 0,
+        owner: pl.owner,
+      };
+      setPlaylists([newPlaylist, ...playlists]);
       closeModal();
     } catch {
       setImportError("Something went wrong. Try again.");
@@ -148,7 +191,11 @@ export default function LibraryPage() {
           <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
             {playlists.map((p) => (
               <div key={p.id} className="group relative">
-                <Link href={p.spotifyId && !p.spotifyId.startsWith("local_") ? `/playlist/${p.spotifyId}` : `/playlist/${p.id}?source=${p.source || "custom"}`}>
+                <Link href={
+                  p.youtubeId ? `/playlist/${p.id}?source=youtube` :
+                  p.spotifyId && !p.spotifyId.startsWith("local_") ? `/playlist/${p.spotifyId}` :
+                  `/playlist/${p.id}?source=${p.source || "custom"}`
+                }>
                   <div className="relative aspect-square overflow-hidden rounded-xl bg-surface ring-1 ring-border transition-all duration-200 group-hover:ring-accent/30 group-hover:shadow-lg group-hover:shadow-accent/5">
                     {p.image ? (
                       <>
@@ -168,6 +215,13 @@ export default function LibraryPage() {
                       <div className="absolute bottom-2 right-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#1DB954] shadow-md">
                         <svg className="h-3 w-3" viewBox="0 0 24 24" fill="white">
                           <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
+                        </svg>
+                      </div>
+                    )}
+                    {(p.source === "youtube" || p.youtubeId) && (
+                      <div className="absolute bottom-2 right-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#FF0000] shadow-md">
+                        <svg className="h-3 w-3" viewBox="0 0 24 24" fill="white">
+                          <path d="M10 15l5.19-3L10 9v6m11.56-7.83c.13.47.22 1.1.28 1.9.07.8.1 1.49.1 2.09L22 12c0 2.19-.16 3.8-.44 4.83-.25.9-.83 1.48-1.73 1.73-.47.13-1.33.22-2.65.28-1.3.07-2.49.1-3.59.1L12 19c-4.19 0-6.8-.16-7.83-.44-.9-.25-1.48-.83-1.73-1.73-.13-.47-.22-1.1-.28-1.9-.07-.8-.1-1.49-.1-2.09L2 12c0-2.19.16-3.8.44-4.83.25-.9.83-1.48 1.73-1.73.47-.13 1.33-.22 2.65-.28 1.3-.07 2.49-.1 3.59-.1L12 5c4.19 0 6.8.16 7.83.44.9.25 1.48.83 1.73 1.73z"/>
                         </svg>
                       </div>
                     )}
@@ -212,14 +266,12 @@ export default function LibraryPage() {
                     onClick={() => setModal("import")}
                     className="flex items-center gap-3 rounded-xl ring-1 ring-border p-4 text-left transition-all hover:bg-surface-hover hover:ring-accent/30"
                   >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-green-500/10 text-green-400">
-                      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
-                      </svg>
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-purple-500/10 text-purple-400">
+                      <Music className="h-5 w-5" />
                     </div>
                     <div>
-                      <p className="text-sm font-medium">Import from Spotify</p>
-                      <p className="text-xs text-muted">Add a playlist by link</p>
+                      <p className="text-sm font-medium">Import playlist</p>
+                      <p className="text-xs text-muted">From Spotify or YouTube Music</p>
                     </div>
                   </button>
                 </div>
@@ -235,11 +287,11 @@ export default function LibraryPage() {
                   <button onClick={() => setModal("choose")} className="text-muted hover:text-foreground transition-colors p-0.5">
                     <ChevronLeft className="h-4 w-4" />
                   </button>
-                  <h3 className="text-base font-semibold">Import from Spotify</h3>
+                  <h3 className="text-base font-semibold">Import playlist</h3>
                 </div>
                 <input
                   type="text"
-                  placeholder="https://open.spotify.com/playlist/..."
+                  placeholder="Spotify or YouTube Music playlist URL..."
                   value={importUrl}
                   onChange={(e) => { setImportUrl(e.target.value); setImportError(null); }}
                   onKeyDown={(e) => { if (e.key === "Enter") handleImport(); }}

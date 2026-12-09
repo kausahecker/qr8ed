@@ -7,16 +7,23 @@ export const authOptions: AuthOptions = {
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID!,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+      authorization: {
+        params: {
+          scope: "openid email profile https://www.googleapis.com/auth/youtube.readonly",
+          access_type: "offline",
+          prompt: "consent",
+        },
+      },
     }),
   ],
   pages: {
     signIn: "/login",
   },
   callbacks: {
-    async signIn({ user, profile }) {
+    async signIn({ user, account, profile }) {
       if (!user.email) return false;
       try {
-        await prisma.user.upsert({
+        const dbUser = await prisma.user.upsert({
           where: { email: user.email },
           update: {
             name: user.name ?? profile?.name,
@@ -28,12 +35,40 @@ export const authOptions: AuthOptions = {
             image: user.image,
           },
         });
+
+        if (account) {
+          await prisma.account.upsert({
+            where: {
+              provider_providerAccountId: {
+                provider: account.provider,
+                providerAccountId: account.providerAccountId,
+              },
+            },
+            update: {
+              accessToken: account.access_token ?? null,
+              refreshToken: account.refresh_token ?? null,
+              expiresAt: account.expires_at ?? null,
+              tokenType: account.token_type ?? null,
+              scope: account.scope ?? null,
+            },
+            create: {
+              userId: dbUser.id,
+              provider: account.provider,
+              providerAccountId: account.providerAccountId,
+              accessToken: account.access_token ?? null,
+              refreshToken: account.refresh_token ?? null,
+              expiresAt: account.expires_at ?? null,
+              tokenType: account.token_type ?? null,
+              scope: account.scope ?? null,
+            },
+          });
+        }
       } catch (e) {
-        console.error("Failed to upsert user in DB:", e);
+        console.error("Failed to upsert user/account in DB:", e);
       }
       return true;
     },
-    async jwt({ token, user }) {
+    async jwt({ token, user, account }) {
       if (user?.email) {
         try {
           const dbUser = await prisma.user.findUnique({
@@ -42,6 +77,11 @@ export const authOptions: AuthOptions = {
           });
           if (dbUser) token.dbId = dbUser.id;
         } catch {}
+      }
+      if (account) {
+        token.accessToken = account.access_token;
+        token.refreshToken = account.refresh_token;
+        token.expiresAt = account.expires_at;
       }
       return token;
     },

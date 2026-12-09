@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-helpers";
 import { getClientToken, getPlaylistFromEmbed, fetchItunesArt } from "@/lib/spotify-public";
+import { getYouTubeToken, getYouTubePlaylist, getYouTubePlaylistTracks, type YouTubeTrack } from "@/lib/youtube";
 
 type SpotifyTrack = {
   id: string;
@@ -156,6 +157,85 @@ async function syncSpotifyPlaylist(
   return null;
 }
 
+async function syncYouTubePlaylist(
+  playlistDbId: string,
+  youtubeId: string,
+  userId: string,
+  existingItems: Array<{ id: string; youtubeId: string | null; trackName: string; artist: string }>
+): Promise<YouTubeTrack[] | null> {
+  const token = await getYouTubeToken(userId);
+  if (!token) return null;
+
+  const [meta, ytTracks] = await Promise.all([
+    getYouTubePlaylist(token.accessToken, youtubeId),
+    getYouTubePlaylistTracks(token.accessToken, youtubeId),
+  ]);
+
+  if (!ytTracks.length) return null;
+
+  const existingYtIds = new Set(existingItems.map((t) => t.youtubeId).filter(Boolean));
+  const ytTrackIds = new Set(ytTracks.map((t) => t.videoId));
+
+  const hasExisting = existingItems.length > 0;
+  const sameTracks =
+    hasExisting &&
+    existingItems.length === ytTracks.length &&
+    ytTracks.every((yt, i) => existingItems[i]?.youtubeId === yt.videoId);
+
+  if (sameTracks) {
+    if (meta) {
+      await prisma.playlist.update({
+        where: { id: playlistDbId },
+        data: {
+          ...(meta.name && { name: meta.name }),
+          ...(meta.description !== undefined && { description: meta.description ?? null }),
+          ...(meta.image && { image: meta.image }),
+        },
+      });
+    }
+    return null;
+  }
+
+  const removed = existingItems.filter((t) => t.youtubeId && !ytTrackIds.has(t.youtubeId));
+  const added = ytTracks.filter((t) => !existingYtIds.has(t.videoId));
+  const needsFullRewrite = !hasExisting || removed.length > 0 || added.length > 0 ||
+    ytTracks.length !== existingItems.length;
+
+  if (needsFullRewrite) {
+    await prisma.playlistTrack.deleteMany({ where: { playlistId: playlistDbId } });
+
+    await prisma.$transaction(
+      ytTracks.map((t, i) =>
+        prisma.playlistTrack.create({
+          data: {
+            playlistId: playlistDbId,
+            trackName: t.name,
+            artist: t.artists,
+            album: t.album,
+            image: t.image ?? null,
+            duration: t.duration_ms,
+            youtubeId: t.videoId,
+            url: t.url,
+            position: i,
+          },
+        })
+      )
+    );
+
+    const metaUpdate: Record<string, unknown> = { tracks: ytTracks.length };
+    if (meta) {
+      if (meta.name) metaUpdate.name = meta.name;
+      if (meta.description !== undefined) metaUpdate.description = meta.description ?? null;
+      if (meta.image) metaUpdate.image = meta.image;
+    }
+    await prisma.playlist.update({ where: { id: playlistDbId }, data: metaUpdate });
+
+    return ytTracks;
+  }
+
+  return null;
+}
+
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -192,6 +272,8 @@ export async function GET(
     spotifyId: t.spotifyId,
   }));
 
+  const isYouTube = playlist.youtubeId && playlist.source === "youtube";
+
   if (isSpotify) {
     try {
       const synced = await syncSpotifyPlaylist(
@@ -209,6 +291,29 @@ export async function GET(
           duration_ms: t.duration_ms,
           url: t.url ?? null,
           spotifyId: t.id,
+        }));
+      }
+    } catch {
+      // Sync failed — serve stale data
+    }
+  } else if (isYouTube) {
+    try {
+      const synced = await syncYouTubePlaylist(
+        id,
+        playlist.youtubeId!,
+        playlist.userId,
+        playlist.items.map((t) => ({ id: t.id, youtubeId: t.youtubeId, trackName: t.trackName, artist: t.artist }))
+      );
+      if (synced) {
+        tracks = synced.map((t) => ({
+          id: t.videoId,
+          name: t.name,
+          artists: t.artists,
+          album: t.album,
+          image: t.image ?? null,
+          duration_ms: t.duration_ms,
+          url: t.url,
+          spotifyId: null,
         }));
       }
     } catch {
@@ -256,7 +361,7 @@ export async function GET(
     }
   }
 
-  const updatedPlaylist = isSpotify
+  const updatedPlaylist = (isSpotify || isYouTube)
     ? await prisma.playlist.findUnique({ where: { id }, select: { name: true, description: true, image: true } })
     : null;
 
@@ -267,6 +372,7 @@ export async function GET(
       description: updatedPlaylist?.description ?? playlist.description,
       source: playlist.source,
       spotifyId: playlist.spotifyId,
+      youtubeId: playlist.youtubeId,
       image: updatedPlaylist?.image ?? playlist.image,
       owner: playlist.user.name ?? "",
       tracks: tracks.length,
