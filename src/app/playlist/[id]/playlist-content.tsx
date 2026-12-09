@@ -1,7 +1,7 @@
 "use client";
 
 import { useSession, signOut } from "next-auth/react";
-import { redirect, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useCallback } from "react";
@@ -339,15 +339,19 @@ export default function PlaylistContent() {
     });
   };
 
-  if (status === "loading") {
+  useEffect(() => {
+    if (status !== "loading" && !session) {
+      router.replace("/login");
+    }
+  }, [status, session, router]);
+
+  if (status === "loading" || !session) {
     return (
       <div className="flex flex-1 items-center justify-center">
         <Disc className="h-8 w-8 animate-spin text-accent" />
       </div>
     );
   }
-
-  if (!session) { redirect("/login"); }
 
   if (error) {
     return (

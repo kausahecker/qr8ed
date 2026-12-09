@@ -42,6 +42,16 @@ function createWindow() {
     },
   });
 
+  mainWindow.webContents.on("did-fail-load", (_event, errorCode, errorDescription, validatedURL) => {
+    console.error(`Failed to load: ${errorCode} ${errorDescription} — ${validatedURL}`);
+    setTimeout(() => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        console.log("Retrying load...");
+        mainWindow.loadURL(WEB_URL);
+      }
+    }, 3000);
+  });
+
   mainWindow.loadURL(WEB_URL);
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
