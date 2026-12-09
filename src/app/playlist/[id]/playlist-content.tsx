@@ -18,6 +18,7 @@ type PlaylistInfo = {
   url?: string;
   followers: number;
   source?: string;
+  youtubeId?: string;
 };
 
 type Track = {
@@ -89,7 +90,9 @@ export default function PlaylistContent() {
   const searchTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const [resolvedSource, setResolvedSource] = useState(source);
-  const isCustomResolved = resolvedSource !== "spotify";
+  const isYouTube = resolvedSource === "youtube";
+  const isDbPlaylist = resolvedSource !== "spotify";
+  const isCustomResolved = isDbPlaylist && !isYouTube;
   const artColors = useImageColors(playlist?.image);
 
   const [editingName, setEditingName] = useState(false);
@@ -112,13 +115,13 @@ export default function PlaylistContent() {
       .then((r) => r.json())
       .then((d) => {
         const mine = (d.playlists ?? []) as Array<{ id: string; spotifyId?: string }>;
-        const found = isCustomResolved
+        const found = isDbPlaylist
           ? mine.some((p) => p.id === id)
           : mine.some((p) => p.spotifyId === id);
         setInLibrary(found);
       })
       .catch(() => {});
-  }, [id, status, isCustomResolved]);
+  }, [id, status, isDbPlaylist]);
 
   const handleSaveToLibrary = async () => {
     if (!playlist) return;
@@ -142,7 +145,7 @@ export default function PlaylistContent() {
     setDeleting(true);
     setInLibrary(false);
     try {
-      const body = isCustomResolved ? { id } : { spotifyId: id };
+      const body = isDbPlaylist ? { id } : { spotifyId: id };
       const res = await fetch("/api/library", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
@@ -156,7 +159,7 @@ export default function PlaylistContent() {
         return;
       }
       setDeleting(false);
-      if (isCustomResolved) router.push("/library");
+      if (isDbPlaylist) router.push("/library");
     } catch {
       setInLibrary(true);
       setDeleting(false);
@@ -221,7 +224,7 @@ export default function PlaylistContent() {
 
   const loadMore = useRef<() => void>(() => {});
   loadMore.current = () => {
-    if (loading || isCustomResolved) return;
+    if (loading || isDbPlaylist) return;
     if (trackTotal > 0 && trackOffset.current >= trackTotal) return;
     setLoading(true);
     const off = trackOffset.current;
@@ -251,15 +254,15 @@ export default function PlaylistContent() {
   };
 
   useEffect(() => {
-    if (isCustomResolved) {
+    if (isDbPlaylist) {
       loadCustomPlaylist();
     } else {
       loadMore.current();
     }
-  }, [id, isCustomResolved, loadCustomPlaylist]);
+  }, [id, isDbPlaylist, loadCustomPlaylist]);
 
   useEffect(() => {
-    if (isCustomResolved) return;
+    if (isDbPlaylist) return;
     const el = sentinel.current;
     if (!el) return;
     const scrollRoot = el.closest("main");
@@ -271,7 +274,7 @@ export default function PlaylistContent() {
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [tracks.length, trackTotal, isCustomResolved]);
+  }, [tracks.length, trackTotal, isDbPlaylist]);
 
   const handleSearch = (query: string) => {
     setSearchQuery(query);
@@ -361,7 +364,7 @@ export default function PlaylistContent() {
         <p className="text-sm text-muted-foreground">{error}</p>
         <div className="flex gap-3">
           <Link href="/library" className="rounded-full px-5 py-2 text-sm text-muted-foreground ring-1 ring-border transition-colors hover:bg-surface-hover hover:text-foreground">Go back</Link>
-          <button onClick={() => { setError(null); isCustomResolved ? loadCustomPlaylist() : loadMore.current(); }} className="rounded-full bg-accent px-5 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90">Retry</button>
+          <button onClick={() => { setError(null); isDbPlaylist ? loadCustomPlaylist() : loadMore.current(); }} className="rounded-full bg-accent px-5 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90">Retry</button>
         </div>
       </div>
     );
@@ -494,17 +497,23 @@ export default function PlaylistContent() {
                     {trackTotal > 0 && (
                       <span>{trackTotal} track{trackTotal !== 1 && "s"}</span>
                     )}
-                    {!isCustomResolved && playlist.followers > 0 && (
+                    {!isDbPlaylist && playlist.followers > 0 && (
                       <span>{playlist.followers.toLocaleString()} follower{playlist.followers !== 1 && "s"}</span>
                     )}
                   </div>
 
                   {/* Actions */}
                   <div className="mt-4 flex flex-wrap items-center justify-center sm:justify-start gap-3">
-                    {!isCustomResolved && playlist.url && (
+                    {!isDbPlaylist && playlist.url && (
                       <a href={playlist.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#1DB954] px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-[#1DB954]/20 transition-all hover:shadow-[#1DB954]/30 hover:scale-[1.02]">
                         <svg className="h-4 w-4" viewBox="0 0 24 24" fill="white"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z" /></svg>
                         Open in Spotify
+                      </a>
+                    )}
+                    {isYouTube && playlist.youtubeId && (
+                      <a href={`https://music.youtube.com/playlist?list=${playlist.youtubeId}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#FF0000] px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-[#FF0000]/20 transition-all hover:shadow-[#FF0000]/30 hover:scale-[1.02]">
+                        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="white"><path d="M12 0C5.376 0 0 5.376 0 12s5.376 12 12 12 12-5.376 12-12S18.624 0 12 0zm0 19.104c-3.924 0-7.104-3.18-7.104-7.104S8.076 4.896 12 4.896s7.104 3.18 7.104 7.104-3.18 7.104-7.104 7.104zm0-12.408c-2.928 0-5.304 2.376-5.304 5.304s2.376 5.304 5.304 5.304 5.304-2.376 5.304-5.304-2.376-5.304-5.304-5.304zM10.2 15.3V8.7l5.1 3.3-5.1 3.3z" /></svg>
+                        Open in YouTube Music
                       </a>
                     )}
                     {isCustomResolved && (
@@ -526,7 +535,7 @@ export default function PlaylistContent() {
                         {deleting ? "Deleting..." : "Delete"}
                       </button>
                     )}
-                    {inLibrary === false && !isCustomResolved && (
+                    {inLibrary === false && !isDbPlaylist && (
                       <button
                         onClick={handleSaveToLibrary}
                         disabled={saving}
@@ -667,7 +676,7 @@ export default function PlaylistContent() {
             ))}
 
             {/* Empty states */}
-            {!loading && tracks.length === 0 && !tracksAvailable && !isCustomResolved && (
+            {!loading && tracks.length === 0 && !tracksAvailable && !isDbPlaylist && (
               <div className="flex flex-col items-center justify-center py-16 text-muted">
                 <Disc className="h-12 w-12 mb-3" />
                 <p className="text-sm font-medium text-muted-foreground">This record is sealed</p>
@@ -676,7 +685,7 @@ export default function PlaylistContent() {
               </div>
             )}
 
-            {!loading && tracks.length === 0 && isCustomResolved && (
+            {!loading && tracks.length === 0 && isDbPlaylist && (
               <div className="flex flex-col items-center justify-center py-16 text-muted">
                 <Disc className="h-12 w-12 mb-3" />
                 <p className="text-sm font-medium text-muted-foreground">Empty crate</p>
