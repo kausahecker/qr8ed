@@ -33,11 +33,8 @@ function detectImportSource(input: string): { source: "spotify" | "youtube" | nu
 
 type ModalMode = null | "choose" | "import" | "create";
 
-function isOwnPlaylist(p: SavedPlaylist, userName: string): boolean {
-  if (p.source === "custom") return true;
-  if (!p.owner || p.owner === "you") return true;
-  if (userName && p.owner.toLowerCase() === userName.toLowerCase()) return true;
-  return false;
+function isOwnPlaylist(p: SavedPlaylist): boolean {
+  return p.source === "custom";
 }
 
 function PlaylistCard({ p, onRemove, isMine }: { p: SavedPlaylist; onRemove: (id: string) => void; isMine: boolean }) {
@@ -128,7 +125,6 @@ function PlaylistSection({ title, icon, playlists, onRemove, isMine, count }: {
 
 export default function LibraryPage() {
   const [playlists, setPlaylists] = useState<SavedPlaylist[]>([]);
-  const [userName, setUserName] = useState("");
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState<ModalMode>(null);
 
@@ -143,13 +139,13 @@ export default function LibraryPage() {
   useEffect(() => {
     fetch("/api/library", { cache: "no-store" })
       .then((r) => r.json())
-      .then((d) => { setPlaylists(d.playlists ?? []); setUserName(d.userName ?? ""); })
+      .then((d) => setPlaylists(d.playlists ?? []))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 
-  const myPlaylists = playlists.filter((p) => isOwnPlaylist(p, userName));
-  const savedPlaylists = playlists.filter((p) => !isOwnPlaylist(p, userName));
+  const myPlaylists = playlists.filter((p) => isOwnPlaylist(p));
+  const savedPlaylists = playlists.filter((p) => !isOwnPlaylist(p));
 
   const closeModal = () => {
     setModal(null);
@@ -295,7 +291,7 @@ export default function LibraryPage() {
               count={myPlaylists.length}
             />
             <PlaylistSection
-              title="Saved from Others"
+              title="Saved Playlists"
               icon={<Users className="h-3.5 w-3.5" />}
               playlists={savedPlaylists}
               onRemove={handleRemove}
