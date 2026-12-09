@@ -173,7 +173,7 @@ export default function LibraryPage() {
                     )}
                   </div>
                   <p className="mt-2.5 truncate text-sm font-medium transition-colors group-hover:text-accent">{p.name}</p>
-                  <p className="truncate text-xs text-muted">{p.tracks} track{p.tracks !== 1 && "s"}</p>
+                  <p className="truncate text-xs text-muted">{p.owner}</p>
                 </Link>
                 <button
                   onClick={() => handleRemove(p.id)}
