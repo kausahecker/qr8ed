@@ -653,7 +653,7 @@ export default function PlaylistContent() {
                 ) : (
                   <span className="hidden sm:block w-40 truncate text-xs text-muted">{track.album}</span>
                 )}
-                <span className="w-12 text-right text-xs font-mono text-muted tabular-nums">{formatDuration(track.duration_ms)}</span>
+                {track.duration_ms > 0 && <span className="w-12 text-right text-xs font-mono text-muted tabular-nums">{formatDuration(track.duration_ms)}</span>}
                 {isCustomResolved && (
                   <button
                     onClick={() => handleRemoveTrack(track.id)}
