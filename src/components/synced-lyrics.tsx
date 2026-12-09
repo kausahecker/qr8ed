@@ -278,9 +278,7 @@ export default function SyncedLyrics({
   const [userScrolled, setUserScrolled] = useState(false);
   const scrollTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  if (lines.length === 0) return null;
-
-  const currentIndex = position != null
+  const currentIndex = lines.length > 0 && position != null
     ? lines.reduce((acc, line, i) => (line.time <= position ? i : acc), -1)
     : -1;
 
@@ -300,6 +298,8 @@ export default function SyncedLyrics({
     if (scrollTimeout.current) clearTimeout(scrollTimeout.current);
     scrollTimeout.current = setTimeout(() => setUserScrolled(false), 5000);
   }, []);
+
+  if (lines.length === 0) return null;
 
   if (!isCurrentTrack) {
     const staticText = plainLyrics || lines.map((l) => l.text).join("\n");
