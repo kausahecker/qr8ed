@@ -250,7 +250,13 @@ function TrackContent() {
     const artistName = searchParams.get("artist");
     const albumName = searchParams.get("album");
 
-    fetch(`/api/music/track/${slug}`)
+    const hintParams = new URLSearchParams();
+    if (trackName) hintParams.set("track", trackName);
+    if (artistName) hintParams.set("artist", artistName);
+    if (albumName) hintParams.set("album", albumName);
+    const hintQs = hintParams.toString();
+
+    fetch(`/api/music/track/${slug}${hintQs ? `?${hintQs}` : ""}`)
       .then(async (r) => {
         if (r.ok) return r.json();
         if (r.status === 404 && trackName && artistName) {

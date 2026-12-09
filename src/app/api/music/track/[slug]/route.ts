@@ -13,10 +13,13 @@ const trackInclude = {
   album: { select: { id: true, name: true, slug: true, image: true, spotifyUrl: true, itunesUrl: true, deezerUrl: true } },
 };
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await params;
+  const url = new URL(request.url);
+  const hintTrack = url.searchParams.get("track");
+  const hintArtist = url.searchParams.get("artist");
 
   let track = await prisma.track.findUnique({
     where: { slug },
@@ -24,7 +27,15 @@ export async function GET(
   });
 
   if (!track) {
-    track = await resolveTrackFromSlug(slug);
+    track = await resolveTrackFromSlug(slug, hintTrack, hintArtist);
+  } else if (hintTrack && hintArtist) {
+    const nameMatch = track.name.toLowerCase().includes(hintTrack.toLowerCase())
+      || hintTrack.toLowerCase().includes(track.name.toLowerCase());
+    const artistMatch = track.artist.name.toLowerCase().includes(hintArtist.toLowerCase())
+      || hintArtist.toLowerCase().includes(track.artist.name.toLowerCase());
+    if (!nameMatch || !artistMatch) {
+      track = await resolveTrackFromSlug(slug, hintTrack, hintArtist);
+    }
   }
 
   if (!track) {
@@ -65,11 +76,15 @@ export async function GET(
   return NextResponse.json({ track });
 }
 
-async function resolveTrackFromSlug(slug: string) {
-  const query = slug.replace(/-/g, " ");
+async function resolveTrackFromSlug(slug: string, hintTrack?: string | null, hintArtist?: string | null) {
+  const query = hintTrack && hintArtist
+    ? `${hintTrack} ${hintArtist}`
+    : slug.replace(/-/g, " ");
 
-  // Spotify search first to identify the real track + artist names
-  const sp = await searchSpotifyTrack(query, "");
+  const sp = await searchSpotifyTrack(
+    hintTrack ?? slug.replace(/-/g, " "),
+    hintArtist ?? "",
+  );
   if (!sp.id || !sp.artists.length) return null;
 
   const primaryArtist = sp.artists[0];
