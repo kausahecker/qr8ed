@@ -94,6 +94,9 @@ export default function NowPlayingSidebar() {
   const seekRef = useRef<HTMLDivElement>(null);
   const volRef = useRef<HTMLDivElement>(null);
 
+  // Shared SSE for real-time media state from desktop (must be before effects that use it)
+  const sseState = useMediaSSE();
+
   useEffect(() => {
     const check = () => setIsDesktop(!!window.deviceConnector);
     check();
@@ -108,11 +111,13 @@ export default function NowPlayingSidebar() {
       .catch(() => {});
   }, []);
 
+  // Skip activity polling when SSE is actively providing state (prevents flickering)
   useEffect(() => {
+    if (!isDesktop && sseState?.track) return;
     fetchActivity();
     const interval = setInterval(fetchActivity, 10000);
     return () => clearInterval(interval);
-  }, [fetchActivity]);
+  }, [fetchActivity, isDesktop, sseState?.track]);
 
   // Desktop: poll SMTC status for rich media info + push to server for web sync
   useEffect(() => {
@@ -177,11 +182,12 @@ export default function NowPlayingSidebar() {
     return () => clearInterval(interval);
   }, [seekDragging]);
 
-  // Web: use shared SSE for real-time media state from desktop
-  const sseState = useMediaSSE();
-
+  // Web: apply SSE state to local UI state (use ts to avoid re-applying same update)
+  const lastSseTs = useRef(0);
   useEffect(() => {
     if (window.deviceConnector || !sseState) return;
+    if (sseState.ts === lastSseTs.current) return;
+    lastSseTs.current = sseState.ts;
     setRemoteState(sseState);
     setIsPlaying(sseState.playbackStatus === "playing");
     if (!seekDragging) setPosition(sseState.position ?? 0);
@@ -347,14 +353,15 @@ export default function NowPlayingSidebar() {
     })),
   ];
 
-  // If web-only and remote state has track info, inject it
-  if (!isDesktop && remoteState?.track && allSessions.length === 0) {
+  // If web-only and SSE/remote state has track info, inject it
+  const remoteSrc = sseState ?? remoteState;
+  if (!isDesktop && remoteSrc?.track && allSessions.length === 0) {
     allSessions.push({
-      track: remoteState.track,
-      artist: remoteState.artist ?? "",
-      album: remoteState.album,
-      image: remoteState.image,
-      app: remoteState.app ?? "Desktop",
+      track: remoteSrc.track,
+      artist: remoteSrc.artist ?? "",
+      album: remoteSrc.album,
+      image: remoteSrc.image,
+      app: remoteSrc.app ?? "Desktop",
       device: "Desktop" as string | null,
       source: "remote",
     });
