@@ -540,14 +540,20 @@ function TrackContent() {
           {/* === YOUTUBE PLAYER === */}
           {(youtubeVideoId || youtubeLoading) && (
             <div className="mt-10">
-              <div className="flex items-center gap-3 mb-4">
+              <button
+                onClick={() => !showYoutubePlayer && youtubeVideoId && setShowYoutubePlayer(true)}
+                className="flex items-center gap-3 mb-4 w-full group cursor-pointer"
+              >
                 <div className="h-px flex-1 bg-border" />
-                <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted flex items-center gap-2">
+                <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted flex items-center gap-2 group-hover:text-foreground transition-colors">
                   <YoutubeIcon className="h-3.5 w-3.5 text-red-500" />
                   Listen
+                  {!showYoutubePlayer && youtubeVideoId && (
+                    <Play className="h-3 w-3 text-muted group-hover:text-red-500 transition-colors" />
+                  )}
                 </h2>
                 <div className="h-px flex-1 bg-border" />
-              </div>
+              </button>
 
               {youtubeLoading && !youtubeVideoId && (
                 <div className="flex items-center justify-center py-8">
@@ -555,27 +561,11 @@ function TrackContent() {
                 </div>
               )}
 
-              {youtubeVideoId && !showYoutubePlayer && (
-                <button
-                  onClick={() => setShowYoutubePlayer(true)}
-                  className="w-full rounded-2xl bg-surface ring-1 ring-border p-4 flex items-center gap-4 hover:bg-white/[0.03] transition-colors group"
-                >
-                  <div className="h-12 w-12 rounded-xl bg-red-500/10 flex items-center justify-center ring-1 ring-red-500/20">
-                    <Play className="h-5 w-5 text-red-500 ml-0.5" fill="currentColor" />
-                  </div>
-                  <div className="text-left flex-1">
-                    <p className="text-sm font-medium text-foreground">Play full track</p>
-                    <p className="text-xs text-muted mt-0.5">via YouTube Music</p>
-                  </div>
-                  <YoutubeIcon className="h-5 w-5 text-muted group-hover:text-red-500 transition-colors" />
-                </button>
-              )}
-
               {youtubeVideoId && showYoutubePlayer && (
                 <div className="space-y-3">
                   <div className="relative rounded-2xl overflow-hidden ring-1 ring-border bg-black aspect-video">
                     <iframe
-                      src={`https://www.youtube.com/embed/${youtubeVideoId}?autoplay=1&rel=0`}
+                      src={`https://www.youtube.com/embed/${youtubeVideoId}?rel=0`}
                       allow="autoplay; encrypted-media"
                       allowFullScreen
                       className="absolute inset-0 w-full h-full"
