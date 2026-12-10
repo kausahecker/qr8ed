@@ -6,6 +6,7 @@ import AppShell from "@/components/app-shell";
 import EntityLink from "@/components/entity-link";
 import SyncedLyrics from "@/components/synced-lyrics";
 import { useMediaSSE } from "@/lib/use-media-sse";
+import { useYouTubePlayer } from "@/lib/youtube-player-context";
 
 type Annotation = { body: string; referentText: string; votes: number };
 type LyricsData = { plain: string | null; synced: string | null; geniusId: string | null; annotations: Annotation[] };
@@ -97,6 +98,7 @@ const SOURCE_LABELS: Record<string, string> = {
   "device-connector": "Desktop App",
   scrobbler: "API",
   web: "Web",
+  youtube: "YouTube",
 };
 
 function sourceLabel(source: string) {
@@ -134,6 +136,7 @@ export default function Home() {
   const [pinnedId, setPinnedId] = useState<string | null>(null);
   const [audioDevice, setAudioDevice] = useState<string | null>(null);
   const sseState = useMediaSSE();
+  const yt = useYouTubePlayer();
 
   const fetchActivity = useCallback(() => {
     fetch("/api/scrobble/activity")
@@ -195,7 +198,19 @@ export default function Home() {
     }
   }, [sseState, fetchActivity]);
 
-  const currentlyPlaying = playing.length > 0 ? playing[0] : null;
+  const ytEntry: ActivityEntry | null = yt.active && yt.track ? {
+    id: `yt-${yt.videoId}`,
+    track: yt.track.name,
+    artist: yt.track.artistName,
+    album: yt.track.albumName ?? null,
+    image: yt.track.image ?? null,
+    device: null,
+    app: "YouTube",
+    source: "youtube",
+    timestamp: new Date().toISOString(),
+  } : null;
+
+  const currentlyPlaying = ytEntry ?? (playing.length > 0 ? playing[0] : null);
 
   // The "active" entry: hovered history item, or currently playing, or most recent history
   const activeId = pinnedId ?? hoveredId;
@@ -245,7 +260,7 @@ export default function Home() {
                 <div
                   className={`relative rounded-lg overflow-hidden ring-1 transition-all duration-300 ${
                     !pickedEntry
-                      ? "w-14 h-14 ring-[#1DB954]/50 shadow-lg shadow-[#1DB954]/10"
+                      ? `w-14 h-14 ${ytEntry ? "ring-[#FF0000]/50 shadow-lg shadow-[#FF0000]/10" : "ring-[#1DB954]/50 shadow-lg shadow-[#1DB954]/10"}`
                       : "w-11 h-11 ring-border/40 opacity-50"
                   }`}
                 >
@@ -258,8 +273,8 @@ export default function Home() {
                   )}
                 </div>
                 <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#1DB954] opacity-40" />
-                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#1DB954]" />
+                  <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-40 ${ytEntry ? "bg-[#FF0000]" : "bg-[#1DB954]"}`} />
+                  <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${ytEntry ? "bg-[#FF0000]" : "bg-[#1DB954]"}`} />
                 </span>
               </div>
               {history.length > 0 && (
@@ -325,10 +340,10 @@ export default function Home() {
                   {isActivePlaying && (
                     <div className="flex items-center gap-1.5 mb-1.5">
                       <span className="relative flex h-2 w-2">
-                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#1DB954] opacity-40" />
-                        <span className="relative inline-flex h-2 w-2 rounded-full bg-[#1DB954]" />
+                        <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-40 ${ytEntry ? "bg-[#FF0000]" : "bg-[#1DB954]"}`} />
+                        <span className={`relative inline-flex h-2 w-2 rounded-full ${ytEntry ? "bg-[#FF0000]" : "bg-[#1DB954]"}`} />
                       </span>
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#1DB954]">
+                      <span className={`text-[10px] font-semibold uppercase tracking-wider ${ytEntry ? "text-[#FF0000]" : "text-[#1DB954]"}`}>
                         Now Playing
                       </span>
                     </div>
@@ -405,6 +420,8 @@ export default function Home() {
                   artistName={activeEntry.artist}
                   annotations={annotations}
                   isLive={isActivePlaying}
+                  youtubePosition={ytEntry && isActivePlaying ? yt.position : undefined}
+                  youtubeIsPlaying={ytEntry && isActivePlaying ? yt.playing : undefined}
                 />
               ) : lyrics ? (
                 <div className="text-[13px] text-muted-foreground/80 leading-relaxed whitespace-pre-wrap select-text">
