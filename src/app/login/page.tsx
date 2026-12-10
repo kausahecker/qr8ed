@@ -13,6 +13,9 @@ export default function LoginPage() {
       <div className="relative w-full max-w-sm space-y-10 text-center">
         {/* Branding */}
         <div className="space-y-3">
+          <div className="flex justify-center mb-2">
+            <img src="/icon.svg" alt="" className="h-16 w-16 rounded-2xl" />
+          </div>
           <h1 className="text-5xl font-black tracking-tighter sm:text-6xl">
             qr8ed
           </h1>

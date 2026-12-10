@@ -16,6 +16,21 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "qr8ed",
   description: "qr8ed — music intelligence",
+  manifest: "/manifest.json",
+  icons: {
+    icon: [
+      { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/icon.svg", type: "image/svg+xml" },
+    ],
+    apple: "/apple-touch-icon.png",
+  },
+  themeColor: "#e11d48",
+  openGraph: {
+    title: "qr8ed",
+    description: "Music intelligence — recommendations, harmonic mixing, smart playlists",
+    siteName: "qr8ed",
+    type: "website",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

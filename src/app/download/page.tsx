@@ -23,6 +23,9 @@ export default function DownloadPage() {
     <div className="flex flex-1 items-center justify-center px-4 py-6">
       <div className="w-full max-w-xl space-y-4 text-center">
         <div className="space-y-1">
+          <div className="flex justify-center mb-2">
+            <img src="/icon.svg" alt="qr8ed" className="h-12 w-12 rounded-xl" />
+          </div>
           <h1 className="text-3xl font-bold tracking-tight">Downloads</h1>
           <p className="text-muted-foreground text-sm max-w-sm mx-auto">
             Get qr8ed on your desktop.

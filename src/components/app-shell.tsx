@@ -40,7 +40,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           >
             <Menu className="h-5 w-5" />
           </button>
-          <h1 className="text-lg font-bold tracking-tight sm:text-xl">qr8ed</h1>
+          <div className="flex items-center gap-2">
+            <img src="/icon.svg" alt="" className="h-6 w-6 rounded-md sm:hidden" />
+            <h1 className="text-lg font-bold tracking-tight sm:text-xl">qr8ed</h1>
+          </div>
         </div>
         <div className="flex items-center gap-3">
           <Link href={`/user/${session.user?.id}`} className="flex items-center gap-2.5 rounded-lg px-1.5 py-1 -mx-1.5 transition-colors hover:bg-surface-hover">
