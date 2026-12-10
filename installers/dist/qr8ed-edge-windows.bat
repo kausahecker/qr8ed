@@ -2,7 +2,8 @@
 setlocal enabledelayedexpansion
 
 :: =======================================================
-::  qr8ed Extension Installer ??? Edge / Windows
+::  qr8ed Extension Installer - Edge / Windows
+::  Downloads extension from GitHub and installs via policy
 :: =======================================================
 
 :: Check for admin privileges
@@ -14,99 +15,106 @@ if %errorlevel% neq 0 (
 )
 
 echo.
-echo  ????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????
-echo  ???   qr8ed Extension Installer              ???
-echo  ???   Browser: Edge                            ???
-echo  ???   OS: Windows                            ???
-echo  ????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????
+echo  qr8ed Extension Installer
+echo  Browser: Edge / Windows
+echo  ----------------------------------------
 echo.
 
-:: Set install directory
 set "INSTALL_DIR=%ProgramFiles%\qr8ed\extension"
 
-:: Create install directory
-if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
+:: Create directories
 if not exist "%INSTALL_DIR%\icons" mkdir "%INSTALL_DIR%\icons"
 if not exist "%INSTALL_DIR%\content-scripts" mkdir "%INSTALL_DIR%\content-scripts"
 
-:: Copy extension files
-echo [1/3] Copying extension files...
-copy /y "%~dp0..\extension\manifest.json" "%INSTALL_DIR%\" >nul
-copy /y "%~dp0..\extension\background.js" "%INSTALL_DIR%\" >nul
-copy /y "%~dp0..\extension\sidepanel.html" "%INSTALL_DIR%\" >nul
-copy /y "%~dp0..\extension\sidepanel.js" "%INSTALL_DIR%\" >nul
-copy /y "%~dp0..\extension\icons\*.*" "%INSTALL_DIR%\icons\" >nul
-copy /y "%~dp0..\extension\content-scripts\*.*" "%INSTALL_DIR%\content-scripts\" >nul
+echo [1/4] Downloading extension from GitHub...
+powershell -Command "Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/kausahecker/qr8ed/main/extension/manifest.json' -OutFile '%INSTALL_DIR%\manifest.json'" >nul 2>&1
+if %errorlevel% neq 0 ( echo    Failed to download manifest.json & goto :error )
+powershell -Command "Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/kausahecker/qr8ed/main/extension/background.js' -OutFile '%INSTALL_DIR%\background.js'" >nul 2>&1
+if %errorlevel% neq 0 ( echo    Failed to download background.js & goto :error )
+powershell -Command "Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/kausahecker/qr8ed/main/extension/sidepanel.html' -OutFile '%INSTALL_DIR%\sidepanel.html'" >nul 2>&1
+if %errorlevel% neq 0 ( echo    Failed to download sidepanel.html & goto :error )
+powershell -Command "Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/kausahecker/qr8ed/main/extension/sidepanel.js' -OutFile '%INSTALL_DIR%\sidepanel.js'" >nul 2>&1
+if %errorlevel% neq 0 ( echo    Failed to download sidepanel.js & goto :error )
+powershell -Command "Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/kausahecker/qr8ed/main/extension/icons/icon16.png' -OutFile '%INSTALL_DIR%\icons\icon16.png'" >nul 2>&1
+if %errorlevel% neq 0 ( echo    Failed to download icons/icon16.png & goto :error )
+powershell -Command "Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/kausahecker/qr8ed/main/extension/icons/icon32.png' -OutFile '%INSTALL_DIR%\icons\icon32.png'" >nul 2>&1
+if %errorlevel% neq 0 ( echo    Failed to download icons/icon32.png & goto :error )
+powershell -Command "Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/kausahecker/qr8ed/main/extension/icons/icon48.png' -OutFile '%INSTALL_DIR%\icons\icon48.png'" >nul 2>&1
+if %errorlevel% neq 0 ( echo    Failed to download icons/icon48.png & goto :error )
+powershell -Command "Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/kausahecker/qr8ed/main/extension/icons/icon128.png' -OutFile '%INSTALL_DIR%\icons\icon128.png'" >nul 2>&1
+if %errorlevel% neq 0 ( echo    Failed to download icons/icon128.png & goto :error )
+powershell -Command "Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/kausahecker/qr8ed/main/extension/content-scripts/spotify.js' -OutFile '%INSTALL_DIR%\content-scripts\spotify.js'" >nul 2>&1
+if %errorlevel% neq 0 ( echo    Failed to download content-scripts/spotify.js & goto :error )
+powershell -Command "Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/kausahecker/qr8ed/main/extension/content-scripts/youtube.js' -OutFile '%INSTALL_DIR%\content-scripts\youtube.js'" >nul 2>&1
+if %errorlevel% neq 0 ( echo    Failed to download content-scripts/youtube.js & goto :error )
+powershell -Command "Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/kausahecker/qr8ed/main/extension/content-scripts/overlay.js' -OutFile '%INSTALL_DIR%\content-scripts\overlay.js'" >nul 2>&1
+if %errorlevel% neq 0 ( echo    Failed to download content-scripts/overlay.js & goto :error )
 
-:: Write the update_url into manifest for policy-based install
+echo        Download complete.
+
+echo [2/4] Configuring extension...
 powershell -Command "& { $m = Get-Content '%INSTALL_DIR%\manifest.json' -Raw | ConvertFrom-Json; $m | Add-Member -NotePropertyName 'update_url' -NotePropertyValue 'https://clients2.google.com/service/update2/crx' -Force; $m | ConvertTo-Json -Depth 10 | Set-Content '%INSTALL_DIR%\manifest.json' -Encoding utf8 }"
 
-echo [2/3] Configuring Edge extension policy...
+echo [3/4] Setting Edge registry policies...
+set "POLICY_ROOT=HKLM\SOFTWARE\Policies\Microsoft\Edge"
 
-:: Create registry path for ExtensionSettings
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge\ExtensionSettings" /f >nul 2>&1
+reg add "%POLICY_ROOT%" /f >nul 2>&1
+reg add "%POLICY_ROOT%" /v DeveloperToolsAvailability /t REG_DWORD /d 1 /f >nul 2>&1
+reg add "%POLICY_ROOT%\ExtensionInstallSources" /f >nul 2>&1
+reg add "%POLICY_ROOT%\ExtensionInstallSources" /v 1 /t REG_SZ /d "%INSTALL_DIR%" /f >nul 2>&1
 
-:: Generate the extension ID from the install path
-:: For unpacked extensions loaded via policy, we use the path-based approach
-:: Set ExtensionSettings to allow the extension from the install path
-powershell -ExecutionPolicy Bypass -Command "& {
-    $extDir = '%INSTALL_DIR%'
-
-    # Create the ExtensionInstallForcelist key
-    $forcelistPath = 'HKLM\SOFTWARE\Policies\Microsoft\Edge\ExtensionInstallForcelist'
-    reg add $forcelistPath /f 2>$null | Out-Null
-
-    # Find next available index
-    $idx = 1
-    while ($true) {
-        $val = reg query $forcelistPath /v $idx 2>$null
-        if ($LASTEXITCODE -ne 0) { break }
-        $idx++
-    }
-
-    # For developer/unpacked extensions, we use a different approach
-    # We'll set up the extension via ExtensionSettings with installation_mode
-    $settingsPath = 'HKLM\SOFTWARE\Policies\Microsoft\Edge\ExtensionSettings'
-
-    # Use the wildcard policy to allow all unpacked extensions from the install dir
-    # Then load via developer mode registry key
-    $devToolsPath = 'HKLM\SOFTWARE\Policies\Microsoft\Edge\DeveloperToolsAvailability'
-    $parentPath = Split-Path $devToolsPath
-    reg add $parentPath /f 2>$null | Out-Null
-    reg add $parentPath /v DeveloperToolsAvailability /t REG_DWORD /d 1 /f 2>$null | Out-Null
-
-    # Set the unpacked extension load path
-    $loadPath = 'HKLM\SOFTWARE\Policies\Microsoft\Edge\ExtensionInstallSources'
-    reg add $loadPath /f 2>$null | Out-Null
-    reg add $loadPath /v 1 /t REG_SZ /d $extDir /f 2>$null | Out-Null
-
-    Write-Host '       Registry policies configured.'
-}"
-
-echo [3/3] Creating Start Menu shortcut...
+echo [4/4] Creating uninstaller shortcut...
 powershell -Command "& {
     $startMenu = [Environment]::GetFolderPath('CommonStartMenu')
-    $shortcutDir = Join-Path $startMenu 'Programs\qr8ed'
-    if (-not (Test-Path $shortcutDir)) { New-Item -ItemType Directory -Force $shortcutDir | Out-Null }
-
+    $dir = Join-Path $startMenu 'Programs\qr8ed'
+    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force $dir | Out-Null }
     $ws = New-Object -ComObject WScript.Shell
-    $sc = $ws.CreateShortcut((Join-Path $shortcutDir 'Uninstall qr8ed (Edge).lnk'))
-    $sc.TargetPath = '%~dp0qr8ed-edge-windows-uninstall.bat'
+    $sc = $ws.CreateShortcut((Join-Path $dir 'Uninstall qr8ed (Edge).lnk'))
+    $sc.TargetPath = '%INSTALL_DIR%\uninstall.bat'
     $sc.Description = 'Uninstall qr8ed extension for Edge'
     $sc.Save()
 }"
 
+:: Write embedded uninstaller next to extension
+(
+echo @echo off
+echo setlocal
+echo net session ^>nul 2^>^&1
+echo if %%errorlevel%% neq 0 ^(
+echo     powershell -Command "Start-Process -FilePath '%%~f0' -Verb RunAs"
+echo     exit /b
+echo ^)
+echo echo Uninstalling qr8ed extension for Edge...
+echo set "INSTALL_DIR=%%ProgramFiles%%\qr8ed\extension"
+echo set "POLICY_ROOT=HKLM\SOFTWARE\Policies\Microsoft\Edge"
+echo reg delete "%%POLICY_ROOT%%\ExtensionInstallSources" /f ^>nul 2^>^&1
+echo reg delete "%%POLICY_ROOT%%\ExtensionSettings" /f ^>nul 2^>^&1
+echo powershell -Command "& { $d = Join-Path ([Environment]::GetFolderPath('CommonStartMenu')) 'Programs\qr8ed'; if (Test-Path $d) { Remove-Item -Recurse -Force $d } }"
+echo rmdir /s /q "%%INSTALL_DIR%%" 2^>nul
+echo dir /b "%%ProgramFiles%%\qr8ed" 2^>nul ^| findstr . ^>nul ^|^| rmdir "%%ProgramFiles%%\qr8ed" 2^>nul
+echo echo.
+echo echo qr8ed extension for Edge has been removed.
+echo echo Please restart Edge for changes to take effect.
+echo pause
+) > "%INSTALL_DIR%\uninstall.bat"
+
 echo.
-echo  ????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????
-echo  ???   Installation complete!                  ???
-echo  ???                                            ???
-echo  ???   Next steps:                              ???
-echo  ???   1. Close and reopen Edge                  ???
-echo  ???   2. The qr8ed extension will appear       ???
-echo  ???      in your extensions bar                 ???
-echo  ???                                            ???
-echo  ???   To uninstall, run:                        ???
-echo  ???   qr8ed-edge-windows-uninstall.bat        ???
-echo  ????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????
+echo  ----------------------------------------
+echo  Installation complete!
+echo.
+echo  1. Close and reopen Edge
+echo  2. The qr8ed extension will appear
+echo     in your extensions bar
+echo.
+echo  To uninstall: Start Menu ^> qr8ed ^> Uninstall
+echo  ----------------------------------------
 echo.
 pause
+exit /b
+
+:error
+echo.
+echo  Installation failed - could not download extension files.
+echo  Check your internet connection and try again.
+pause
+exit /b 1
