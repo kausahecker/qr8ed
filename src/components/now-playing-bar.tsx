@@ -254,47 +254,59 @@ export default function NowPlayingSidebar() {
   }, [fetchActivity]);
 
   const commitSeek = useCallback((pct: number) => {
-    const newPos = pct * duration;
-    setPosition(newPos);
-    if (window.deviceConnector?.mediaSeek) {
-      window.deviceConnector.mediaSeek(newPos);
+    if (ytActive && yt.duration > 0) {
+      yt.seek(pct * yt.duration);
     } else {
-      fetch("/api/media-control", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "seek", value: newPos }),
-      });
+      const newPos = pct * duration;
+      setPosition(newPos);
+      if (window.deviceConnector?.mediaSeek) {
+        window.deviceConnector.mediaSeek(newPos);
+      } else {
+        fetch("/api/media-control", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "seek", value: newPos }),
+        });
+      }
     }
-  }, [duration]);
+  }, [duration, ytActive, yt]);
+
+  const getSeekDuration = useCallback(() => {
+    if (ytActive && yt.duration > 0) return yt.duration;
+    return duration > 0 ? duration : lastGoodDuration.current;
+  }, [ytActive, yt.duration, duration]);
 
   const handleSeekDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    if (duration <= 0) return;
+    const dur = getSeekDuration();
+    if (dur <= 0) return;
     e.preventDefault();
     setSeekDragging(true);
     const rect = seekRef.current!.getBoundingClientRect();
     const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    setPosition(pct * duration);
-  }, [duration]);
+    setPosition(pct * dur);
+  }, [getSeekDuration]);
 
   useEffect(() => {
     if (!seekDragging) return;
     const onMove = (e: MouseEvent) => {
       const rect = seekRef.current?.getBoundingClientRect();
-      if (!rect || duration <= 0) return;
+      const dur = getSeekDuration();
+      if (!rect || dur <= 0) return;
       const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-      setPosition(pct * duration);
+      setPosition(pct * dur);
     };
     const onUp = (e: MouseEvent) => {
       setSeekDragging(false);
       const rect = seekRef.current?.getBoundingClientRect();
-      if (!rect || duration <= 0) return;
+      const dur = getSeekDuration();
+      if (!rect || dur <= 0) return;
       const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
       commitSeek(pct);
     };
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
     return () => { window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); };
-  }, [seekDragging, duration, commitSeek]);
+  }, [seekDragging, getSeekDuration, commitSeek]);
 
   const commitVolume = useCallback((pct: number) => {
     const newVol = Math.round(pct * 100);
@@ -492,7 +504,7 @@ export default function NowPlayingSidebar() {
       {/* Controls */}
       <div className="flex items-center justify-center gap-3 mt-1">
         <button
-          onClick={() => sendCommand("prev")}
+          onClick={() => isYtCurrent ? yt.skipPrev() : sendCommand("prev")}
           className="text-muted-foreground hover:text-foreground transition-colors"
         >
           <SkipBack className="h-3.5 w-3.5" fill="currentColor" />
@@ -508,7 +520,7 @@ export default function NowPlayingSidebar() {
           )}
         </button>
         <button
-          onClick={() => sendCommand("next")}
+          onClick={() => isYtCurrent ? yt.skipNext() : sendCommand("next")}
           className="text-muted-foreground hover:text-foreground transition-colors"
         >
           <SkipForward className="h-3.5 w-3.5" fill="currentColor" />

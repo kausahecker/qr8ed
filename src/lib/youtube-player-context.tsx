@@ -15,6 +15,7 @@ declare global {
       getDuration(): number;
       pauseVideo(): void;
       playVideo(): void;
+      seekTo(seconds: number, allowSeekAhead?: boolean): void;
       getPlayerState(): number;
     }
     interface PlayerOptions {
@@ -58,6 +59,7 @@ type YouTubePlayerActions = {
   pause: () => void;
   resume: () => void;
   stop: () => void;
+  seek: (seconds: number) => void;
   changeVideo: (videoId: string, track: TrackInfo) => void;
   playQueue: (items: QueueItem[], startIndex?: number) => void;
   skipNext: () => void;
@@ -270,6 +272,11 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
     try { playerRef.current?.playVideo(); } catch {}
   }, []);
 
+  const seek = useCallback((seconds: number) => {
+    try { playerRef.current?.seekTo(seconds, true); } catch {}
+    setState((prev) => ({ ...prev, position: seconds }));
+  }, []);
+
   const stop = useCallback(() => {
     stopPolling();
     try { playerRef.current?.destroy(); } catch {}
@@ -319,7 +326,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
   }, [createPlayer]);
 
   return (
-    <YouTubePlayerContext.Provider value={{ ...state, play, pause, resume, stop, changeVideo, playQueue, skipNext, skipPrev }}>
+    <YouTubePlayerContext.Provider value={{ ...state, play, pause, resume, stop, seek, changeVideo, playQueue, skipNext, skipPrev }}>
       {children}
       {/* Hidden container for the YT iframe — always mounted */}
       <div className="h-0 w-0 overflow-hidden fixed pointer-events-none" aria-hidden="true">
