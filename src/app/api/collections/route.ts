@@ -1,0 +1,637 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import { getAuthUser } from "@/lib/auth-helpers";
+
+type CollectionItem = {
+  type: "track" | "artist" | "album" | "user" | "playlist";
+  id: string;
+  name: string;
+  subtitle?: string;
+  image?: string | null;
+  slug?: string;
+  extra?: Record<string, unknown>;
+};
+
+type Collection = {
+  key: string;
+  title: string;
+  description: string;
+  entityTypes: string[];
+  items: CollectionItem[];
+};
+
+async function getFriendIds(userId: string): Promise<string[]> {
+  const friendships = await prisma.friendship.findMany({
+    where: { status: "accepted", OR: [{ senderId: userId }, { receiverId: userId }] },
+    select: { senderId: true, receiverId: true },
+  });
+  return friendships.map((f) => (f.senderId === userId ? f.receiverId : f.senderId));
+}
+
+async function recentlyPlayedByFriends(userId: string): Promise<Collection | null> {
+  const friendIds = await getFriendIds(userId);
+  if (friendIds.length === 0) return null;
+
+  const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
+  const recentScrobbles = await prisma.scrobble.findMany({
+    where: { userId: { in: friendIds }, timestamp: { gte: tenMinutesAgo } },
+    orderBy: { timestamp: "desc" },
+    take: 50,
+  });
+
+  if (recentScrobbles.length === 0) {
+    const latestScrobbles = await prisma.scrobble.findMany({
+      where: { userId: { in: friendIds } },
+      orderBy: { timestamp: "desc" },
+      take: 50,
+    });
+    if (latestScrobbles.length === 0) return null;
+
+    const friends = await prisma.user.findMany({
+      where: { id: { in: friendIds } },
+      select: { id: true, name: true, image: true },
+    });
+    const friendMap = new Map(friends.map((f) => [f.id, f]));
+
+    const seen = new Set<string>();
+    const items: CollectionItem[] = [];
+    for (const s of latestScrobbles) {
+      const key = `${s.track}|${s.artist}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const friend = friendMap.get(s.userId);
+      items.push({
+        type: "track",
+        id: s.id,
+        name: s.track,
+        subtitle: s.artist,
+        image: s.image,
+        extra: { friendName: friend?.name ?? "A friend", friendImage: friend?.image, album: s.album },
+      });
+      if (items.length >= 15) break;
+    }
+    if (items.length === 0) return null;
+    return {
+      key: "recently-played-by-friends",
+      title: "Recently Played by Friends",
+      description: "Songs your friends just listened to",
+      entityTypes: ["track"],
+      items,
+    };
+  }
+
+  const friends = await prisma.user.findMany({
+    where: { id: { in: friendIds } },
+    select: { id: true, name: true, image: true },
+  });
+  const friendMap = new Map(friends.map((f) => [f.id, f]));
+
+  const seen = new Set<string>();
+  const items: CollectionItem[] = [];
+  for (const s of recentScrobbles) {
+    const key = `${s.track}|${s.artist}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const friend = friendMap.get(s.userId);
+    items.push({
+      type: "track",
+      id: s.id,
+      name: s.track,
+      subtitle: s.artist,
+      image: s.image,
+      extra: { friendName: friend?.name ?? "A friend", friendImage: friend?.image, album: s.album },
+    });
+    if (items.length >= 15) break;
+  }
+
+  if (items.length === 0) return null;
+  return {
+    key: "recently-played-by-friends",
+    title: "Recently Played by Friends",
+    description: "Songs your friends just listened to",
+    entityTypes: ["track"],
+    items,
+  };
+}
+
+async function topSongsThisWeek(): Promise<Collection | null> {
+  const oneWeekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  const scrobbles = await prisma.scrobble.groupBy({
+    by: ["track", "artist"],
+    where: { timestamp: { gte: oneWeekAgo } },
+    _count: { id: true },
+    orderBy: { _count: { id: "desc" } },
+    take: 20,
+  });
+
+  if (scrobbles.length === 0) return null;
+
+  const items: CollectionItem[] = [];
+  for (const s of scrobbles) {
+    const latest = await prisma.scrobble.findFirst({
+      where: { track: s.track, artist: s.artist, timestamp: { gte: oneWeekAgo } },
+      orderBy: { timestamp: "desc" },
+      select: { id: true, image: true, album: true },
+    });
+    items.push({
+      type: "track",
+      id: latest?.id ?? `${s.track}-${s.artist}`,
+      name: s.track,
+      subtitle: s.artist,
+      image: latest?.image,
+      extra: { plays: s._count.id, album: latest?.album },
+    });
+  }
+
+  return {
+    key: "top-songs-this-week",
+    title: "Top Songs This Week",
+    description: "Trending tracks across all qr8ed users",
+    entityTypes: ["track"],
+    items,
+  };
+}
+
+async function oneHitCheck(userId: string): Promise<Collection | null> {
+  const threeMonthsAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+  const artistCounts = await prisma.scrobble.groupBy({
+    by: ["artist"],
+    where: { userId, timestamp: { gte: threeMonthsAgo } },
+    _count: { id: true },
+    having: { id: { _count: { gte: 2 } } },
+    orderBy: { _count: { id: "desc" } },
+    take: 100,
+  });
+
+  const oneHitArtists: { artist: string; track: string; image: string | null; plays: number }[] = [];
+  for (const ac of artistCounts) {
+    const distinctTracks = await prisma.scrobble.groupBy({
+      by: ["track"],
+      where: { userId, artist: ac.artist, timestamp: { gte: threeMonthsAgo } },
+    });
+    if (distinctTracks.length === 1) {
+      const latest = await prisma.scrobble.findFirst({
+        where: { userId, artist: ac.artist },
+        orderBy: { timestamp: "desc" },
+        select: { image: true, track: true },
+      });
+      oneHitArtists.push({
+        artist: ac.artist,
+        track: latest?.track ?? distinctTracks[0].track,
+        image: latest?.image ?? null,
+        plays: ac._count.id,
+      });
+    }
+    if (oneHitArtists.length >= 15) break;
+  }
+
+  if (oneHitArtists.length === 0) return null;
+
+  return {
+    key: "one-hit-check",
+    title: "One-Hit Check",
+    description: "You've only heard one song from these artists — explore more",
+    entityTypes: ["artist"],
+    items: oneHitArtists.map((a) => ({
+      type: "artist" as const,
+      id: a.artist,
+      name: a.artist,
+      subtitle: `${a.plays} plays of "${a.track}"`,
+      image: a.image,
+    })),
+  };
+}
+
+async function artistsYourFriendsFollow(userId: string): Promise<Collection | null> {
+  const friendIds = await getFriendIds(userId);
+  if (friendIds.length === 0) return null;
+
+  const threeMonthsAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+
+  const myArtists = await prisma.scrobble.groupBy({
+    by: ["artist"],
+    where: { userId, timestamp: { gte: threeMonthsAgo } },
+  });
+  const myArtistSet = new Set(myArtists.map((a) => a.artist));
+
+  const friendArtists = await prisma.scrobble.groupBy({
+    by: ["artist"],
+    where: { userId: { in: friendIds }, timestamp: { gte: threeMonthsAgo } },
+    _count: { id: true },
+    orderBy: { _count: { id: "desc" } },
+    take: 50,
+  });
+
+  const items: CollectionItem[] = [];
+  for (const fa of friendArtists) {
+    if (myArtistSet.has(fa.artist)) continue;
+    const latest = await prisma.scrobble.findFirst({
+      where: { artist: fa.artist, userId: { in: friendIds } },
+      orderBy: { timestamp: "desc" },
+      select: { image: true },
+    });
+    items.push({
+      type: "artist",
+      id: fa.artist,
+      name: fa.artist,
+      subtitle: `${fa._count.id} plays by friends`,
+      image: latest?.image,
+    });
+    if (items.length >= 15) break;
+  }
+
+  if (items.length === 0) return null;
+  return {
+    key: "artists-your-friends-follow",
+    title: "Artists Your Friends Follow",
+    description: "Popular in your friend circle, unexplored by you",
+    entityTypes: ["artist"],
+    items,
+  };
+}
+
+async function tasteTwins(userId: string): Promise<Collection | null> {
+  const threeMonthsAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+
+  const myArtists = await prisma.scrobble.groupBy({
+    by: ["artist"],
+    where: { userId, timestamp: { gte: threeMonthsAgo } },
+    _count: { id: true },
+    orderBy: { _count: { id: "desc" } },
+    take: 30,
+  });
+
+  if (myArtists.length < 3) return null;
+  const myTopArtists = myArtists.map((a) => a.artist);
+
+  const otherUsers = await prisma.user.findMany({
+    where: { id: { not: userId } },
+    select: { id: true, name: true, image: true },
+    take: 200,
+  });
+
+  const scores: { user: typeof otherUsers[0]; score: number; shared: number }[] = [];
+  for (const other of otherUsers) {
+    const theirArtists = await prisma.scrobble.groupBy({
+      by: ["artist"],
+      where: { userId: other.id, artist: { in: myTopArtists }, timestamp: { gte: threeMonthsAgo } },
+    });
+    if (theirArtists.length >= 3) {
+      scores.push({ user: other, score: Math.round((theirArtists.length / myTopArtists.length) * 100), shared: theirArtists.length });
+    }
+  }
+
+  scores.sort((a, b) => b.score - a.score);
+  const top = scores.slice(0, 10);
+  if (top.length === 0) return null;
+
+  return {
+    key: "taste-twins",
+    title: "Taste Twins",
+    description: "Users with the highest listening overlap with you",
+    entityTypes: ["user"],
+    items: top.map((t) => ({
+      type: "user" as const,
+      id: t.user.id,
+      name: t.user.name ?? "Unknown",
+      subtitle: `${t.score}% match · ${t.shared} shared artists`,
+      image: t.user.image,
+    })),
+  };
+}
+
+async function peopleWhoListenTo(userId: string): Promise<Collection | null> {
+  const threeMonthsAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+
+  const topArtist = await prisma.scrobble.groupBy({
+    by: ["artist"],
+    where: { userId, timestamp: { gte: threeMonthsAgo } },
+    _count: { id: true },
+    orderBy: { _count: { id: "desc" } },
+    take: 1,
+  });
+
+  if (topArtist.length === 0) return null;
+  const artistName = topArtist[0].artist;
+
+  const listeners = await prisma.scrobble.groupBy({
+    by: ["userId"],
+    where: { artist: artistName, userId: { not: userId }, timestamp: { gte: threeMonthsAgo } },
+    _count: { id: true },
+    orderBy: { _count: { id: "desc" } },
+    take: 15,
+  });
+
+  if (listeners.length === 0) return null;
+
+  const users = await prisma.user.findMany({
+    where: { id: { in: listeners.map((l) => l.userId) } },
+    select: { id: true, name: true, image: true },
+  });
+  const userMap = new Map(users.map((u) => [u.id, u]));
+
+  return {
+    key: "people-who-listen-to",
+    title: `People Who Listen to ${artistName}`,
+    description: `Find users who share your love for ${artistName}`,
+    entityTypes: ["user"],
+    items: listeners.map((l) => {
+      const u = userMap.get(l.userId);
+      return {
+        type: "user" as const,
+        id: l.userId,
+        name: u?.name ?? "Unknown",
+        subtitle: `${l._count.id} plays`,
+        image: u?.image,
+      };
+    }),
+  };
+}
+
+async function topCurators(): Promise<Collection | null> {
+  const publicPlaylists = await prisma.playlist.findMany({
+    where: { isPublic: true, tracks: { gt: 0 } },
+    orderBy: { tracks: "desc" },
+    take: 30,
+    include: { ownerUser: { select: { id: true, name: true, image: true } }, user: { select: { id: true, name: true, image: true } } },
+  });
+
+  if (publicPlaylists.length === 0) return null;
+
+  const userPlaylistCounts = new Map<string, { user: { id: string; name: string | null; image: string | null }; totalTracks: number; playlistCount: number }>();
+  for (const p of publicPlaylists) {
+    const owner = p.ownerUser ?? p.user;
+    const existing = userPlaylistCounts.get(owner.id);
+    if (existing) {
+      existing.totalTracks += p.tracks;
+      existing.playlistCount += 1;
+    } else {
+      userPlaylistCounts.set(owner.id, { user: owner, totalTracks: p.tracks, playlistCount: 1 });
+    }
+  }
+
+  const sorted = Array.from(userPlaylistCounts.values()).sort((a, b) => b.totalTracks - a.totalTracks).slice(0, 10);
+  if (sorted.length === 0) return null;
+
+  return {
+    key: "top-curators",
+    title: "Top Curators",
+    description: "Users with the most popular playlists",
+    entityTypes: ["user"],
+    items: sorted.map((s) => ({
+      type: "user" as const,
+      id: s.user.id,
+      name: s.user.name ?? "Unknown",
+      subtitle: `${s.playlistCount} playlists · ${s.totalTracks} tracks`,
+      image: s.user.image,
+    })),
+  };
+}
+
+async function collaborationGraph(userId: string): Promise<Collection | null> {
+  const threeMonthsAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+
+  const myTopArtists = await prisma.scrobble.groupBy({
+    by: ["artist"],
+    where: { userId, timestamp: { gte: threeMonthsAgo } },
+    _count: { id: true },
+    orderBy: { _count: { id: "desc" } },
+    take: 10,
+  });
+
+  if (myTopArtists.length === 0) return null;
+
+  const artistSlugs = await prisma.artist.findMany({
+    where: { name: { in: myTopArtists.map((a) => a.artist), mode: "insensitive" } },
+    select: { id: true, name: true },
+  });
+
+  if (artistSlugs.length === 0) return null;
+  const artistIds = artistSlugs.map((a) => a.id);
+  const myArtistNames = new Set(myTopArtists.map((a) => a.artist.toLowerCase()));
+
+  const collabs = await prisma.trackArtist.findMany({
+    where: { artistId: { in: artistIds }, role: "featured" },
+    select: { trackId: true },
+    take: 100,
+  });
+
+  if (collabs.length === 0) {
+    const primaryCollabs = await prisma.trackArtist.findMany({
+      where: { trackId: { in: (await prisma.trackArtist.findMany({ where: { artistId: { in: artistIds } }, select: { trackId: true }, take: 100 })).map((t) => t.trackId) }, artistId: { notIn: artistIds } },
+      select: { artistId: true },
+      take: 50,
+    });
+
+    if (primaryCollabs.length === 0) return null;
+
+    const collabArtists = await prisma.artist.findMany({
+      where: { id: { in: primaryCollabs.map((c) => c.artistId) } },
+      select: { id: true, name: true, slug: true, image: true },
+    });
+
+    const filtered = collabArtists.filter((a) => !myArtistNames.has(a.name.toLowerCase()));
+    if (filtered.length === 0) return null;
+
+    return {
+      key: "collaboration-graph",
+      title: "Collaboration Graph",
+      description: "Artists who've featured on tracks with artists you love",
+      entityTypes: ["artist"],
+      items: filtered.slice(0, 15).map((a) => ({
+        type: "artist" as const,
+        id: a.id,
+        name: a.name,
+        slug: a.slug,
+        image: a.image,
+      })),
+    };
+  }
+
+  const trackIds = collabs.map((c) => c.trackId);
+  const otherArtists = await prisma.trackArtist.findMany({
+    where: { trackId: { in: trackIds }, artistId: { notIn: artistIds } },
+    select: { artistId: true },
+  });
+
+  const artistCountMap = new Map<string, number>();
+  for (const oa of otherArtists) {
+    artistCountMap.set(oa.artistId, (artistCountMap.get(oa.artistId) ?? 0) + 1);
+  }
+
+  const sortedIds = Array.from(artistCountMap.entries()).sort((a, b) => b[1] - a[1]).slice(0, 15);
+  if (sortedIds.length === 0) return null;
+
+  const artists = await prisma.artist.findMany({
+    where: { id: { in: sortedIds.map((s) => s[0]) } },
+    select: { id: true, name: true, slug: true, image: true },
+  });
+  const artistMap = new Map(artists.map((a) => [a.id, a]));
+
+  const filtered = sortedIds
+    .map((s) => artistMap.get(s[0]))
+    .filter((a): a is NonNullable<typeof a> => !!a && !myArtistNames.has(a.name.toLowerCase()));
+
+  if (filtered.length === 0) return null;
+
+  return {
+    key: "collaboration-graph",
+    title: "Collaboration Graph",
+    description: "Artists who've featured on tracks with artists you love",
+    entityTypes: ["artist"],
+    items: filtered.map((a) => ({
+      type: "artist" as const,
+      id: a.id,
+      name: a.name,
+      slug: a.slug,
+      image: a.image,
+    })),
+  };
+}
+
+async function friendsOfFriends(userId: string): Promise<Collection | null> {
+  const friendIds = await getFriendIds(userId);
+  if (friendIds.length === 0) return null;
+
+  const friendsOfFriendsShips = await prisma.friendship.findMany({
+    where: {
+      status: "accepted",
+      OR: [
+        { senderId: { in: friendIds }, receiverId: { notIn: [userId, ...friendIds] } },
+        { receiverId: { in: friendIds }, senderId: { notIn: [userId, ...friendIds] } },
+      ],
+    },
+  });
+
+  const fofCountMap = new Map<string, number>();
+  for (const f of friendsOfFriendsShips) {
+    const fofId = friendIds.includes(f.senderId) ? f.receiverId : f.senderId;
+    fofCountMap.set(fofId, (fofCountMap.get(fofId) ?? 0) + 1);
+  }
+
+  const sorted = Array.from(fofCountMap.entries()).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  if (sorted.length === 0) return null;
+
+  const users = await prisma.user.findMany({
+    where: { id: { in: sorted.map((s) => s[0]) } },
+    select: { id: true, name: true, image: true },
+  });
+  const userMap = new Map(users.map((u) => [u.id, u]));
+
+  return {
+    key: "friends-of-friends",
+    title: "Friends of Friends",
+    description: "Second-degree connections you might know",
+    entityTypes: ["user"],
+    items: sorted.map((s) => {
+      const u = userMap.get(s[0]);
+      return {
+        type: "user" as const,
+        id: s[0],
+        name: u?.name ?? "Unknown",
+        subtitle: `${s[1]} mutual friend${s[1] > 1 ? "s" : ""}`,
+        image: u?.image,
+      };
+    }),
+  };
+}
+
+async function completeTheDiscography(userId: string): Promise<Collection | null> {
+  const threeMonthsAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+
+  const topArtists = await prisma.scrobble.groupBy({
+    by: ["artist"],
+    where: { userId, timestamp: { gte: threeMonthsAgo } },
+    _count: { id: true },
+    orderBy: { _count: { id: "desc" } },
+    take: 10,
+  });
+
+  if (topArtists.length === 0) return null;
+
+  const items: CollectionItem[] = [];
+
+  for (const ta of topArtists) {
+    const artist = await prisma.artist.findFirst({
+      where: { name: { equals: ta.artist, mode: "insensitive" } },
+      select: { id: true, name: true },
+    });
+    if (!artist) continue;
+
+    const allAlbums = await prisma.album.findMany({
+      where: { artistId: artist.id },
+      select: { id: true, name: true, slug: true, image: true, albumType: true },
+    });
+    if (allAlbums.length <= 1) continue;
+
+    const myTracks = await prisma.scrobble.groupBy({
+      by: ["track"],
+      where: { userId, artist: ta.artist, timestamp: { gte: threeMonthsAgo } },
+    });
+    const myTrackNames = new Set(myTracks.map((t) => t.track.toLowerCase()));
+
+    for (const album of allAlbums) {
+      const albumTracks = await prisma.track.findMany({
+        where: { albumId: album.id },
+        select: { name: true },
+      });
+      const listened = albumTracks.filter((t) => myTrackNames.has(t.name.toLowerCase()));
+      if (listened.length === 0 && albumTracks.length > 0) {
+        items.push({
+          type: "album",
+          id: album.id,
+          name: album.name,
+          subtitle: `${artist.name} · ${albumTracks.length} tracks`,
+          image: album.image,
+          slug: album.slug,
+        });
+      }
+    }
+    if (items.length >= 15) break;
+  }
+
+  if (items.length === 0) return null;
+
+  return {
+    key: "complete-the-discography",
+    title: "Complete the Discography",
+    description: "Albums you're missing from artists you love",
+    entityTypes: ["album"],
+    items: items.slice(0, 15),
+  };
+}
+
+const ALL_COLLECTORS = [
+  { key: "recently-played-by-friends", fn: recentlyPlayedByFriends, needsUser: true },
+  { key: "top-songs-this-week", fn: topSongsThisWeek, needsUser: false },
+  { key: "one-hit-check", fn: oneHitCheck, needsUser: true },
+  { key: "artists-your-friends-follow", fn: artistsYourFriendsFollow, needsUser: true },
+  { key: "collaboration-graph", fn: collaborationGraph, needsUser: true },
+  { key: "taste-twins", fn: tasteTwins, needsUser: true },
+  { key: "people-who-listen-to", fn: peopleWhoListenTo, needsUser: true },
+  { key: "friends-of-friends", fn: friendsOfFriends, needsUser: true },
+  { key: "complete-the-discography", fn: completeTheDiscography, needsUser: true },
+  { key: "top-curators", fn: topCurators, needsUser: false },
+] as const;
+
+export async function GET() {
+  const user = await getAuthUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const results = await Promise.allSettled(
+    ALL_COLLECTORS.map(async (c) => {
+      const result = c.needsUser
+        ? await (c.fn as (userId: string) => Promise<Collection | null>)(user.id)
+        : await (c.fn as () => Promise<Collection | null>)();
+      return result;
+    })
+  );
+
+  const collections = results
+    .map((r) => (r.status === "fulfilled" ? r.value : null))
+    .filter((c): c is Collection => c !== null && c.items.length > 0);
+
+  return NextResponse.json({ collections });
+}

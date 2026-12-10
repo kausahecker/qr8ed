@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Search, X, Music, User, UserPlus, Check, Clock } from "lucide-react";
 import AppShell from "@/components/app-shell";
 import EntityLink from "@/components/entity-link";
+import CollectionRow from "@/components/collection-row";
 
 type Track = {
   id: string; name: string; artist: string; album: string;
@@ -27,6 +28,22 @@ type UserResult = {
   friendship: { status: string; direction: "sent" | "received" } | null;
 };
 
+type CollectionData = {
+  key: string;
+  title: string;
+  description: string;
+  entityTypes: string[];
+  items: {
+    type: "track" | "artist" | "album" | "user" | "playlist";
+    id: string;
+    name: string;
+    subtitle?: string;
+    image?: string | null;
+    slug?: string;
+    extra?: Record<string, unknown>;
+  }[];
+};
+
 export default function DiscoverPage() {
   return (
     <Suspense>
@@ -44,7 +61,18 @@ function DiscoverContent() {
   const [searchUsers, setSearchUsers] = useState<UserResult[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [requestLoading, setRequestLoading] = useState<Set<string>>(new Set());
+  const [collections, setCollections] = useState<CollectionData[]>([]);
+  const [collectionsLoading, setCollectionsLoading] = useState(true);
   const searchTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => {
+    fetch("/api/collections")
+      .then((r) => r.json())
+      .then((d) => setCollections(d.collections ?? []))
+      .catch(() => {})
+      .finally(() => setCollectionsLoading(false));
+  }, []);
+
   useEffect(() => {
     clearTimeout(searchTimeout.current);
     const q = discoverQuery.trim();
@@ -278,6 +306,16 @@ function DiscoverContent() {
                 )}
               </div>
             )}
+          </div>
+        ) : collectionsLoading ? (
+          <div className="flex justify-center py-16">
+            <div className="h-7 w-7 animate-spin rounded-full border-2 border-muted border-t-accent" />
+          </div>
+        ) : collections.length > 0 ? (
+          <div className="flex flex-col gap-10">
+            {collections.map((c) => (
+              <CollectionRow key={c.key} title={c.title} description={c.description} items={c.items} />
+            ))}
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center py-20 text-muted">
