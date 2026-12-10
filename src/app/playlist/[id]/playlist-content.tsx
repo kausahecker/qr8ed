@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useCallback } from "react";
-import { Menu, ChevronLeft, Music, Clock, Plus, X, Check, Camera, Disc, LogOut, Trash2, BookmarkPlus, Bookmark, Search, Globe, Lock } from "lucide-react";
+import { Menu, ChevronLeft, Music, Clock, Plus, X, Check, Camera, Disc, LogOut, Trash2, BookmarkPlus, Bookmark, Search, Globe, Lock, Play, Pause } from "lucide-react";
 import Sidebar from "@/components/sidebar";
 import { useImageColors } from "@/lib/use-image-color";
+import { useYouTubePlayer, type QueueItem } from "@/lib/youtube-player-context";
 
 type PlaylistInfo = {
   id: string;
@@ -96,6 +97,8 @@ export default function PlaylistContent() {
   const searchTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const [filterQuery, setFilterQuery] = useState("");
+  const yt = useYouTubePlayer();
+  const [ytVideoIds, setYtVideoIds] = useState<Map<string, string>>(new Map());
 
   const [resolvedSource, setResolvedSource] = useState(source);
   const isYouTube = resolvedSource === "youtube";
@@ -109,6 +112,75 @@ export default function PlaylistContent() {
         return t.name.toLowerCase().includes(q) || t.artists.toLowerCase().includes(q) || (t.album && t.album.toLowerCase().includes(q));
       })
     : tracks;
+
+  const fetchedYtKeys = useRef(new Set<string>());
+  useEffect(() => {
+    if (tracks.length === 0) return;
+    tracks.forEach((t) => {
+      const key = `${t.name}|${primaryArtist(t.artists)}`;
+      if (fetchedYtKeys.current.has(key)) return;
+      fetchedYtKeys.current.add(key);
+      const params = t.spotifyId
+        ? `trackId=${t.spotifyId}`
+        : `track=${encodeURIComponent(t.name)}&artist=${encodeURIComponent(primaryArtist(t.artists))}`;
+      fetch(`/api/music/youtube?${params}`)
+        .then((r) => r.ok ? r.json() : null)
+        .then((d) => {
+          if (d?.videoId) setYtVideoIds((prev) => new Map(prev).set(key, d.videoId));
+        })
+        .catch(() => {});
+    });
+  }, [tracks]);
+
+  const playTrackYt = (track: Track, trackIndex: number) => {
+    const key = `${track.name}|${primaryArtist(track.artists)}`;
+    const videoId = ytVideoIds.get(key);
+    if (!videoId) return;
+    const items: QueueItem[] = tracks
+      .map((t) => {
+        const k = `${t.name}|${primaryArtist(t.artists)}`;
+        const vid = ytVideoIds.get(k);
+        if (!vid) return null;
+        return {
+          videoId: vid,
+          track: {
+            name: t.name,
+            artistName: primaryArtist(t.artists),
+            albumName: t.album ?? null,
+            image: t.image ?? null,
+            slug: slugify(`${primaryArtist(t.artists)}-${t.name}`),
+          },
+        };
+      })
+      .filter((x): x is QueueItem => x !== null);
+    if (items.length === 0) return;
+    const queueIdx = items.findIndex((it) => it.videoId === videoId);
+    yt.playQueue(items, queueIdx >= 0 ? queueIdx : 0);
+  };
+
+  const playAllYt = () => {
+    const items: QueueItem[] = tracks
+      .map((t) => {
+        const k = `${t.name}|${primaryArtist(t.artists)}`;
+        const vid = ytVideoIds.get(k);
+        if (!vid) return null;
+        return {
+          videoId: vid,
+          track: {
+            name: t.name,
+            artistName: primaryArtist(t.artists),
+            albumName: t.album ?? null,
+            image: t.image ?? null,
+            slug: slugify(`${primaryArtist(t.artists)}-${t.name}`),
+          },
+        };
+      })
+      .filter((x): x is QueueItem => x !== null);
+    if (items.length === 0) return;
+    yt.playQueue(items, 0);
+  };
+
+  const hasAnyYtVideo = ytVideoIds.size > 0;
 
   const [editingName, setEditingName] = useState(false);
   const [editingDesc, setEditingDesc] = useState(false);
@@ -699,6 +771,15 @@ export default function PlaylistContent() {
                 </div>
 
                 <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+                  {hasAnyYtVideo && (
+                    <button
+                      onClick={playAllYt}
+                      className="inline-flex items-center gap-2 rounded-full bg-red-500 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-red-500/20 transition-all hover:shadow-red-500/30 hover:scale-[1.02]"
+                    >
+                      <Play className="h-4 w-4" fill="white" />
+                      Play All
+                    </button>
+                  )}
                   {!isDbPlaylist && playlist.url && (
                     <a href={playlist.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#1DB954] px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-[#1DB954]/20 transition-all hover:shadow-[#1DB954]/30 hover:scale-[1.02]">
                       <svg className="h-4 w-4" viewBox="0 0 24 24" fill="white"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z" /></svg>
@@ -881,16 +962,41 @@ export default function PlaylistContent() {
             {/* Track rows */}
             {filteredTracks.map((track) => {
               const originalIndex = tracks.indexOf(track);
+              const ytKey = `${track.name}|${primaryArtist(track.artists)}`;
+              const ytVid = ytVideoIds.get(ytKey);
+              const trackSlug = slugify(`${primaryArtist(track.artists)}-${track.name}`);
+              const ytIsThis = yt.active && yt.track?.slug === trackSlug;
               return (
-              <div key={`${track.id}-${originalIndex}`} className="flex items-center gap-3 rounded-lg px-3 py-2.5 transition-all hover:bg-accent/[0.04] group">
+              <div key={`${track.id}-${originalIndex}`} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 transition-all group ${ytIsThis ? "bg-red-500/[0.06]" : "hover:bg-accent/[0.04]"}`}>
                 <span className="w-8 text-center text-xs font-mono text-muted tabular-nums">{String(originalIndex + 1).padStart(2, "0")}</span>
-                {track.image ? (
-                  <img src={track.image} alt="" className="h-10 w-10 rounded-lg shrink-0 object-cover ring-1 ring-white/[0.06] shadow-md" />
-                ) : (
-                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface shrink-0 ring-1 ring-white/[0.06]">
-                    <Music className="h-4 w-4 text-muted" />
-                  </div>
-                )}
+                <div className="relative h-10 w-10 shrink-0">
+                  {track.image ? (
+                    <img src={track.image} alt="" className="h-10 w-10 rounded-lg object-cover ring-1 ring-white/[0.06] shadow-md" />
+                  ) : (
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface ring-1 ring-white/[0.06]">
+                      <Music className="h-4 w-4 text-muted" />
+                    </div>
+                  )}
+                  {ytVid && (
+                    <button
+                      onClick={() => {
+                        if (ytIsThis) { yt.playing ? yt.pause() : yt.resume(); }
+                        else { playTrackYt(track, originalIndex); }
+                      }}
+                      className={`absolute inset-0 flex items-center justify-center rounded-lg transition-all ${
+                        ytIsThis ? "bg-black/40" : "opacity-0 group-hover:opacity-100 group-hover:bg-black/40"
+                      }`}
+                    >
+                      <div className={`flex h-7 w-7 items-center justify-center rounded-full ${ytIsThis ? "bg-red-500" : "bg-foreground/90"}`}>
+                        {ytIsThis && yt.playing ? (
+                          <Pause className="h-3 w-3 text-white" fill="currentColor" />
+                        ) : (
+                          <Play className="h-3 w-3 ml-0.5 text-white" fill="currentColor" />
+                        )}
+                      </div>
+                    </button>
+                  )}
+                </div>
                 <div className="min-w-0 flex-1">
                   <Link href={`/track/${slugify(`${primaryArtist(track.artists)}-${track.name}`)}?track=${encodeURIComponent(track.name)}&artist=${encodeURIComponent(primaryArtist(track.artists))}${track.album ? `&album=${encodeURIComponent(track.album)}` : ""}`} className="truncate text-sm font-medium group-hover:text-accent transition-colors block">{track.name}</Link>
                   <span className="truncate text-xs text-muted block">

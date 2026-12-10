@@ -5,48 +5,53 @@ import { searchYouTubeVideo } from "@/lib/music-services";
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const trackId = searchParams.get("trackId");
+  const trackName = searchParams.get("track");
+  const artistName = searchParams.get("artist");
 
-  if (!trackId) {
-    return NextResponse.json({ error: "trackId required" }, { status: 400 });
+  if (trackId) {
+    const track = await prisma.track.findUnique({
+      where: { id: trackId },
+      select: {
+        id: true,
+        name: true,
+        youtubeVideoId: true,
+        durationMs: true,
+        artist: { select: { name: true } },
+      },
+    });
+
+    if (!track) {
+      return NextResponse.json({ error: "Track not found" }, { status: 404 });
+    }
+
+    if (track.youtubeVideoId) {
+      return NextResponse.json({ videoId: track.youtubeVideoId });
+    }
+
+    const videoId = await searchYouTubeVideo(
+      track.name,
+      track.artist.name,
+      track.durationMs
+    );
+
+    if (!videoId) {
+      return NextResponse.json({ videoId: null });
+    }
+
+    await prisma.track.update({
+      where: { id: track.id },
+      data: { youtubeVideoId: videoId },
+    }).catch(() => {});
+
+    return NextResponse.json({ videoId });
   }
 
-  const track = await prisma.track.findUnique({
-    where: { id: trackId },
-    select: {
-      id: true,
-      name: true,
-      youtubeVideoId: true,
-      durationMs: true,
-      artist: { select: { name: true } },
-    },
-  });
-
-  if (!track) {
-    return NextResponse.json({ error: "Track not found" }, { status: 404 });
+  if (trackName && artistName) {
+    const videoId = await searchYouTubeVideo(trackName, artistName);
+    return NextResponse.json({ videoId: videoId ?? null });
   }
 
-  // Return cached YouTube video ID
-  if (track.youtubeVideoId) {
-    return NextResponse.json({ videoId: track.youtubeVideoId });
-  }
-
-  const videoId = await searchYouTubeVideo(
-    track.name,
-    track.artist.name,
-    track.durationMs
-  );
-
-  if (!videoId) {
-    return NextResponse.json({ videoId: null });
-  }
-
-  // Cache in DB
-  await prisma.track.update({
-    where: { id: track.id },
-    data: { youtubeVideoId: videoId },
-  }).catch(() => {});
-
-  return NextResponse.json({ videoId });
+  return NextResponse.json({ error: "trackId or track+artist required" }, { status: 400 });
 }
 
 export async function POST(request: Request) {

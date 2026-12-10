@@ -32,13 +32,15 @@ declare global {
   }
 }
 
-type TrackInfo = {
+export type TrackInfo = {
   name: string;
   artistName: string;
   albumName: string | null;
   image: string | null;
   slug: string;
 };
+
+export type QueueItem = { videoId: string; track: TrackInfo };
 
 type YouTubePlayerState = {
   videoId: string | null;
@@ -47,6 +49,8 @@ type YouTubePlayerState = {
   position: number;
   duration: number;
   active: boolean;
+  queue: QueueItem[];
+  queueIndex: number;
 };
 
 type YouTubePlayerActions = {
@@ -55,6 +59,9 @@ type YouTubePlayerActions = {
   resume: () => void;
   stop: () => void;
   changeVideo: (videoId: string, track: TrackInfo) => void;
+  playQueue: (items: QueueItem[], startIndex?: number) => void;
+  skipNext: () => void;
+  skipPrev: () => void;
 };
 
 const YouTubePlayerContext = createContext<(YouTubePlayerState & YouTubePlayerActions) | null>(null);
@@ -89,6 +96,8 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
     position: 0,
     duration: 0,
     active: false,
+    queue: [],
+    queueIndex: -1,
   });
 
   const playerRef = useRef<YT.Player | null>(null);
@@ -97,6 +106,8 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
   const pushRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const scrobbledRef = useRef(false);
   const pendingVideoRef = useRef<{ videoId: string; track: TrackInfo } | null>(null);
+  const queueRef = useRef<QueueItem[]>([]);
+  const queueIndexRef = useRef(-1);
   const stateRef = useRef(state);
   stateRef.current = state;
 
@@ -210,9 +221,19 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
               const dur = player.getDuration?.() ?? 0;
               pushMediaStatus("paused", pos, dur);
             } else if (s === 0) { // ENDED
-              setState((prev) => ({ ...prev, playing: false, active: false }));
               stopPolling();
               pushMediaStatus("stopped", 0, 0);
+              const nextIdx = queueIndexRef.current + 1;
+              if (queueRef.current.length > 0 && nextIdx < queueRef.current.length) {
+                queueIndexRef.current = nextIdx;
+                const next = queueRef.current[nextIdx];
+                setState((prev) => ({ ...prev, playing: false, queueIndex: nextIdx }));
+                createPlayer(next.videoId, next.track);
+              } else {
+                queueRef.current = [];
+                queueIndexRef.current = -1;
+                setState((prev) => ({ ...prev, playing: false, active: false, queue: [], queueIndex: -1 }));
+              }
             }
           },
           onReady: () => {
@@ -230,6 +251,9 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
       try { playerRef.current.playVideo(); } catch {}
       return;
     }
+    queueRef.current = [];
+    queueIndexRef.current = -1;
+    setState((prev) => ({ ...prev, queue: [], queueIndex: -1 }));
     pendingVideoRef.current = { videoId, track };
     createPlayer(videoId, track);
   }, [createPlayer]);
@@ -252,6 +276,8 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
     playerRef.current = null;
     if (containerRef.current) containerRef.current.innerHTML = "";
     pushMediaStatus("stopped", 0, 0);
+    queueRef.current = [];
+    queueIndexRef.current = -1;
     setState({
       videoId: null,
       track: null,
@@ -259,11 +285,41 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
       position: 0,
       duration: 0,
       active: false,
+      queue: [],
+      queueIndex: -1,
     });
   }, [stopPolling, pushMediaStatus]);
 
+  const playQueue = useCallback((items: QueueItem[], startIndex = 0) => {
+    if (items.length === 0) return;
+    queueRef.current = items;
+    queueIndexRef.current = startIndex;
+    setState((prev) => ({ ...prev, queue: items, queueIndex: startIndex }));
+    const first = items[startIndex];
+    pendingVideoRef.current = { videoId: first.videoId, track: first.track };
+    createPlayer(first.videoId, first.track);
+  }, [createPlayer]);
+
+  const skipNext = useCallback(() => {
+    const nextIdx = queueIndexRef.current + 1;
+    if (queueRef.current.length === 0 || nextIdx >= queueRef.current.length) return;
+    queueIndexRef.current = nextIdx;
+    const next = queueRef.current[nextIdx];
+    setState((prev) => ({ ...prev, queueIndex: nextIdx }));
+    createPlayer(next.videoId, next.track);
+  }, [createPlayer]);
+
+  const skipPrev = useCallback(() => {
+    const prevIdx = queueIndexRef.current - 1;
+    if (queueRef.current.length === 0 || prevIdx < 0) return;
+    queueIndexRef.current = prevIdx;
+    const prev = queueRef.current[prevIdx];
+    setState((s) => ({ ...s, queueIndex: prevIdx }));
+    createPlayer(prev.videoId, prev.track);
+  }, [createPlayer]);
+
   return (
-    <YouTubePlayerContext.Provider value={{ ...state, play, pause, resume, stop, changeVideo }}>
+    <YouTubePlayerContext.Provider value={{ ...state, play, pause, resume, stop, changeVideo, playQueue, skipNext, skipPrev }}>
       {children}
       {/* Hidden container for the YT iframe — always mounted */}
       <div className="h-0 w-0 overflow-hidden fixed pointer-events-none" aria-hidden="true">

@@ -9,6 +9,7 @@ import ReportButton from "@/components/report-button";
 import AppShell from "@/components/app-shell";
 import ExternalLinksBar, { buildExternalLinks } from "@/components/external-links";
 import { useImageColors } from "@/lib/use-image-color";
+import { useYouTubePlayer, type QueueItem } from "@/lib/youtube-player-context";
 
 type AlbumData = {
   id: string;
@@ -93,6 +94,8 @@ function AlbumContent() {
   const [progress, setProgress] = useState(0);
   const [validPreviews, setValidPreviews] = useState<Set<string>>(new Set());
   const artColors = useImageColors(album?.image);
+  const yt = useYouTubePlayer();
+  const [ytVideoIds, setYtVideoIds] = useState<Map<string, string>>(new Map());
 
   useEffect(() => {
     const albumName = searchParams.get("album");
@@ -116,6 +119,59 @@ function AlbumContent() {
       })
       .catch(() => { setNotFound(true); setLoading(false); });
   }, [slug, searchParams]);
+
+  useEffect(() => {
+    if (!album) return;
+    album.tracks.forEach((t) => {
+      fetch(`/api/music/youtube?trackId=${t.id}`)
+        .then((r) => r.ok ? r.json() : null)
+        .then((d) => {
+          if (d?.videoId) setYtVideoIds((prev) => new Map(prev).set(t.id, d.videoId));
+        })
+        .catch(() => {});
+    });
+  }, [album]);
+
+  const playTrackYt = (trackData: AlbumData["tracks"][0]) => {
+    const videoId = ytVideoIds.get(trackData.id);
+    if (!videoId || !album) return;
+    audio?.pause();
+    setPlayingTrack(null);
+    yt.play(videoId, {
+      name: trackData.name,
+      artistName: trackData.artist.name,
+      albumName: album.name,
+      image: trackData.image ?? album.image ?? null,
+      slug: trackData.slug,
+    });
+  };
+
+  const playAllYt = (startIndex = 0) => {
+    if (!album) return;
+    const items: QueueItem[] = album.tracks
+      .map((t) => {
+        const videoId = ytVideoIds.get(t.id);
+        if (!videoId) return null;
+        return {
+          videoId,
+          track: {
+            name: t.name,
+            artistName: t.artist.name,
+            albumName: album.name,
+            image: t.image ?? album.image ?? null,
+            slug: t.slug,
+          },
+        };
+      })
+      .filter((x): x is QueueItem => x !== null);
+    if (items.length === 0) return;
+    audio?.pause();
+    setPlayingTrack(null);
+    const adjustedIndex = Math.min(startIndex, items.length - 1);
+    yt.playQueue(items, adjustedIndex);
+  };
+
+  const hasAnyYtVideo = ytVideoIds.size > 0;
 
   useEffect(() => {
     if (!album) return;
@@ -201,7 +257,7 @@ function AlbumContent() {
           </button>
           {/* Header: Vinyl + Info */}
           <div className="flex flex-col sm:flex-row gap-4 items-center sm:items-start mb-12 group/sleeve">
-            <AlbumSleeve image={album.image} spinning={!!playingTrack} />
+            <AlbumSleeve image={album.image} spinning={!!playingTrack || (yt.active && yt.playing && album.tracks.some((t) => yt.track?.slug === t.slug))} />
 
             <div className="flex-1 text-center sm:text-left sm:pt-4 transition-all duration-500 ease-out sm:group-hover/sleeve:pl-12">
               <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-2">{album.name}</h1>
@@ -221,8 +277,17 @@ function AlbumContent() {
                 <span>{trackCount} track{trackCount !== 1 && "s"}</span>
               </div>
 
-              {/* Save + External links */}
+              {/* Play All + Save + External links */}
               <div className="mt-5 flex flex-wrap items-center gap-3">
+                {hasAnyYtVideo && (
+                  <button
+                    onClick={() => playAllYt(0)}
+                    className="inline-flex items-center gap-2 rounded-full bg-red-500 px-5 py-2.5 text-sm font-medium text-white shadow-lg shadow-red-500/20 transition-all hover:shadow-red-500/30 hover:scale-[1.02]"
+                  >
+                    <Play className="h-4 w-4" fill="white" />
+                    Play All
+                  </button>
+                )}
                 <SaveButton
                   type="album"
                   entityId={album.id}
@@ -265,19 +330,30 @@ function AlbumContent() {
                 </div>
               )}
 
-              {(showSides ? album.tracks.slice(0, midpoint) : album.tracks).map((t, i) => (
-                <TrackRow
-                  key={t.id}
-                  track={t}
-                  index={showSides ? i + 1 : i + 1}
-                  albumImage={album.image}
-                  albumArtist={album.artist}
-                  playing={playingTrack === t.id}
-                  progress={playingTrack === t.id ? progress : 0}
-                  hasValidPreview={validPreviews.has(t.id)}
-                  onPlay={() => t.previewUrl && playPreview(t.id, t.previewUrl)}
-                />
-              ))}
+              {(showSides ? album.tracks.slice(0, midpoint) : album.tracks).map((t, i) => {
+                const vid = ytVideoIds.get(t.id);
+                const ytIsThis = yt.active && yt.track?.slug === t.slug;
+                return (
+                  <TrackRow
+                    key={t.id}
+                    track={t}
+                    index={i + 1}
+                    albumImage={album.image}
+                    albumArtist={album.artist}
+                    playing={playingTrack === t.id}
+                    progress={playingTrack === t.id ? progress : 0}
+                    hasValidPreview={validPreviews.has(t.id)}
+                    onPlay={() => t.previewUrl && playPreview(t.id, t.previewUrl)}
+                    ytVideoId={vid}
+                    ytPlaying={ytIsThis ? yt.playing : false}
+                    ytIsThisTrack={ytIsThis}
+                    onPlayYt={() => {
+                      if (ytIsThis) { yt.playing ? yt.pause() : yt.resume(); }
+                      else { playAllYt(i); }
+                    }}
+                  />
+                );
+              })}
 
               {showSides && (
                 <>
@@ -285,19 +361,31 @@ function AlbumContent() {
                   <div className="px-5 pt-3 pb-1">
                     <span className="text-[10px] font-bold uppercase tracking-widest text-accent/70">Side B</span>
                   </div>
-                  {album.tracks.slice(midpoint).map((t, i) => (
-                    <TrackRow
-                      key={t.id}
-                      track={t}
-                      index={midpoint + i + 1}
-                      albumImage={album.image}
-                      albumArtist={album.artist}
-                      playing={playingTrack === t.id}
-                      progress={playingTrack === t.id ? progress : 0}
-                      hasValidPreview={validPreviews.has(t.id)}
-                      onPlay={() => t.previewUrl && playPreview(t.id, t.previewUrl)}
-                    />
-                  ))}
+                  {album.tracks.slice(midpoint).map((t, i) => {
+                    const vid = ytVideoIds.get(t.id);
+                    const ytIsThis = yt.active && yt.track?.slug === t.slug;
+                    const globalIdx = midpoint + i;
+                    return (
+                      <TrackRow
+                        key={t.id}
+                        track={t}
+                        index={globalIdx + 1}
+                        albumImage={album.image}
+                        albumArtist={album.artist}
+                        playing={playingTrack === t.id}
+                        progress={playingTrack === t.id ? progress : 0}
+                        hasValidPreview={validPreviews.has(t.id)}
+                        onPlay={() => t.previewUrl && playPreview(t.id, t.previewUrl)}
+                        ytVideoId={vid}
+                        ytPlaying={ytIsThis ? yt.playing : false}
+                        ytIsThisTrack={ytIsThis}
+                        onPlayYt={() => {
+                          if (ytIsThis) { yt.playing ? yt.pause() : yt.resume(); }
+                          else { playAllYt(globalIdx); }
+                        }}
+                      />
+                    );
+                  })}
                 </>
               )}
 
@@ -315,7 +403,7 @@ function AlbumContent() {
   );
 }
 
-function TrackRow({ track, index, albumImage, albumArtist, playing, progress, hasValidPreview, onPlay }: {
+function TrackRow({ track, index, albumImage, albumArtist, playing, progress, hasValidPreview, onPlay, ytVideoId, ytPlaying, ytIsThisTrack, onPlayYt }: {
   track: {
     id: string; name: string; slug: string; image: string | null; durationMs: number; previewUrl: string | null;
     artist: { name: string; slug: string };
@@ -328,12 +416,17 @@ function TrackRow({ track, index, albumImage, albumArtist, playing, progress, ha
   progress: number;
   hasValidPreview: boolean;
   onPlay: () => void;
+  ytVideoId?: string;
+  ytPlaying?: boolean;
+  ytIsThisTrack?: boolean;
+  onPlayYt?: () => void;
 }) {
   const image = albumImage;
   const featured = track.trackArtists.filter((ta) => ta.role === "featured").map((ta) => ta.artist);
   const primaryArtists = track.trackArtists.filter((ta) => ta.role === "primary").map((ta) => ta.artist);
   const displayPrimary = primaryArtists.length > 0 ? primaryArtists : [track.artist ?? albumArtist];
-  const hasPreview = hasValidPreview;
+  const hasPlayback = !!ytVideoId || hasValidPreview;
+  const isActive = ytIsThisTrack || playing;
   const circumference = 2 * Math.PI * 16;
   const strokeOffset = circumference - progress * circumference;
 
@@ -351,15 +444,18 @@ function TrackRow({ track, index, albumImage, albumArtist, playing, progress, ha
           </div>
         )}
 
-        {hasPreview && (
+        {hasPlayback && (
           <button
-            onClick={onPlay}
+            onClick={() => {
+              if (ytVideoId && onPlayYt) onPlayYt();
+              else onPlay();
+            }}
             className={`absolute inset-0 flex items-center justify-center transition-all ${
-              playing ? "bg-black/40" : "opacity-0 group-hover:opacity-100 group-hover:bg-black/40"
+              isActive ? "bg-black/40" : "opacity-0 group-hover:opacity-100 group-hover:bg-black/40"
             }`}
           >
             <div className="relative flex items-center justify-center">
-              {playing && (
+              {playing && !ytIsThisTrack && (
                 <svg className="absolute h-9 w-9 -rotate-90" viewBox="0 0 36 36">
                   <circle cx="18" cy="18" r="16" fill="none" stroke="white" strokeOpacity="0.2" strokeWidth="2" />
                   <circle
@@ -373,12 +469,12 @@ function TrackRow({ track, index, albumImage, albumArtist, playing, progress, ha
                 </svg>
               )}
               <div className={`flex h-7 w-7 items-center justify-center rounded-full transition-colors ${
-                playing ? "bg-accent" : "bg-foreground/90"
+                isActive ? (ytIsThisTrack ? "bg-red-500" : "bg-accent") : "bg-foreground/90"
               }`}>
-                {playing ? (
+                {(ytIsThisTrack && ytPlaying) || playing ? (
                   <Pause className="h-3 w-3 text-white" fill="currentColor" />
                 ) : (
-                  <Play className="h-3 w-3 ml-0.5 text-background" fill="currentColor" />
+                  <Play className="h-3 w-3 ml-0.5 text-white" fill="currentColor" />
                 )}
               </div>
             </div>
