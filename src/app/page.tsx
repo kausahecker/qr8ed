@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
-import { Music, Headphones, Speaker, Car, Smartphone, Radio, Monitor } from "lucide-react";
+import { Music, Headphones, Speaker, Car, Smartphone, Radio, Monitor, Play, Pause } from "lucide-react";
+import { toast } from "sonner";
 import AppShell from "@/components/app-shell";
 import EntityLink from "@/components/entity-link";
 import SyncedLyrics from "@/components/synced-lyrics";
@@ -278,6 +279,28 @@ export default function Home() {
 
   const artColors = useImageColors(activeEntry?.image);
   const showVideo = yt.active && yt.videoId && isActivePlaying && !!ytEntry;
+  const [resolving, setResolving] = useState(false);
+
+  const playActiveTrack = useCallback(async () => {
+    if (!activeEntry) return;
+    const ytIsThis = yt.active && yt.track?.name === activeEntry.track && yt.track?.artistName === activeEntry.artist;
+    if (ytIsThis) { yt.playing ? yt.pause() : yt.resume(); return; }
+    setResolving(true);
+    try {
+      const params = new URLSearchParams({ track: activeEntry.track, artist: activeEntry.artist });
+      const res = await fetch(`/api/music/youtube?${params}`).then((r) => r.json());
+      if (!res.videoId) { toast("Song currently unavailable"); return; }
+      const resolveRes = await fetch(`/api/music/resolve?${new URLSearchParams({ track: activeEntry.track, artist: activeEntry.artist, type: "track" })}`).then((r) => r.json());
+      yt.play(res.videoId, {
+        name: activeEntry.track,
+        artistName: activeEntry.artist,
+        albumName: activeEntry.album ?? null,
+        image: activeEntry.image ?? null,
+        slug: resolveRes?.slug ?? activeEntry.track.toLowerCase().replace(/\s+/g, "-"),
+      });
+    } catch { toast("Failed to play"); }
+    finally { setResolving(false); }
+  }, [activeEntry, yt]);
 
   return (
     <AppShell>
@@ -383,12 +406,23 @@ export default function Home() {
               <div className={`flex-1 min-w-0 px-8 py-8 sm:px-12 ${showVideo ? "max-w-2xl" : "max-w-2xl"}`}>
                 {/* Track header */}
                 <div className="flex gap-5 mb-8">
-                  <div className="shrink-0">
+                  <div className="shrink-0 relative group cursor-pointer" onClick={playActiveTrack}>
                     <MiniVinyl
                       image={activeEntry.image ?? null}
                       size={96}
                       spinning={isActivePlaying}
                     />
+                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className={`h-10 w-10 rounded-full flex items-center justify-center shadow-lg backdrop-blur-sm ${resolving ? "bg-white/20" : (yt.active && yt.track?.name === activeEntry.track && yt.track?.artistName === activeEntry.artist) ? (yt.playing ? "bg-white/20" : "bg-red-500/90") : "bg-red-500/90"}`}>
+                        {resolving ? (
+                          <div className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                        ) : (yt.active && yt.playing && yt.track?.name === activeEntry.track && yt.track?.artistName === activeEntry.artist) ? (
+                          <Pause className="h-4 w-4 text-white" fill="white" />
+                        ) : (
+                          <Play className="h-4 w-4 text-white ml-0.5" fill="white" />
+                        )}
+                      </div>
+                    </div>
                   </div>
                   <div className="min-w-0 flex-1 flex flex-col justify-center">
                     {isActivePlaying && (
