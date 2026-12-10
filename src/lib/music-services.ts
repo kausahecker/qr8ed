@@ -260,7 +260,7 @@ export async function getSpotifyArtistAlbums(spotifyId: string): Promise<
   type SpotifyAlbumsResponse = { items?: SpotifyAlbumItem[]; next?: string | null; total?: number };
 
   const allItems: SpotifyAlbumItem[] = [];
-  let url: string | null = `/artists/${spotifyId}/albums?include_groups=album%2Csingle%2Ccompilation%2Cappears_on`;
+  let url: string | null = `/artists/${spotifyId}/albums?include_groups=album%2Csingle%2Ccompilation`;
 
   while (url) {
     const data = (await spotifyFetch(url)) as SpotifyAlbumsResponse | null;
