@@ -49,108 +49,138 @@ function PlaylistCard({ p, onRemove, isMine }: { p: SavedPlaylist; onRemove: (id
         p.spotifyId && !p.spotifyId.startsWith("local_") ? `/playlist/${p.spotifyId}` :
         `/playlist/${p.id}?source=${p.source || "custom"}`
       }>
-        {/* Transparent cassette body */}
+        {/* Cassette body */}
         <div
           className="relative overflow-hidden rounded-lg transition-all duration-300 group-hover:shadow-xl"
           style={{
             aspectRatio: "1.6 / 1",
-            background: "linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.02) 100%)",
-            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.12), inset 0 -1px 0 rgba(0,0,0,0.2), 0 2px 8px rgba(0,0,0,0.4)",
-            border: "1px solid rgba(255,255,255,0.08)",
+            background: "linear-gradient(180deg, #1a1a1e 0%, #111114 100%)",
+            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.08), inset 0 -1px 0 rgba(0,0,0,0.3), 0 2px 12px rgba(0,0,0,0.5)",
+            border: "1px solid rgba(255,255,255,0.06)",
           }}
         >
           {/* Screw holes */}
-          <div className="absolute top-[6%] left-[8%] h-[5%] w-[3%] rounded-full bg-white/[0.04] ring-1 ring-white/[0.08]" />
-          <div className="absolute top-[6%] right-[8%] h-[5%] w-[3%] rounded-full bg-white/[0.04] ring-1 ring-white/[0.08]" />
+          <div className="absolute top-[6%] left-[6%] h-[5%] w-[3%] rounded-full" style={{ background: "radial-gradient(circle, #0a0a0a 40%, #222 70%, #1a1a1a 100%)", boxShadow: "inset 0 0.5px 1px rgba(0,0,0,0.8), 0 0.5px 0 rgba(255,255,255,0.05)" }} />
+          <div className="absolute top-[6%] right-[6%] h-[5%] w-[3%] rounded-full" style={{ background: "radial-gradient(circle, #0a0a0a 40%, #222 70%, #1a1a1a 100%)", boxShadow: "inset 0 0.5px 1px rgba(0,0,0,0.8), 0 0.5px 0 rgba(255,255,255,0.05)" }} />
 
-          {/* Internal tape mechanism visible through shell */}
-          {/* Left reel */}
+          {/* Tape window — recessed clear viewing area */}
           <div
-            className="absolute rounded-full transition-transform duration-700 group-hover:rotate-90"
+            className="absolute overflow-hidden"
             style={{
-              top: "18%", left: "10%",
-              width: "28%", height: "44%",
-              background: "radial-gradient(circle, #0a0a0a 20%, #333 21%, #333 28%, #1a1a1a 29%, #1a1a1a 38%, #2a2a2a 39%, #2a2a2a 46%, #1a1a1a 47%)",
-              boxShadow: "inset 0 0 4px rgba(0,0,0,0.6)",
+              top: "14%", left: "18%", right: "18%", height: "42%",
+              borderRadius: "4px",
+              background: "linear-gradient(180deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%)",
+              boxShadow: "inset 0 1px 3px rgba(0,0,0,0.6), inset 0 -0.5px 0 rgba(255,255,255,0.04)",
+              border: "1px solid rgba(255,255,255,0.04)",
             }}
-          />
-          {/* Right reel */}
-          <div
-            className="absolute rounded-full transition-transform duration-700 group-hover:-rotate-90"
-            style={{
-              top: "18%", right: "10%",
-              width: "28%", height: "44%",
-              background: "radial-gradient(circle, #0a0a0a 20%, #333 21%, #333 28%, #1a1a1a 29%, #1a1a1a 38%, #2a2a2a 39%, #2a2a2a 46%, #1a1a1a 47%)",
-              boxShadow: "inset 0 0 4px rgba(0,0,0,0.6)",
-            }}
-          />
-          {/* Tape path — brown tape running between reels */}
-          <div className="absolute" style={{ top: "36%", left: "24%", right: "24%", height: "3px", background: "linear-gradient(90deg, transparent 0%, rgba(90,60,30,0.6) 15%, rgba(120,80,40,0.8) 50%, rgba(90,60,30,0.6) 85%, transparent 100%)", borderRadius: "1px" }} />
-          {/* Tape path curves around bottom */}
-          <div className="absolute" style={{ top: "38%", left: "7%", width: "17%", height: "28%", borderBottom: "3px solid rgba(100,70,35,0.5)", borderLeft: "3px solid rgba(100,70,35,0.5)", borderRadius: "0 0 0 40%", borderRight: "none", borderTop: "none" }} />
-          <div className="absolute" style={{ top: "38%", right: "7%", width: "17%", height: "28%", borderBottom: "3px solid rgba(100,70,35,0.5)", borderRight: "3px solid rgba(100,70,35,0.5)", borderRadius: "0 0 40% 0", borderLeft: "none", borderTop: "none" }} />
-          {/* Head guide area */}
-          <div className="absolute" style={{ top: "60%", left: "30%", right: "30%", height: "8%", background: "rgba(255,255,255,0.03)", borderRadius: "2px", border: "1px solid rgba(255,255,255,0.04)" }} />
+          >
+            {/* Left reel hub */}
+            <div
+              className="absolute rounded-full transition-transform duration-700 group-hover:rotate-[120deg]"
+              style={{
+                top: "12%", left: "6%",
+                width: "38%", height: "76%",
+                background: `
+                  radial-gradient(circle, #000 12%, transparent 13%),
+                  radial-gradient(circle, transparent 14%, #0d0d0d 15%, #0d0d0d 20%, transparent 21%),
+                  radial-gradient(circle, transparent 28%, #111 29%, #111 32%, transparent 33%),
+                  radial-gradient(circle, transparent 42%, #0d0d0d 43%, #0d0d0d 46%, transparent 47%),
+                  radial-gradient(circle, transparent 58%, #111 59%, #111 61%, transparent 62%),
+                  radial-gradient(circle, transparent 74%, #0d0d0d 75%, #0d0d0d 77%, transparent 78%),
+                  radial-gradient(circle, #090909 100%, transparent 100%)
+                `,
+                boxShadow: "0 0 3px rgba(0,0,0,0.5)",
+              }}
+            >
+              {/* Reel spokes */}
+              <div className="absolute inset-[20%] rounded-full" style={{ background: "conic-gradient(from 0deg, transparent 0deg, #1a1a1a 2deg, transparent 4deg, transparent 56deg, #1a1a1a 58deg, transparent 60deg, transparent 116deg, #1a1a1a 118deg, transparent 120deg, transparent 176deg, #1a1a1a 178deg, transparent 180deg, transparent 236deg, #1a1a1a 238deg, transparent 240deg, transparent 296deg, #1a1a1a 298deg, transparent 300deg, transparent 360deg)" }} />
+            </div>
+            {/* Right reel hub */}
+            <div
+              className="absolute rounded-full transition-transform duration-700 group-hover:-rotate-[120deg]"
+              style={{
+                top: "12%", right: "6%",
+                width: "38%", height: "76%",
+                background: `
+                  radial-gradient(circle, #000 12%, transparent 13%),
+                  radial-gradient(circle, transparent 14%, #0d0d0d 15%, #0d0d0d 20%, transparent 21%),
+                  radial-gradient(circle, transparent 28%, #111 29%, #111 32%, transparent 33%),
+                  radial-gradient(circle, transparent 42%, #0d0d0d 43%, #0d0d0d 46%, transparent 47%),
+                  radial-gradient(circle, transparent 58%, #111 59%, #111 61%, transparent 62%),
+                  radial-gradient(circle, transparent 74%, #0d0d0d 75%, #0d0d0d 77%, transparent 78%),
+                  radial-gradient(circle, #090909 100%, transparent 100%)
+                `,
+                boxShadow: "0 0 3px rgba(0,0,0,0.5)",
+              }}
+            >
+              <div className="absolute inset-[20%] rounded-full" style={{ background: "conic-gradient(from 0deg, transparent 0deg, #1a1a1a 2deg, transparent 4deg, transparent 56deg, #1a1a1a 58deg, transparent 60deg, transparent 116deg, #1a1a1a 118deg, transparent 120deg, transparent 176deg, #1a1a1a 178deg, transparent 180deg, transparent 236deg, #1a1a1a 238deg, transparent 240deg, transparent 296deg, #1a1a1a 298deg, transparent 300deg, transparent 360deg)" }} />
+            </div>
+            {/* Black tape path between reels */}
+            <div className="absolute" style={{ top: "44%", left: "25%", right: "25%", height: "2px", background: "linear-gradient(90deg, transparent 0%, #0a0a0a 10%, #111 50%, #0a0a0a 90%, transparent 100%)" }} />
+            {/* Tape curves */}
+            <div className="absolute" style={{ top: "46%", left: "2%", width: "24%", height: "50%", borderBottom: "2px solid #0d0d0d", borderLeft: "2px solid #0d0d0d", borderRadius: "0 0 0 50%", borderRight: "none", borderTop: "none" }} />
+            <div className="absolute" style={{ top: "46%", right: "2%", width: "24%", height: "50%", borderBottom: "2px solid #0d0d0d", borderRight: "2px solid #0d0d0d", borderRadius: "0 0 50% 0", borderLeft: "none", borderTop: "none" }} />
+            {/* Head guide */}
+            <div className="absolute" style={{ bottom: "2%", left: "32%", right: "32%", height: "12%", background: "#0a0a0a", borderRadius: "2px 2px 0 0", boxShadow: "inset 0 0.5px 1px rgba(255,255,255,0.03)" }} />
+          </div>
 
-          {/* Sticker label — cover art stuck on the transparent shell */}
+          {/* Cover art — square, left-aligned, full uncropped */}
           <div
             className="absolute overflow-hidden z-10"
             style={{
-              bottom: "10%", left: "10%", right: "10%", height: "30%",
+              bottom: "8%", left: "5%",
+              width: "30%", height: "36%",
               borderRadius: "3px",
-              border: "1px solid rgba(255,255,255,0.1)",
-              background: "#1a1a1e",
+              border: "1px solid rgba(255,255,255,0.08)",
+              boxShadow: "0 1px 4px rgba(0,0,0,0.4)",
             }}
           >
             {p.image ? (
-              <>
-                <img src={p.image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-40 blur-md scale-110" />
-                <img src={p.image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-80" style={{ mixBlendMode: "luminosity" }} />
-              </>
+              <img src={p.image} alt="" className="h-full w-full object-contain bg-black" />
             ) : (
-              <div className="h-full w-full bg-gradient-to-r from-white/[0.03] to-white/[0.06]" />
-            )}
-            <div className="absolute inset-0 flex flex-col justify-center px-2" style={{ background: "linear-gradient(90deg, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0.3) 50%, rgba(0,0,0,0.6) 100%)" }}>
-              <p className="truncate text-[10px] font-bold text-white leading-tight">{p.name}</p>
-              <p className="truncate text-[8px] text-white/50 leading-tight">
-                {isMine && p.source === "custom" ? "Custom" : p.owner}
-              </p>
-            </div>
-            {/* Source badge */}
-            {(p.source === "spotify" || p.spotifyId) && (
-              <div className="absolute top-1 right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#1DB954] shadow-sm">
-                <svg className="h-2 w-2" viewBox="0 0 24 24" fill="white">
-                  <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
-                </svg>
-              </div>
-            )}
-            {(p.source === "youtube" || p.youtubeId) && (
-              <div className="absolute top-1 right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#FF0000] shadow-sm">
-                <svg className="h-2 w-2" viewBox="0 0 24 24" fill="white">
-                  <path d="M10 15l5.19-3L10 9v6m11.56-7.83c.13.47.22 1.1.28 1.9.07.8.1 1.49.1 2.09L22 12c0 2.19-.16 3.8-.44 4.83-.25.9-.83 1.48-1.73 1.73-.47.13-1.33.22-2.65.28-1.3.07-2.49.1-3.59.1L12 19c-4.19 0-6.8-.16-7.83-.44-.9-.25-1.48-.83-1.73-1.73-.13-.47-.22-1.1-.28-1.9-.07-.8-.1-1.49-.1-2.09L2 12c0-2.19.16-3.8.44-4.83.25-.9.83-1.48 1.73-1.73.47-.13 1.33-.22 2.65-.28 1.3-.07 2.49-.1 3.59-.1L12 5c4.19 0 6.8.16 7.83.44.9.25 1.48.83 1.73 1.73z"/>
-                </svg>
-              </div>
-            )}
-            {!isMine && (
-              <div className="absolute top-1 left-1 flex items-center gap-0.5 rounded-full bg-purple-500/80 backdrop-blur-sm px-1.5 py-0.5 text-[7px] font-medium text-white shadow-sm">
-                <Users className="h-2 w-2" />
-                {p.owner}
+              <div className="h-full w-full bg-[#1a1a1e] flex items-center justify-center">
+                <Music className="h-5 w-5 text-white/20" />
               </div>
             )}
           </div>
 
+          {/* Source badge — on the cassette body */}
+          {(p.source === "spotify" || p.spotifyId) && (
+            <div className="absolute bottom-[10%] right-[6%] flex h-4 w-4 items-center justify-center rounded-full bg-[#1DB954] shadow-sm z-10">
+              <svg className="h-2.5 w-2.5" viewBox="0 0 24 24" fill="white">
+                <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
+              </svg>
+            </div>
+          )}
+          {(p.source === "youtube" || p.youtubeId) && (
+            <div className="absolute bottom-[10%] right-[6%] flex h-4 w-4 items-center justify-center rounded-full bg-[#FF0000] shadow-sm z-10">
+              <svg className="h-2.5 w-2.5" viewBox="0 0 24 24" fill="white">
+                <path d="M10 15l5.19-3L10 9v6m11.56-7.83c.13.47.22 1.1.28 1.9.07.8.1 1.49.1 2.09L22 12c0 2.19-.16 3.8-.44 4.83-.25.9-.83 1.48-1.73 1.73-.47.13-1.33.22-2.65.28-1.3.07-2.49.1-3.59.1L12 19c-4.19 0-6.8-.16-7.83-.44-.9-.25-1.48-.83-1.73-1.73-.13-.47-.22-1.1-.28-1.9-.07-.8-.1-1.49-.1-2.09L2 12c0-2.19.16-3.8.44-4.83.25-.9.83-1.48 1.73-1.73.47-.13 1.33-.22 2.65-.28 1.3-.07 2.49-.1 3.59-.1L12 5c4.19 0 6.8.16 7.83.44.9.25 1.48.83 1.73 1.73z"/>
+              </svg>
+            </div>
+          )}
+          {!isMine && (
+            <div className="absolute bottom-[10%] right-[6%] flex items-center gap-0.5 rounded-full bg-purple-500/80 backdrop-blur-sm px-1.5 py-0.5 text-[7px] font-medium text-white shadow-sm z-10">
+              <Users className="h-2 w-2" />
+              {p.owner}
+            </div>
+          )}
+
           {/* Bottom grip lines */}
-          <div className="absolute bottom-[3%] left-1/2 -translate-x-1/2 flex gap-[2px]">
+          <div className="absolute bottom-[2%] left-1/2 -translate-x-1/2 flex gap-[3px]">
             {[...Array(5)].map((_, i) => (
-              <div key={i} className="h-[3px] w-[6px] rounded-full bg-white/[0.06]" />
+              <div key={i} className="h-[3px] w-[6px] rounded-[1px] bg-white/[0.04]" style={{ boxShadow: "inset 0 0.5px 0 rgba(255,255,255,0.03)" }} />
             ))}
           </div>
 
-          {/* Transparent shell highlight */}
-          <div className="pointer-events-none absolute inset-0 rounded-lg" style={{ background: "linear-gradient(135deg, rgba(255,255,255,0.06) 0%, transparent 40%, transparent 60%, rgba(255,255,255,0.03) 100%)" }} />
+          {/* Shell seam line */}
+          <div className="pointer-events-none absolute top-1/2 left-[4%] right-[4%] h-px bg-white/[0.03]" />
+
+          {/* Subtle shell highlight */}
+          <div className="pointer-events-none absolute inset-0 rounded-lg" style={{ background: "linear-gradient(170deg, rgba(255,255,255,0.04) 0%, transparent 30%, transparent 100%)" }} />
 
           {/* Hover glow */}
-          <div className="pointer-events-none absolute inset-0 rounded-lg opacity-0 transition-opacity duration-300 group-hover:opacity-100" style={{ boxShadow: "inset 0 0 20px rgba(255,255,255,0.05), 0 0 20px rgba(96,165,250,0.08)" }} />
+          <div className="pointer-events-none absolute inset-0 rounded-lg opacity-0 transition-opacity duration-300 group-hover:opacity-100" style={{ boxShadow: "inset 0 0 15px rgba(255,255,255,0.03), 0 0 15px rgba(96,165,250,0.06)" }} />
         </div>
 
         <p className="mt-2.5 truncate text-sm font-medium transition-colors group-hover:text-accent">{p.name}</p>
