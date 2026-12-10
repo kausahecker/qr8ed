@@ -451,6 +451,18 @@ export default function Home() {
                 </div>
               </div>
 
+              {/* YouTube video display — qr8ed source only */}
+              {ytEntry && isActivePlaying && yt.videoId && (
+                <div className="mb-8 rounded-xl overflow-hidden ring-1 ring-border/30 aspect-video pointer-events-none">
+                  <iframe
+                    src={`https://www.youtube.com/embed/${yt.videoId}?autoplay=0&controls=0&modestbranding=1&showinfo=0&rel=0&disablekb=1&fs=0`}
+                    className="w-full h-full"
+                    allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
+                    tabIndex={-1}
+                  />
+                </div>
+              )}
+
               {/* Lyrics */}
               {lyricsLoading && (
                 <div className="flex items-center gap-2 text-muted text-sm">
