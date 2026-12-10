@@ -8,14 +8,9 @@ import ExternalLinksBar, { buildExternalLinks } from "@/components/external-link
 import { useImageColors } from "@/lib/use-image-color";
 import { Music, Play, Pause, ExternalLink, Disc3, GitBranch, FileText, ListPlus, Check, Plus, X, Loader2, AlertCircle, ArrowLeft } from "lucide-react";
 import SaveButton from "@/components/save-button";
+import ReportButton from "@/components/report-button";
 
-function YoutubeIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
-    </svg>
-  );
-}
+
 import SyncedLyrics from "@/components/synced-lyrics";
 import { useMediaSSE } from "@/lib/use-media-sse";
 import { useYouTubePlayer } from "@/lib/youtube-player-context";
@@ -460,7 +455,7 @@ function TrackContent() {
             <div className="shrink-0 relative">
               {/* Outer vinyl disc */}
               <div
-                className={`relative h-56 w-56 sm:h-64 sm:w-64 rounded-full ${playing ? "animate-[spin_8s_linear_infinite]" : ""}`}
+                className={`relative h-56 w-56 sm:h-64 sm:w-64 rounded-full ${(playing || (ytIsThisTrack && yt.playing)) ? "animate-[spin_8s_linear_infinite]" : ""}`}
                 style={{
                   background: `
                     radial-gradient(circle at center, transparent 36%, #18181b 37%, #18181b 38%, transparent 39%),
@@ -493,14 +488,19 @@ function TrackContent() {
                 <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-background ring-1 ring-[#2a2a2e]" />
               </div>
 
-              {/* Play/Pause overlay */}
-              {previewAvailable && (
+              {/* Play/Pause overlay — YouTube primary, Spotify preview fallback */}
+              {(youtubeVideoId || previewAvailable) && (
                 <button
-                  onClick={togglePreview}
+                  onClick={() => {
+                    if (youtubeVideoId) {
+                      if (ytIsThisTrack) { yt.playing ? yt.pause() : yt.resume(); }
+                      else { startYoutubePlayback(); }
+                    } else { togglePreview(); }
+                  }}
                   className="absolute inset-0 flex items-center justify-center rounded-full bg-black/0 hover:bg-black/30 transition-colors group"
                 >
-                  <div className="h-12 w-12 rounded-full bg-accent/90 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg backdrop-blur-sm">
-                    {playing ? (
+                  <div className={`h-12 w-12 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg backdrop-blur-sm ${youtubeVideoId ? "bg-red-500/90" : "bg-accent/90"}`}>
+                    {(ytIsThisTrack && yt.playing) || playing ? (
                       <Pause className="h-5 w-5 text-white" fill="white" />
                     ) : (
                       <Play className="h-5 w-5 text-white ml-0.5" fill="white" />
@@ -542,18 +542,21 @@ function TrackContent() {
                 </p>
               )}
 
-              {/* Preview button (mobile / no-hover fallback) */}
-              {previewAvailable && (
+              {/* Play button (mobile / no-hover fallback) */}
+              {(youtubeVideoId || previewAvailable) && !ytIsThisTrack && (
                 <button
-                  onClick={togglePreview}
-                  className="mt-5 sm:hidden inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-accent-hover shadow-md"
+                  onClick={() => {
+                    if (youtubeVideoId) { startYoutubePlayback(); }
+                    else { togglePreview(); }
+                  }}
+                  className={`mt-5 sm:hidden inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium text-white shadow-md ${youtubeVideoId ? "bg-red-500 hover:bg-red-600" : "bg-accent hover:bg-accent-hover"}`}
                 >
-                  {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-                  {playing ? "Pause" : "Play Preview"}
+                  <Play className="h-4 w-4" />
+                  Play
                 </button>
               )}
 
-              {/* Save + Add to playlist + External links */}
+              {/* Save + Preview + Add to playlist + External links */}
               <div className="mt-6 flex flex-wrap items-center gap-3">
                 {track && (
                   <SaveButton
@@ -565,6 +568,19 @@ function TrackContent() {
                     slug={track.slug}
                   />
                 )}
+                {previewAvailable && (
+                  <button
+                    onClick={togglePreview}
+                    className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium ring-1 transition-all ${
+                      playing
+                        ? "ring-accent text-accent bg-accent/10"
+                        : "ring-border text-muted-foreground hover:text-foreground hover:bg-white/[0.04]"
+                    }`}
+                  >
+                    {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                    {playing ? "Playing" : "Preview"}
+                  </button>
+                )}
                 <button
                   onClick={openPlaylistPicker}
                   className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium ring-1 ring-border text-muted-foreground hover:text-foreground hover:bg-white/[0.04] transition-all"
@@ -574,104 +590,95 @@ function TrackContent() {
                 </button>
               </div>
               <ExternalLinksBar links={externalLinks} className="mt-3" />
+              <div className="mt-4">
+                <ReportButton
+                  entityType="track"
+                  entityId={track.id}
+                  entityName={track.name}
+                  fields={[
+                    { value: "name", label: "Name" },
+                    { value: "artist", label: "Artist" },
+                    { value: "album", label: "Album" },
+                    { value: "image", label: "Image" },
+                    { value: "lyrics", label: "Lyrics" },
+                    { value: "duration", label: "Duration" },
+                    { value: "youtube", label: "YouTube" },
+                    { value: "genres", label: "Genres" },
+                  ]}
+                />
+              </div>
             </div>
           </div>
 
-          {/* === YOUTUBE PLAYER === */}
-          {(youtubeVideoId || youtubeLoading) && (
-            <div className="mt-10">
-              <button
-                onClick={() => !ytIsThisTrack && youtubeVideoId && startYoutubePlayback()}
-                className="flex items-center gap-3 mb-4 w-full group cursor-pointer"
-              >
-                <div className="h-px flex-1 bg-border" />
-                <h2 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted flex items-center gap-2 group-hover:text-foreground transition-colors">
-                  <YoutubeIcon className="h-3.5 w-3.5 text-red-500" />
-                  Listen
-                  {!ytIsThisTrack && youtubeVideoId && (
-                    <Play className="h-3 w-3 text-muted group-hover:text-red-500 transition-colors" />
-                  )}
-                </h2>
-                <div className="h-px flex-1 bg-border" />
-              </button>
-
-              {youtubeLoading && !youtubeVideoId && (
-                <div className="flex items-center justify-center py-8">
-                  <Loader2 className="h-5 w-5 animate-spin text-accent" />
-                </div>
-              )}
-
-              {ytIsThisTrack && (
-                <div className="space-y-3">
-                  {/* Now-playing bar with progress */}
-                  <div className="rounded-2xl bg-surface ring-1 ring-border overflow-hidden">
-                    <div className="p-4 flex items-center gap-4">
-                      <button
-                        onClick={() => yt.playing ? yt.pause() : yt.resume()}
-                        className="h-10 w-10 rounded-xl bg-red-500/10 flex items-center justify-center ring-1 ring-red-500/20 hover:bg-red-500/20 transition-colors shrink-0"
-                      >
-                        {yt.playing ? (
-                          <Pause className="h-4 w-4 text-red-500" fill="currentColor" />
-                        ) : (
-                          <Play className="h-4 w-4 text-red-500 ml-0.5" fill="currentColor" />
-                        )}
-                      </button>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-foreground">{yt.playing ? "Now playing" : "Paused"}</p>
-                        <p className="text-xs text-muted mt-0.5">
-                          {yt.duration > 0
-                            ? `${Math.floor(yt.position / 60)}:${String(Math.floor(yt.position % 60)).padStart(2, "0")} / ${Math.floor(yt.duration / 60)}:${String(Math.floor(yt.duration % 60)).padStart(2, "0")}`
-                            : "via YouTube"}
-                        </p>
-                      </div>
-                      <button
-                        onClick={() => yt.stop()}
-                        className="text-muted hover:text-foreground transition-colors p-1.5 rounded-lg hover:bg-white/[0.04]"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    </div>
-                    {yt.duration > 0 && (
-                      <div className="h-1 bg-white/[0.06]">
-                        <div
-                          className="h-full bg-red-500 transition-[width] duration-1000 ease-linear"
-                          style={{ width: `${(yt.position / yt.duration) * 100}%` }}
-                        />
-                      </div>
+          {/* === NOW PLAYING BAR (YouTube) === */}
+          {ytIsThisTrack && (
+            <div className="mt-6 space-y-3">
+              <div className="rounded-2xl bg-surface ring-1 ring-border overflow-hidden">
+                <div className="p-4 flex items-center gap-4">
+                  <button
+                    onClick={() => yt.playing ? yt.pause() : yt.resume()}
+                    className="h-10 w-10 rounded-xl bg-red-500/10 flex items-center justify-center ring-1 ring-red-500/20 hover:bg-red-500/20 transition-colors shrink-0"
+                  >
+                    {yt.playing ? (
+                      <Pause className="h-4 w-4 text-red-500" fill="currentColor" />
+                    ) : (
+                      <Play className="h-4 w-4 text-red-500 ml-0.5" fill="currentColor" />
                     )}
+                  </button>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground">{yt.playing ? "Now playing" : "Paused"}</p>
+                    <p className="text-xs text-muted mt-0.5">
+                      {yt.duration > 0
+                        ? `${Math.floor(yt.position / 60)}:${String(Math.floor(yt.position % 60)).padStart(2, "0")} / ${Math.floor(yt.duration / 60)}:${String(Math.floor(yt.duration % 60)).padStart(2, "0")}`
+                        : "via YouTube"}
+                    </p>
                   </div>
-                  <div className="flex items-center gap-4">
+                  <button
+                    onClick={() => yt.stop()}
+                    className="text-muted hover:text-foreground transition-colors p-1.5 rounded-lg hover:bg-white/[0.04]"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                {yt.duration > 0 && (
+                  <div className="h-1 bg-white/[0.06]">
+                    <div
+                      className="h-full bg-red-500 transition-[width] duration-1000 ease-linear"
+                      style={{ width: `${(yt.position / yt.duration) * 100}%` }}
+                    />
+                  </div>
+                )}
+              </div>
+              <div className="flex items-center gap-4">
+                <button
+                  onClick={() => setShowYoutubeCorrect(!showYoutubeCorrect)}
+                  className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-foreground transition-colors"
+                >
+                  <AlertCircle className="h-3 w-3" />
+                  Wrong track?
+                </button>
+              </div>
+
+              {showYoutubeCorrect && (
+                <div className="rounded-xl bg-surface ring-1 ring-border p-4 space-y-3">
+                  <p className="text-xs text-muted">Paste the correct YouTube or YouTube Music URL:</p>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={youtubeCorrectUrl}
+                      onChange={(e) => setYoutubeCorrectUrl(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === "Enter") handleYoutubeCorrect(); }}
+                      placeholder="https://music.youtube.com/watch?v=..."
+                      className="flex-1 rounded-xl bg-background py-2 px-3 text-sm text-foreground placeholder:text-muted ring-1 ring-border outline-none transition-all focus:ring-accent"
+                    />
                     <button
-                      onClick={() => setShowYoutubeCorrect(!showYoutubeCorrect)}
-                      className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-foreground transition-colors"
+                      onClick={handleYoutubeCorrect}
+                      disabled={!youtubeCorrectUrl.trim() || youtubeSaving}
+                      className="shrink-0 rounded-xl bg-accent px-3 py-2 text-sm font-medium text-white transition-all hover:opacity-90 disabled:opacity-30"
                     >
-                      <AlertCircle className="h-3 w-3" />
-                      Wrong track?
+                      {youtubeSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
                     </button>
                   </div>
-
-                  {showYoutubeCorrect && (
-                    <div className="rounded-xl bg-surface ring-1 ring-border p-4 space-y-3">
-                      <p className="text-xs text-muted">Paste the correct YouTube or YouTube Music URL:</p>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="text"
-                          value={youtubeCorrectUrl}
-                          onChange={(e) => setYoutubeCorrectUrl(e.target.value)}
-                          onKeyDown={(e) => { if (e.key === "Enter") handleYoutubeCorrect(); }}
-                          placeholder="https://music.youtube.com/watch?v=..."
-                          className="flex-1 rounded-xl bg-background py-2 px-3 text-sm text-foreground placeholder:text-muted ring-1 ring-border outline-none transition-all focus:ring-accent"
-                        />
-                        <button
-                          onClick={handleYoutubeCorrect}
-                          disabled={!youtubeCorrectUrl.trim() || youtubeSaving}
-                          className="shrink-0 rounded-xl bg-accent px-3 py-2 text-sm font-medium text-white transition-all hover:opacity-90 disabled:opacity-30"
-                        >
-                          {youtubeSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                        </button>
-                      </div>
-                    </div>
-                  )}
                 </div>
               )}
             </div>
