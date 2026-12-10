@@ -4,11 +4,11 @@ import { getClientToken } from "@/lib/spotify-public";
 export async function GET(request: NextRequest) {
   const q = request.nextUrl.searchParams.get("q")?.trim();
   if (!q) {
-    return NextResponse.json({ tracks: [], artists: [], albums: [] });
+    return NextResponse.json({ tracks: [], artists: [], albums: [], playlists: [] });
   }
 
   const token = await getClientToken();
-  const url = `https://api.spotify.com/v1/search?q=${encodeURIComponent(q)}&type=track,artist,album&limit=10`;
+  const url = `https://api.spotify.com/v1/search?q=${encodeURIComponent(q)}&type=track,artist,album,playlist&limit=10`;
 
   const res = await fetch(url, {
     headers: { Authorization: `Bearer ${token}` },
@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   });
 
   if (!res.ok) {
-    return NextResponse.json({ tracks: [], artists: [], albums: [] });
+    return NextResponse.json({ tracks: [], artists: [], albums: [], playlists: [] });
   }
 
   const data = await res.json();
@@ -74,5 +74,21 @@ export async function GET(request: NextRequest) {
     url: a.external_urls?.spotify,
   }));
 
-  return NextResponse.json({ tracks, artists, albums });
+  const playlists = (data.playlists?.items ?? []).map((p: {
+    id: string;
+    name: string;
+    images: { url: string }[];
+    owner: { display_name: string };
+    tracks: { total: number };
+    external_urls: { spotify?: string };
+  }) => ({
+    id: p.id,
+    name: p.name,
+    image: p.images?.[0]?.url,
+    owner: p.owner?.display_name ?? "",
+    totalTracks: p.tracks?.total ?? 0,
+    url: p.external_urls?.spotify,
+  }));
+
+  return NextResponse.json({ tracks, artists, albums, playlists });
 }

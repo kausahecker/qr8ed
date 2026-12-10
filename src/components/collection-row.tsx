@@ -2,8 +2,9 @@
 
 import { useRef } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Music, User, Disc3 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Music, User, ListMusic } from "lucide-react";
 import EntityLink from "@/components/entity-link";
+import { useImageColor } from "@/lib/use-image-color";
 
 type CollectionItem = {
   type: "track" | "artist" | "album" | "user" | "playlist";
@@ -28,27 +29,50 @@ function TrackCard({ item }: { item: CollectionItem }) {
       artist={item.subtitle ?? ""}
       album={(item.extra?.album as string) ?? undefined}
       type="track"
-      className="group flex flex-col shrink-0 w-[160px] text-left"
+      className="group flex flex-col items-center shrink-0 w-[140px] text-center"
     >
-      <div className="relative aspect-square overflow-hidden rounded-xl bg-surface ring-1 ring-border shadow-md transition-all group-hover:ring-accent/30 group-hover:shadow-lg">
-        {item.image ? (
-          <img src={item.image} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center text-muted">
-            <Music className="h-8 w-8 opacity-40" />
+      <div className="relative aspect-square w-full">
+        <div
+          className="h-full w-full rounded-full transition-transform duration-700 group-hover:rotate-[30deg]"
+          style={{
+            background: `
+              radial-gradient(circle at center, transparent 36%, #18181b 37%, #18181b 38%, transparent 39%),
+              radial-gradient(circle at center, transparent 44%, #1f1f23 44.5%, #1f1f23 45%, transparent 45.5%),
+              radial-gradient(circle at center, transparent 52%, #18181b 52.5%, #18181b 53%, transparent 53.5%),
+              radial-gradient(circle at center, transparent 60%, #1f1f23 60.5%, #1f1f23 61%, transparent 61.5%),
+              radial-gradient(circle at center, transparent 68%, #18181b 68.5%, #18181b 69%, transparent 69.5%),
+              radial-gradient(circle at center, transparent 76%, #1f1f23 76.5%, #1f1f23 77%, transparent 77.5%),
+              radial-gradient(circle at center, transparent 84%, #18181b 84.5%, #18181b 85%, transparent 85.5%),
+              radial-gradient(circle at center, transparent 92%, #1f1f23 92.5%, #1f1f23 93%, transparent 93.5%),
+              radial-gradient(circle, #111113 98%, #09090b 100%)
+            `,
+            boxShadow: "0 0 0 1px #1f1f23, 0 4px 16px rgba(0,0,0,0.5)",
+          }}
+        >
+          <div className="absolute inset-0 flex items-center justify-center">
+            <div className="h-[42%] w-[42%] rounded-full overflow-hidden ring-2 ring-[#2a2a2e] shadow-inner">
+              {item.image ? (
+                <img src={item.image} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <div className="h-full w-full bg-surface flex items-center justify-center">
+                  <Music className="h-5 w-5 text-muted" />
+                </div>
+              )}
+            </div>
           </div>
-        )}
-        {item.extra?.friendImage && (
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-1.5 w-1.5 rounded-full bg-background ring-1 ring-[#2a2a2e]" />
+        </div>
+        {typeof item.extra?.friendImage === "string" && (
           <img
-            src={item.extra.friendImage as string}
+            src={item.extra.friendImage}
             alt=""
-            className="absolute bottom-1.5 right-1.5 h-6 w-6 rounded-full ring-2 ring-background"
+            className="absolute bottom-0 right-0 h-6 w-6 rounded-full ring-2 ring-background z-10"
             referrerPolicy="no-referrer"
           />
         )}
       </div>
-      <p className="mt-2 truncate text-sm font-medium transition-colors group-hover:text-accent">{item.name}</p>
-      <p className="truncate text-xs text-muted">
+      <p className="mt-2 truncate text-sm font-medium transition-colors group-hover:text-accent w-full">{item.name}</p>
+      <p className="truncate text-xs text-muted w-full">
         {item.extra?.friendName ? `${item.extra.friendName} · ` : ""}
         {item.extra?.plays ? `${item.extra.plays} plays · ` : ""}
         {item.subtitle}
@@ -85,20 +109,131 @@ function AlbumCard({ item }: { item: CollectionItem }) {
       artist={item.subtitle?.split(" · ")[0] ?? ""}
       album={item.name}
       type="album"
-      className="group flex flex-col shrink-0 w-[160px] text-left"
+      className="group/sleeve flex flex-col shrink-0 w-[160px] text-left"
     >
-      <div className="aspect-square overflow-hidden rounded-xl bg-surface ring-1 ring-border shadow-md transition-all group-hover:ring-accent/30 group-hover:shadow-lg">
-        {item.image ? (
-          <img src={item.image} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center text-muted">
-            <Disc3 className="h-8 w-8 opacity-40" />
+      <div className="relative aspect-square pr-3">
+        <div
+          className="absolute top-0 left-2 h-full w-full rounded-full shadow-xl transition-all duration-500 ease-out group-hover/sleeve:left-[35%]"
+          style={{
+            background: `
+              radial-gradient(circle at center, transparent 28%, #1a1a1d 28.5%, transparent 29%, transparent 36%, #1a1a1d 36.5%, transparent 37%,
+              transparent 48%, #1a1a1d 48.5%, transparent 49%, transparent 62%, #1a1a1d 62.5%, transparent 63%,
+              transparent 78%, #1a1a1d 78.5%, transparent 79%, transparent 93%, #1a1a1d 93.5%, transparent 94%),
+              radial-gradient(circle at center, #111113 27%, #0d0d0f 100%)
+            `,
+          }}
+        >
+          <div className="absolute inset-0 flex items-center justify-center">
+            <div className="h-[38%] w-[38%] rounded-full overflow-hidden ring-2 ring-white/10 shadow-inner">
+              {item.image ? (
+                <img src={item.image} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center bg-surface">
+                  <Music className="h-4 w-4 text-muted" />
+                </div>
+              )}
+            </div>
           </div>
-        )}
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-1.5 w-1.5 rounded-full bg-background ring-1 ring-white/20" />
+        </div>
+        <div className="relative h-full w-full rounded-lg overflow-hidden ring-1 ring-border shadow-xl z-10">
+          {item.image ? (
+            <img src={item.image} alt="" className="h-full w-full object-cover" />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center bg-surface text-muted">
+              <Music className="h-8 w-8 opacity-40" />
+            </div>
+          )}
+        </div>
+      </div>
+      <p className="mt-2 truncate text-sm font-medium transition-colors group-hover/sleeve:text-accent">{item.name}</p>
+      {item.subtitle && <p className="truncate text-xs text-muted">{item.subtitle}</p>}
+    </EntityLink>
+  );
+}
+
+function PlaylistCard({ item }: { item: CollectionItem }) {
+  const tint = useImageColor(item.image);
+  return (
+    <Link
+      href={`/playlist/${item.id}`}
+      className="group flex flex-col shrink-0 w-[220px] text-left"
+    >
+      <div
+        className="relative overflow-hidden rounded-lg transition-all duration-300 group-hover:shadow-xl"
+        style={{
+          aspectRatio: "1.6 / 1",
+          background: "linear-gradient(180deg, #1c1c20 0%, #141418 50%, #1a1710 100%)",
+          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.06), inset 0 -1px 0 rgba(0,0,0,0.4), 0 2px 12px rgba(0,0,0,0.5)",
+          border: "1px solid rgba(255,255,255,0.05)",
+        }}
+      >
+        <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: `repeating-linear-gradient(45deg, transparent 0px, transparent 2px, rgba(255,255,255,0.012) 2px, rgba(255,255,255,0.012) 3px), repeating-linear-gradient(-45deg, transparent 0px, transparent 2px, rgba(255,255,255,0.012) 2px, rgba(255,255,255,0.012) 3px)`, backgroundSize: "6px 6px" }} />
+        {[{ top: "5%", left: "5%" }, { top: "5%", right: "5%" }, { bottom: "5%", left: "5%" }, { bottom: "5%", right: "5%" }].map((pos, i) => (
+          <div key={i} className="absolute h-[4%] w-[2.5%] rounded-full z-10" style={{ ...pos, background: "radial-gradient(circle, #0d0d0d 30%, #2a2a2e 60%, #1a1a1e 100%)", boxShadow: "inset 0 1px 2px rgba(0,0,0,0.9), 0 0.5px 0 rgba(255,255,255,0.08)" }}>
+            <div className="absolute top-1/2 left-[22%] right-[22%] h-px bg-[#333] -translate-y-1/2" />
+            <div className="absolute left-1/2 top-[22%] bottom-[22%] w-px bg-[#333] -translate-x-1/2" />
+          </div>
+        ))}
+        <div
+          className="absolute z-10 overflow-hidden"
+          style={{
+            top: "6%", left: "10%", right: "10%", height: "30%",
+            borderRadius: "3px",
+            background: tint
+              ? `linear-gradient(135deg, rgba(${tint}, 0.95) 0%, rgba(${tint}, 0.8) 50%, rgba(${tint}, 0.9) 100%)`
+              : "linear-gradient(135deg, #6b4c9a 0%, #8b5fbf 50%, #6b4c9a 100%)",
+            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.12), inset 0 -1px 0 rgba(0,0,0,0.2), 0 1px 4px rgba(0,0,0,0.3)",
+            border: "1px solid rgba(255,255,255,0.08)",
+          }}
+        >
+          <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: "repeating-linear-gradient(0deg, transparent 0px, transparent 2px, rgba(255,255,255,0.03) 2px, rgba(255,255,255,0.03) 3px)", backgroundSize: "100% 3px" }} />
+          <div className="absolute inset-0 flex items-center px-[4%] gap-[3%]">
+            <div className="shrink-0 overflow-hidden" style={{ width: "24%", height: "78%", borderRadius: "2px", border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 1px 3px rgba(0,0,0,0.4)" }}>
+              {item.image ? (
+                <img src={item.image} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <div className="h-full w-full bg-black/30 flex items-center justify-center">
+                  <ListMusic className="h-3 w-3 text-white/40" />
+                </div>
+              )}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-[9px] font-bold text-white/90 truncate leading-tight drop-shadow-sm">{item.name}</p>
+              {item.subtitle && <p className="text-[7px] text-white/60 truncate mt-0.5">{item.subtitle}</p>}
+            </div>
+          </div>
+        </div>
+        <div
+          className="absolute overflow-hidden"
+          style={{
+            top: "40%", left: "14%", right: "14%", height: "34%",
+            borderRadius: "4px",
+            background: "linear-gradient(180deg, rgba(255,255,255,0.07) 0%, rgba(255,255,255,0.03) 50%, rgba(255,255,255,0.05) 100%)",
+            boxShadow: "inset 0 1px 4px rgba(0,0,0,0.6), inset 0 -0.5px 0 rgba(255,255,255,0.06)",
+            border: "1px solid rgba(255,255,255,0.08)",
+          }}
+        >
+          <div className="absolute rounded-full transition-transform duration-700 group-hover:rotate-[120deg]" style={{ top: "8%", left: "5%", width: "40%", height: "84%" }}>
+            <div className="absolute inset-[8%] rounded-full" style={{ background: "radial-gradient(circle, transparent 32%, #2a1a0a 33%, #3d2810 55%, #2a1a0a 56%, transparent 57%)", opacity: 0.7 }} />
+            <div className="absolute inset-[24%] rounded-full" style={{ background: "radial-gradient(circle, #0a0a0a 20%, #1a1a1e 22%, #252528 45%, #1a1a1e 65%, #252528 85%, #1a1a1e 100%)", boxShadow: "0 0 4px rgba(0,0,0,0.5)" }}>
+              <div className="absolute inset-[14%] rounded-full" style={{ background: "conic-gradient(from 0deg, transparent 0deg, #3a3a3e 3deg, transparent 6deg, transparent 57deg, #3a3a3e 60deg, transparent 63deg, transparent 117deg, #3a3a3e 120deg, transparent 123deg, transparent 177deg, #3a3a3e 180deg, transparent 183deg, transparent 237deg, #3a3a3e 240deg, transparent 243deg, transparent 297deg, #3a3a3e 300deg, transparent 303deg, transparent 360deg)" }} />
+              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[16%] w-[16%] rounded-full bg-[#0a0a0a] ring-1 ring-white/[0.06]" />
+            </div>
+          </div>
+          <div className="absolute rounded-full transition-transform duration-700 group-hover:-rotate-[120deg]" style={{ top: "8%", right: "5%", width: "40%", height: "84%" }}>
+            <div className="absolute inset-[8%] rounded-full" style={{ background: "radial-gradient(circle, transparent 32%, #2a1a0a 33%, #3d2810 55%, #2a1a0a 56%, transparent 57%)", opacity: 0.7 }} />
+            <div className="absolute inset-[24%] rounded-full" style={{ background: "radial-gradient(circle, #0a0a0a 20%, #1a1a1e 22%, #252528 45%, #1a1a1e 65%, #252528 85%, #1a1a1e 100%)", boxShadow: "0 0 4px rgba(0,0,0,0.5)" }}>
+              <div className="absolute inset-[14%] rounded-full" style={{ background: "conic-gradient(from 0deg, transparent 0deg, #3a3a3e 3deg, transparent 6deg, transparent 57deg, #3a3a3e 60deg, transparent 63deg, transparent 117deg, #3a3a3e 120deg, transparent 123deg, transparent 177deg, #3a3a3e 180deg, transparent 183deg, transparent 237deg, #3a3a3e 240deg, transparent 243deg, transparent 297deg, #3a3a3e 300deg, transparent 303deg, transparent 360deg)" }} />
+              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[16%] w-[16%] rounded-full bg-[#0a0a0a] ring-1 ring-white/[0.06]" />
+            </div>
+          </div>
+        </div>
+        <div className="absolute bottom-[8%] left-[25%] right-[25%] h-[6%]" style={{ background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.03) 20%, rgba(255,255,255,0.03) 80%, transparent)", borderRadius: "1px" }} />
       </div>
       <p className="mt-2 truncate text-sm font-medium transition-colors group-hover:text-accent">{item.name}</p>
       {item.subtitle && <p className="truncate text-xs text-muted">{item.subtitle}</p>}
-    </EntityLink>
+    </Link>
   );
 }
 
@@ -128,6 +263,7 @@ function ItemCard({ item }: { item: CollectionItem }) {
     case "track": return <TrackCard item={item} />;
     case "artist": return <ArtistCard item={item} />;
     case "album": return <AlbumCard item={item} />;
+    case "playlist": return <PlaylistCard item={item} />;
     case "user": return <UserCard item={item} />;
     default: return null;
   }

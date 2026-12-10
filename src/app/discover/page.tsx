@@ -3,10 +3,11 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Search, X, Music, User, UserPlus, Check, Clock } from "lucide-react";
+import { Search, X, Music, User, UserPlus, Check, Clock, ListMusic } from "lucide-react";
 import AppShell from "@/components/app-shell";
 import EntityLink from "@/components/entity-link";
 import CollectionRow from "@/components/collection-row";
+import { useImageColor } from "@/lib/use-image-color";
 
 type Track = {
   id: string; name: string; artist: string; album: string;
@@ -21,6 +22,11 @@ type Artist = {
 type Album = {
   id: string; name: string; image?: string; artist: string;
   releaseDate: string; totalTracks: number; type: string; url?: string;
+};
+
+type Playlist = {
+  id: string; name: string; image?: string;
+  owner: string; totalTracks: number; url?: string;
 };
 
 type UserResult = {
@@ -52,12 +58,117 @@ export default function DiscoverPage() {
   );
 }
 
+function SearchPlaylistCassette({ playlist: p }: { playlist: Playlist }) {
+  const tint = useImageColor(p.image);
+  return (
+    <Link href={`/playlist/${p.id}`} className="group text-left">
+      <div
+        className="relative overflow-hidden rounded-lg transition-all duration-300 group-hover:shadow-xl"
+        style={{
+          aspectRatio: "1.6 / 1",
+          background: "linear-gradient(180deg, #1c1c20 0%, #141418 50%, #1a1710 100%)",
+          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.06), inset 0 -1px 0 rgba(0,0,0,0.4), 0 2px 12px rgba(0,0,0,0.5)",
+          border: "1px solid rgba(255,255,255,0.05)",
+        }}
+      >
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage: `repeating-linear-gradient(45deg, transparent 0px, transparent 2px, rgba(255,255,255,0.012) 2px, rgba(255,255,255,0.012) 3px), repeating-linear-gradient(-45deg, transparent 0px, transparent 2px, rgba(255,255,255,0.012) 2px, rgba(255,255,255,0.012) 3px)`,
+            backgroundSize: "6px 6px",
+          }}
+        />
+        {[
+          { top: "5%", left: "5%" },
+          { top: "5%", right: "5%" },
+          { bottom: "5%", left: "5%" },
+          { bottom: "5%", right: "5%" },
+        ].map((pos, i) => (
+          <div key={i} className="absolute h-[4%] w-[2.5%] rounded-full z-10" style={{ ...pos, background: "radial-gradient(circle, #0d0d0d 30%, #2a2a2e 60%, #1a1a1e 100%)", boxShadow: "inset 0 1px 2px rgba(0,0,0,0.9), 0 0.5px 0 rgba(255,255,255,0.08)" }}>
+            <div className="absolute top-1/2 left-[22%] right-[22%] h-px bg-[#333] -translate-y-1/2" />
+            <div className="absolute left-1/2 top-[22%] bottom-[22%] w-px bg-[#333] -translate-x-1/2" />
+          </div>
+        ))}
+        <div
+          className="absolute z-10 overflow-hidden"
+          style={{
+            top: "6%", left: "10%", right: "10%", height: "30%",
+            borderRadius: "3px",
+            background: tint
+              ? `linear-gradient(135deg, rgba(${tint}, 0.95) 0%, rgba(${tint}, 0.8) 50%, rgba(${tint}, 0.9) 100%)`
+              : "linear-gradient(135deg, #6b4c9a 0%, #8b5fbf 50%, #6b4c9a 100%)",
+            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.12), inset 0 -1px 0 rgba(0,0,0,0.2), 0 1px 4px rgba(0,0,0,0.3)",
+            border: "1px solid rgba(255,255,255,0.08)",
+          }}
+        >
+          <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: "repeating-linear-gradient(0deg, transparent 0px, transparent 2px, rgba(255,255,255,0.03) 2px, rgba(255,255,255,0.03) 3px)", backgroundSize: "100% 3px" }} />
+          <div className="absolute inset-0 flex items-center px-[4%] gap-[3%]">
+            <div className="shrink-0 overflow-hidden" style={{ width: "24%", height: "78%", borderRadius: "2px", border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 1px 3px rgba(0,0,0,0.4)" }}>
+              {p.image ? (
+                <img src={p.image} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <div className="h-full w-full bg-black/30 flex items-center justify-center">
+                  <ListMusic className="h-3 w-3 text-white/40" />
+                </div>
+              )}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-[9px] font-bold text-white/90 truncate leading-tight drop-shadow-sm">{p.name}</p>
+              <div className="flex items-center gap-1 mt-0.5">
+                <div className="flex h-3 w-3 items-center justify-center rounded-full bg-[#1DB954] shadow-sm">
+                  <svg className="h-2 w-2" viewBox="0 0 24 24" fill="white"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
+                </div>
+                <span className="text-[7px] text-white/60 truncate">{p.owner}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div
+          className="absolute overflow-hidden"
+          style={{
+            top: "40%", left: "14%", right: "14%", height: "34%",
+            borderRadius: "4px",
+            background: "linear-gradient(180deg, rgba(255,255,255,0.07) 0%, rgba(255,255,255,0.03) 50%, rgba(255,255,255,0.05) 100%)",
+            boxShadow: "inset 0 1px 4px rgba(0,0,0,0.6), inset 0 -0.5px 0 rgba(255,255,255,0.06)",
+            border: "1px solid rgba(255,255,255,0.08)",
+          }}
+        >
+          <div
+            className="absolute rounded-full transition-transform duration-700 group-hover:rotate-[120deg]"
+            style={{ top: "8%", left: "5%", width: "40%", height: "84%" }}
+          >
+            <div className="absolute inset-[8%] rounded-full" style={{ background: "radial-gradient(circle, transparent 32%, #2a1a0a 33%, #3d2810 55%, #2a1a0a 56%, transparent 57%)", opacity: 0.7 }} />
+            <div className="absolute inset-[24%] rounded-full" style={{ background: "radial-gradient(circle, #0a0a0a 20%, #1a1a1e 22%, #252528 45%, #1a1a1e 65%, #252528 85%, #1a1a1e 100%)", boxShadow: "0 0 4px rgba(0,0,0,0.5)" }}>
+              <div className="absolute inset-[14%] rounded-full" style={{ background: "conic-gradient(from 0deg, transparent 0deg, #3a3a3e 3deg, transparent 6deg, transparent 57deg, #3a3a3e 60deg, transparent 63deg, transparent 117deg, #3a3a3e 120deg, transparent 123deg, transparent 177deg, #3a3a3e 180deg, transparent 183deg, transparent 237deg, #3a3a3e 240deg, transparent 243deg, transparent 297deg, #3a3a3e 300deg, transparent 303deg, transparent 360deg)" }} />
+              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[16%] w-[16%] rounded-full bg-[#0a0a0a] ring-1 ring-white/[0.06]" />
+            </div>
+          </div>
+          <div
+            className="absolute rounded-full transition-transform duration-700 group-hover:-rotate-[120deg]"
+            style={{ top: "8%", right: "5%", width: "40%", height: "84%" }}
+          >
+            <div className="absolute inset-[8%] rounded-full" style={{ background: "radial-gradient(circle, transparent 32%, #2a1a0a 33%, #3d2810 55%, #2a1a0a 56%, transparent 57%)", opacity: 0.7 }} />
+            <div className="absolute inset-[24%] rounded-full" style={{ background: "radial-gradient(circle, #0a0a0a 20%, #1a1a1e 22%, #252528 45%, #1a1a1e 65%, #252528 85%, #1a1a1e 100%)", boxShadow: "0 0 4px rgba(0,0,0,0.5)" }}>
+              <div className="absolute inset-[14%] rounded-full" style={{ background: "conic-gradient(from 0deg, transparent 0deg, #3a3a3e 3deg, transparent 6deg, transparent 57deg, #3a3a3e 60deg, transparent 63deg, transparent 117deg, #3a3a3e 120deg, transparent 123deg, transparent 177deg, #3a3a3e 180deg, transparent 183deg, transparent 237deg, #3a3a3e 240deg, transparent 243deg, transparent 297deg, #3a3a3e 300deg, transparent 303deg, transparent 360deg)" }} />
+              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[16%] w-[16%] rounded-full bg-[#0a0a0a] ring-1 ring-white/[0.06]" />
+            </div>
+          </div>
+        </div>
+        <div className="absolute bottom-[8%] left-[25%] right-[25%] h-[6%]" style={{ background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.03) 20%, rgba(255,255,255,0.03) 80%, transparent)", borderRadius: "1px" }} />
+      </div>
+      <p className="mt-2 truncate text-sm font-medium transition-colors group-hover:text-accent">{p.name}</p>
+      <p className="truncate text-xs text-muted">{p.owner} &middot; {p.totalTracks} tracks</p>
+    </Link>
+  );
+}
+
 function DiscoverContent() {
   const searchParams = useSearchParams();
   const [discoverQuery, setDiscoverQuery] = useState(searchParams.get("q") ?? "");
   const [searchResults, setSearchResults] = useState<Track[]>([]);
   const [searchArtists, setSearchArtists] = useState<Artist[]>([]);
   const [searchAlbums, setSearchAlbums] = useState<Album[]>([]);
+  const [searchPlaylists, setSearchPlaylists] = useState<Playlist[]>([]);
   const [searchUsers, setSearchUsers] = useState<UserResult[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [requestLoading, setRequestLoading] = useState<Set<string>>(new Set());
@@ -80,6 +191,7 @@ function DiscoverContent() {
       setSearchResults([]);
       setSearchArtists([]);
       setSearchAlbums([]);
+      setSearchPlaylists([]);
       setSearchUsers([]);
       return;
     }
@@ -92,6 +204,7 @@ function DiscoverContent() {
         setSearchResults(music.tracks ?? []);
         setSearchArtists(music.artists ?? []);
         setSearchAlbums(music.albums ?? []);
+        setSearchPlaylists(music.playlists ?? []);
         setSearchUsers(people.users ?? []);
       }).finally(() => setSearchLoading(false));
     }, 300);
@@ -123,7 +236,7 @@ function DiscoverContent() {
             <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted pointer-events-none" />
             <input
               type="text"
-              placeholder="Search artists, albums, songs, people..."
+              placeholder="Search artists, albums, songs, playlists, people..."
               value={discoverQuery}
               onChange={(e) => setDiscoverQuery(e.target.value)}
               className="w-full rounded-xl ring-1 ring-border bg-surface py-2.5 pl-10 pr-10 text-sm text-foreground placeholder:text-muted outline-none transition-all focus:ring-accent"
@@ -145,7 +258,7 @@ function DiscoverContent() {
               <div className="flex justify-center py-12">
                 <div className="h-7 w-7 animate-spin rounded-full border-2 border-muted border-t-accent" />
               </div>
-            ) : searchResults.length === 0 && searchArtists.length === 0 && searchAlbums.length === 0 && searchUsers.length === 0 ? (
+            ) : searchResults.length === 0 && searchArtists.length === 0 && searchAlbums.length === 0 && searchPlaylists.length === 0 && searchUsers.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 text-muted">
                 <p className="text-sm">No results for &ldquo;{discoverQuery}&rdquo;</p>
               </div>
@@ -242,7 +355,7 @@ function DiscoverContent() {
                       <span className="h-1 w-1 rounded-full bg-accent" />
                       Albums
                     </h3>
-                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                    <div className="grid grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                       {searchAlbums.map((a) => (
                         <EntityLink
                           key={a.id}
@@ -250,18 +363,44 @@ function DiscoverContent() {
                           album={a.name}
                           spotifyId={a.id}
                           type="album"
-                          className="group text-left"
+                          className="group/sleeve text-left"
                         >
-                          <div className="aspect-square overflow-hidden rounded-xl bg-surface ring-1 ring-border shadow-md transition-all duration-200 group-hover:ring-accent/30 group-hover:shadow-lg">
-                            {a.image ? (
-                              <img src={a.image} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
-                            ) : (
-                              <div className="flex h-full w-full items-center justify-center text-muted">
-                                <Music className="h-10 w-10 opacity-40" />
+                          <div className="relative aspect-square pr-4">
+                            <div
+                              className="absolute top-0 left-3 h-full w-full rounded-full shadow-xl transition-all duration-500 ease-out group-hover/sleeve:left-[40%]"
+                              style={{
+                                background: `
+                                  radial-gradient(circle at center, transparent 28%, #1a1a1d 28.5%, transparent 29%, transparent 36%, #1a1a1d 36.5%, transparent 37%,
+                                  transparent 48%, #1a1a1d 48.5%, transparent 49%, transparent 62%, #1a1a1d 62.5%, transparent 63%,
+                                  transparent 78%, #1a1a1d 78.5%, transparent 79%, transparent 93%, #1a1a1d 93.5%, transparent 94%),
+                                  radial-gradient(circle at center, #111113 27%, #0d0d0f 100%)
+                                `,
+                              }}
+                            >
+                              <div className="absolute inset-0 flex items-center justify-center">
+                                <div className="h-[38%] w-[38%] rounded-full overflow-hidden ring-2 ring-white/10 shadow-inner">
+                                  {a.image ? (
+                                    <img src={a.image} alt="" className="h-full w-full object-cover" />
+                                  ) : (
+                                    <div className="flex h-full w-full items-center justify-center bg-surface">
+                                      <Music className="h-5 w-5 text-muted" />
+                                    </div>
+                                  )}
+                                </div>
                               </div>
-                            )}
+                              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-1.5 w-1.5 rounded-full bg-background ring-1 ring-white/20" />
+                            </div>
+                            <div className="relative h-full w-full rounded-lg overflow-hidden ring-1 ring-border shadow-xl z-10">
+                              {a.image ? (
+                                <img src={a.image} alt="" className="h-full w-full object-cover" />
+                              ) : (
+                                <div className="flex h-full w-full items-center justify-center bg-surface text-muted">
+                                  <Music className="h-10 w-10 opacity-40" />
+                                </div>
+                              )}
+                            </div>
                           </div>
-                          <p className="mt-2 truncate text-sm font-medium transition-colors group-hover:text-accent">{a.name}</p>
+                          <p className="mt-2 truncate text-sm font-medium transition-colors group-hover/sleeve:text-accent">{a.name}</p>
                           <p className="truncate text-xs text-muted">{a.artist} &middot; {a.releaseDate?.slice(0, 4)} &middot; {a.type}</p>
                         </EntityLink>
                       ))}
@@ -275,7 +414,7 @@ function DiscoverContent() {
                       <span className="h-1 w-1 rounded-full bg-accent" />
                       Songs
                     </h3>
-                    <div className="flex flex-col gap-0.5">
+                    <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                       {searchResults.map((t) => (
                         <EntityLink
                           key={t.id}
@@ -283,23 +422,57 @@ function DiscoverContent() {
                           artist={t.artist}
                           album={t.album}
                           type="track"
-                          className="group flex items-center gap-3 rounded-lg p-2.5 transition-all hover:bg-surface-hover"
+                          className="group text-center"
                         >
-                          {t.image ? (
-                            <img src={t.image} alt="" className="h-10 w-10 rounded-md shrink-0 ring-1 ring-white/5" />
-                          ) : (
-                            <div className="flex h-10 w-10 items-center justify-center rounded-md bg-surface ring-1 ring-border text-muted shrink-0">
-                              <Music className="h-5 w-5 opacity-40" />
+                          <div className="relative mx-auto aspect-square">
+                            <div
+                              className="h-full w-full rounded-full transition-transform duration-700 group-hover:rotate-[30deg]"
+                              style={{
+                                background: `
+                                  radial-gradient(circle at center, transparent 36%, #18181b 37%, #18181b 38%, transparent 39%),
+                                  radial-gradient(circle at center, transparent 44%, #1f1f23 44.5%, #1f1f23 45%, transparent 45.5%),
+                                  radial-gradient(circle at center, transparent 52%, #18181b 52.5%, #18181b 53%, transparent 53.5%),
+                                  radial-gradient(circle at center, transparent 60%, #1f1f23 60.5%, #1f1f23 61%, transparent 61.5%),
+                                  radial-gradient(circle at center, transparent 68%, #18181b 68.5%, #18181b 69%, transparent 69.5%),
+                                  radial-gradient(circle at center, transparent 76%, #1f1f23 76.5%, #1f1f23 77%, transparent 77.5%),
+                                  radial-gradient(circle at center, transparent 84%, #18181b 84.5%, #18181b 85%, transparent 85.5%),
+                                  radial-gradient(circle at center, transparent 92%, #1f1f23 92.5%, #1f1f23 93%, transparent 93.5%),
+                                  radial-gradient(circle, #111113 98%, #09090b 100%)
+                                `,
+                                boxShadow: "0 0 0 1px #1f1f23, 0 4px 16px rgba(0,0,0,0.5)",
+                              }}
+                            >
+                              <div className="absolute inset-0 flex items-center justify-center">
+                                <div className="h-[42%] w-[42%] rounded-full overflow-hidden ring-2 ring-[#2a2a2e] shadow-inner">
+                                  {t.image ? (
+                                    <img src={t.image} alt="" className="h-full w-full object-cover" />
+                                  ) : (
+                                    <div className="h-full w-full bg-surface flex items-center justify-center">
+                                      <Music className="h-6 w-6 text-muted" />
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-1.5 w-1.5 rounded-full bg-background ring-1 ring-[#2a2a2e]" />
                             </div>
-                          )}
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-medium transition-colors group-hover:text-accent">{t.name}</p>
-                            <p className="truncate text-xs text-muted">{t.artist} &middot; {t.album}</p>
                           </div>
-                          <span className="shrink-0 text-xs text-muted font-mono tabular-nums">
-                            {Math.floor(t.duration_ms / 60000)}:{String(Math.floor((t.duration_ms % 60000) / 1000)).padStart(2, "0")}
-                          </span>
+                          <p className="mt-2.5 truncate text-sm font-medium transition-colors group-hover:text-accent">{t.name}</p>
+                          <p className="truncate text-xs text-muted">{t.artist}</p>
                         </EntityLink>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {searchPlaylists.length > 0 && (
+                  <div>
+                    <h3 className="flex items-center gap-2 text-xs font-semibold text-muted uppercase tracking-widest mb-4">
+                      <span className="h-1 w-1 rounded-full bg-accent" />
+                      Playlists
+                    </h3>
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                      {searchPlaylists.map((p) => (
+                        <SearchPlaylistCassette key={p.id} playlist={p} />
                       ))}
                     </div>
                   </div>
@@ -320,7 +493,7 @@ function DiscoverContent() {
         ) : (
           <div className="flex flex-col items-center justify-center py-20 text-muted">
             <Search className="h-14 w-14 mb-4 opacity-30" />
-            <p className="text-sm font-medium">Search for artists, albums, songs, and people</p>
+            <p className="text-sm font-medium">Search for artists, albums, songs, playlists, and people</p>
             <p className="text-xs mt-1 text-muted-foreground">Start typing to discover music and find friends</p>
           </div>
         )}
