@@ -48,26 +48,20 @@ export async function GET(
     }
   }
 
-  const canSeeLibrary = isMe || friendshipStatus === "friends";
-
-  let playlists: { id: string; spotifyId: string | null; youtubeId: string | null; source: string; name: string; image: string | null; tracks: number; owner: string }[] = [];
-
-  if (canSeeLibrary) {
-    const raw = await prisma.playlist.findMany({
-      where: { userId: targetUserId, source: "custom" },
-      orderBy: { createdAt: "desc" },
-    });
-    playlists = raw.map((p) => ({
-      id: p.id,
-      spotifyId: p.spotifyId,
-      youtubeId: p.youtubeId,
-      source: p.source,
-      name: p.name,
-      image: p.image,
-      tracks: p.tracks,
-      owner: p.owner,
-    }));
-  }
+  const raw = await prisma.playlist.findMany({
+    where: { userId: targetUserId, source: "custom", ...(isMe ? {} : { isPublic: true }) },
+    orderBy: { createdAt: "desc" },
+  });
+  const playlists = raw.map((p) => ({
+    id: p.id,
+    spotifyId: p.spotifyId,
+    youtubeId: p.youtubeId,
+    source: p.source,
+    name: p.name,
+    image: p.image,
+    tracks: p.tracks,
+    owner: p.owner,
+  }));
 
   const friendCount = await prisma.friendship.count({
     where: {

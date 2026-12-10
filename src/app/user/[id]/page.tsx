@@ -253,22 +253,17 @@ function UserProfilePage() {
                   <Music className="h-3.5 w-3.5" />
                 </div>
                 <h3 className="text-sm font-semibold tracking-tight">
-                  {isMe ? "My Playlists" : `${profile.user.name?.split(" ")[0] ?? "Their"}'s Playlists`}
+                  {isMe ? "My Playlists" : `${profile.user.name?.split(" ")[0] ?? "Their"}'s Public Playlists`}
                 </h3>
                 <span className="text-xs text-muted">{profile.playlists.length}</span>
               </div>
 
-              {profile.friendshipStatus === "none" || profile.friendshipStatus === "pending_sent" || profile.friendshipStatus === "pending_received" ? (
+              {profile.playlists.length === 0 ? (
                 <div className="flex flex-col items-center py-16 text-center">
                   <Music className="h-10 w-10 text-muted opacity-40 mb-3" />
                   <p className="text-sm text-muted-foreground">
-                    Add {profile.user.name?.split(" ")[0] ?? "them"} as a friend to see their library
+                    {isMe ? "No playlists yet" : "No public playlists"}
                   </p>
-                </div>
-              ) : profile.playlists.length === 0 ? (
-                <div className="flex flex-col items-center py-16 text-center">
-                  <Music className="h-10 w-10 text-muted opacity-40 mb-3" />
-                  <p className="text-sm text-muted-foreground">No playlists yet</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
