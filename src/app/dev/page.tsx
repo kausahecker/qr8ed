@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import AppShell from "@/components/app-shell";
-import { Shield, Flag, CheckCircle, XCircle, Clock, ChevronDown, Loader2, Trash2, MessageSquare, ExternalLink, Filter, Wrench, Terminal } from "lucide-react";
+import { Shield, Flag, CheckCircle, XCircle, Clock, ChevronDown, Loader2, Trash2, MessageSquare, ExternalLink, Filter, Wrench, Terminal, GitBranch } from "lucide-react";
 
 const ADMIN_EMAIL = "kaushikpr23@gmail.com";
 
@@ -97,6 +97,170 @@ function Toolbox() {
             </div>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+function PipelineGraph() {
+  const W = 960;
+  const H = 640;
+
+  const nodes: { id: string; x: number; y: number; w: number; h: number; label: string; sub: string; color: string; dash?: boolean }[] = [
+    { id: "claude", x: 80, y: 40, w: 160, h: 56, label: "Claude Code", sub: "claude", color: "#6366f1" },
+    { id: "nextjs", x: 60, y: 160, w: 150, h: 50, label: "Next.js", sub: "npx next", color: "#38bdf8" },
+    { id: "npm", x: 230, y: 160, w: 130, h: 50, label: "npm", sub: "npm", color: "#38bdf8" },
+    { id: "prisma", x: 380, y: 160, w: 150, h: 50, label: "Prisma", sub: "npx prisma", color: "#38bdf8" },
+    { id: "git", x: 550, y: 160, w: 130, h: 50, label: "Git", sub: "git", color: "#38bdf8" },
+    { id: "github", x: 550, y: 290, w: 170, h: 56, label: "GitHub", sub: "kausahecker/qr8ed", color: "#a78bfa" },
+    { id: "flyio", x: 300, y: 410, w: 170, h: 56, label: "Fly.io", sub: "qr8ed.fly.dev", color: "#2dd4bf" },
+    { id: "vercel", x: 60, y: 410, w: 170, h: 56, label: "Vercel", sub: "qr8ed.vercel.app", color: "#f59e0b" },
+    { id: "netlify", x: 540, y: 410, w: 170, h: 56, label: "Netlify", sub: "inactive", color: "#666", dash: true },
+    { id: "gcp", x: 60, y: 540, w: 200, h: 56, label: "Google Cloud", sub: "OAuth + YouTube API", color: "#f43f5e" },
+    { id: "supabase", x: 340, y: 540, w: 200, h: 56, label: "Supabase", sub: "PostgreSQL + all data", color: "#22c55e" },
+    { id: "desktop", x: 740, y: 410, w: 160, h: 56, label: "Desktop App", sub: "Electron → fly.dev", color: "#666", dash: true },
+  ];
+
+  const edges: { from: string; to: string; label: string; color: string; dash?: boolean; fromSide?: string; toSide?: string }[] = [
+    { from: "claude", to: "nextjs", label: "dev / build", color: "#6366f1" },
+    { from: "claude", to: "npm", label: "install", color: "#6366f1", dash: true },
+    { from: "claude", to: "prisma", label: "migrate", color: "#6366f1", dash: true },
+    { from: "claude", to: "git", label: "commit & push", color: "#6366f1" },
+    { from: "git", to: "github", label: "git push", color: "#a78bfa" },
+    { from: "github", to: "flyio", label: "Actions auto-deploy", color: "#2dd4bf" },
+    { from: "github", to: "netlify", label: "", color: "#666", dash: true },
+    { from: "claude", to: "vercel", label: "npx vercel --prod", color: "#f59e0b", dash: true, fromSide: "left" },
+    { from: "prisma", to: "supabase", label: "migrations", color: "#22c55e", dash: true },
+    { from: "vercel", to: "gcp", label: "auth", color: "#f43f5e" },
+    { from: "vercel", to: "supabase", label: "data", color: "#22c55e" },
+    { from: "flyio", to: "gcp", label: "auth", color: "#f43f5e" },
+    { from: "flyio", to: "supabase", label: "data", color: "#22c55e" },
+    { from: "desktop", to: "flyio", label: "loads", color: "#666", dash: true },
+    { from: "github", to: "desktop", label: "builds", color: "#666", dash: true },
+  ];
+
+  const getNode = (id: string) => nodes.find((n) => n.id === id)!;
+  const cx = (n: typeof nodes[0]) => n.x + n.w / 2;
+  const cy = (n: typeof nodes[0]) => n.y + n.h / 2;
+  const bot = (n: typeof nodes[0]) => n.y + n.h;
+  const top_ = (n: typeof nodes[0]) => n.y;
+
+  return (
+    <div className="mt-10 pt-8 border-t border-border/40">
+      <div className="flex items-center gap-3 mb-6">
+        <div className="h-10 w-10 rounded-xl bg-accent/10 flex items-center justify-center ring-1 ring-accent/20">
+          <GitBranch className="h-5 w-5 text-accent" />
+        </div>
+        <div>
+          <h2 className="text-xl font-bold tracking-tight">Pipeline Graph</h2>
+          <p className="text-xs text-muted">How code flows from Claude Code to production</p>
+        </div>
+      </div>
+
+      <div className="rounded-2xl bg-surface ring-1 ring-border p-4 overflow-x-auto">
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto min-w-[600px]" role="img" aria-label="Dev pipeline graph showing data flow from Claude Code through dev tools, GitHub, hosting platforms, and backend services.">
+          <defs>
+            {["#6366f1", "#38bdf8", "#a78bfa", "#2dd4bf", "#f59e0b", "#f43f5e", "#22c55e", "#666"].map((c) => (
+              <marker key={c} id={`arr-${c.slice(1)}`} viewBox="0 0 10 7" refX="10" refY="3.5" markerWidth="7" markerHeight="5" orient="auto-start-reverse">
+                <polygon points="0 0, 10 3.5, 0 7" fill={c} />
+              </marker>
+            ))}
+          </defs>
+
+          {/* Layer labels */}
+          {[
+            { y: 28, label: "AI", color: "#6366f1" },
+            { y: 148, label: "DEV TOOLS", color: "#38bdf8" },
+            { y: 278, label: "SOURCE", color: "#a78bfa" },
+            { y: 398, label: "HOSTING", color: "#f59e0b" },
+            { y: 528, label: "SERVICES", color: "#22c55e" },
+          ].map((l) => (
+            <g key={l.label}>
+              <text x={W - 16} y={l.y} fontSize="9" fill={l.color} fontWeight="700" letterSpacing="1.5" textAnchor="end" opacity="0.5">{l.label}</text>
+              <line x1="16" y1={l.y + 8} x2={W - 16} y2={l.y + 8} stroke="#1a1a2e" strokeWidth="1" />
+            </g>
+          ))}
+
+          {/* Edges */}
+          {edges.map((e, i) => {
+            const from = getNode(e.from);
+            const to = getNode(e.to);
+            let x1: number, y1: number, x2: number, y2: number;
+
+            if (e.fromSide === "left") {
+              x1 = from.x;
+              y1 = cy(from);
+              x2 = cx(to);
+              y2 = top_(to);
+            } else if (bot(from) < top_(to) - 20) {
+              x1 = cx(from);
+              y1 = bot(from);
+              x2 = cx(to);
+              y2 = top_(to);
+            } else {
+              x1 = cx(from);
+              y1 = bot(from);
+              x2 = cx(to);
+              y2 = top_(to);
+            }
+
+            const mx = (x1 + x2) / 2;
+            const my = (y1 + y2) / 2;
+
+            return (
+              <g key={i}>
+                <line
+                  x1={x1} y1={y1} x2={x2} y2={y2}
+                  stroke={e.color}
+                  strokeWidth="1.2"
+                  strokeDasharray={e.dash ? "5 3" : undefined}
+                  markerEnd={`url(#arr-${e.color.slice(1)})`}
+                  opacity="0.7"
+                />
+                {e.label && (
+                  <text x={mx} y={my - 4} fontSize="8" fill={e.color} textAnchor="middle" opacity="0.8">{e.label}</text>
+                )}
+              </g>
+            );
+          })}
+
+          {/* Nodes */}
+          {nodes.map((n) => (
+            <g key={n.id}>
+              <rect
+                x={n.x} y={n.y} width={n.w} height={n.h}
+                rx={10}
+                fill="#0f0f18"
+                stroke={n.color}
+                strokeWidth="1.5"
+                strokeDasharray={n.dash ? "5 3" : undefined}
+              />
+              <text x={n.x + 12} y={n.y + 22} fontSize="13" fill={n.color} fontWeight="600">{n.label}</text>
+              <text x={n.x + 12} y={n.y + 38} fontSize="9" fill="#666" fontFamily="monospace">{n.sub}</text>
+            </g>
+          ))}
+        </svg>
+      </div>
+
+      {/* Legend */}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-3 px-1">
+        {[
+          { color: "#6366f1", label: "Claude uses" },
+          { color: "#a78bfa", label: "Git → GitHub" },
+          { color: "#2dd4bf", label: "Auto deploy" },
+          { color: "#f59e0b", label: "Manual deploy", dash: true },
+          { color: "#22c55e", label: "Data" },
+          { color: "#f43f5e", label: "Auth" },
+        ].map((l) => (
+          <div key={l.label} className="flex items-center gap-1.5">
+            <svg width="20" height="8"><line x1="0" y1="4" x2="20" y2="4" stroke={l.color} strokeWidth="1.5" strokeDasharray={l.dash ? "4 2" : undefined} /></svg>
+            <span className="text-[10px] text-muted">{l.label}</span>
+          </div>
+        ))}
+        <div className="flex items-center gap-1.5">
+          <svg width="20" height="12"><rect x="1" y="1" width="18" height="10" rx="3" fill="none" stroke="#666" strokeWidth="1" strokeDasharray="3 2" /></svg>
+          <span className="text-[10px] text-muted">Inactive / optional</span>
+        </div>
       </div>
     </div>
   );
@@ -445,6 +609,7 @@ export default function DevPage() {
         )}
 
         <Toolbox />
+        <PipelineGraph />
       </div>
     </AppShell>
   );
