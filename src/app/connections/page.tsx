@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useMemo } from "react";
-import { RefreshCw, Headphones, Speaker, Car, Radio, Smartphone, Monitor, Trash2, Check, Plus, Globe } from "lucide-react";
+import { RefreshCw, Headphones, Speaker, Car, Radio, Smartphone, Monitor, Trash2, Check, Plus, Globe, Chrome } from "lucide-react";
 import {
   ReactFlow,
   Background,
@@ -677,6 +677,27 @@ export default function ConnectionsPage() {
                     <span className="rounded-full ring-1 ring-green-500/30 bg-green-500/10 px-3 py-1 text-[11px] font-medium text-green-400">
                       Active
                     </span>
+                  </div>
+                </div>
+
+                {/* Chrome Extension */}
+                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#4285F420" }}>
+                        <Chrome className="h-5 w-5 text-[#4285F4]" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium">qr8ed for Chrome</p>
+                        <p className="text-[11px] text-muted-foreground">Side panel &amp; auto-scrobbling</p>
+                      </div>
+                    </div>
+                    <a
+                      href="/download"
+                      className="rounded-full ring-1 ring-accent/30 px-3 py-1 text-[11px] font-medium text-accent transition-colors hover:bg-accent/10"
+                    >
+                      Download
+                    </a>
                   </div>
                 </div>
               </div>

@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Download, Check, ArrowLeft } from "lucide-react";
+import { Download, Check, ArrowLeft, Chrome } from "lucide-react";
 
 const RELEASE_URL = "https://github.com/kausahecker/qr8ed/releases/download/v1.0.0";
+const EXTENSION_URL = "https://github.com/kausahecker/qr8ed/tree/main/extension";
 
 export default function DownloadPage() {
   return (
@@ -38,6 +39,30 @@ export default function DownloadPage() {
             </a>
             <p className="mt-1.5 text-[11px] text-muted-foreground">
               v1.0.0 &middot; 78 MB &middot; One-click installer
+            </p>
+          </div>
+        </div>
+
+        <div className="mx-auto max-w-md">
+          <div className="rounded-2xl ring-1 ring-border bg-surface p-4">
+            <div className="flex items-center gap-3 mb-3">
+              <Chrome className="h-7 w-7 text-[#4285F4]" />
+              <div className="text-left">
+                <h3 className="text-sm font-semibold">Chrome Extension</h3>
+                <p className="text-[11px] text-muted-foreground">Chrome, Edge, Brave, Opera</p>
+              </div>
+            </div>
+            <a
+              href={EXTENSION_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center gap-2 w-full rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-accent/20 transition-all hover:opacity-90 active:scale-[0.98]"
+            >
+              <Download className="h-4 w-4" />
+              Download Extension
+            </a>
+            <p className="mt-1.5 text-[11px] text-muted-foreground">
+              v1.0.0 &middot; Side panel &middot; Auto-scrobbling
             </p>
           </div>
         </div>
