@@ -925,7 +925,11 @@ export async function searchGeniusArtist(
   const data = (await geniusFetch(
     `/search?q=${encodeURIComponent(artistName)}`
   )) as { hits?: { result: { primary_artist: { id: number; url: string; name: string; image_url?: string } } }[] } | null;
-  if (!data?.hits?.length) return empty;
+  if (!data?.hits?.length) {
+    console.error(`[searchGeniusArtist] no hits for "${artistName}", data:`, data === null ? "null" : "empty hits");
+    return empty;
+  }
+  console.log(`[searchGeniusArtist] "${artistName}" got ${data.hits.length} hits: ${data.hits.slice(0, 3).map(h => h.result.primary_artist?.name).join(", ")}`);
   const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
   const target = normalize(artistName);
   // Exact match first
