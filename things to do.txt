@@ -1,0 +1,39 @@
+ensure all tracks and all metadata shows up correctly including LIST of artists, ALL tracks, album art too - done
+ui change to black, white and red - done-ish
+rich backgrounds for tracks and releases (should take colors from art) - done
+dynamic lyrics - done
+spotify different-device-control distinguishing needs to happen - done
+listening device management - done
+youtube integration - done
+android client
+browser extension - done
+show suggestions BASED on activity and friends' activity on discover page - done
+chat with friends - done
+collaborative playlists
+ratings
+tier list and tournament bracket builder
+creator-uploaded reaction videos to tracks
+alexa integration
+queuing plays directly from app - done
+radio sessions where you can sync up and listen together
+better-playlists with annotations, quotes, other widgets
+pinterest integration
+klipy+giphy integration
+discord integration
+musician data like bpm, key
+karaoke mode
+music recognition
+after effects
+stem separation
+dj sessions
+ticket ocr-based event tracking live system
+friend-finder live event system
+saveable entities - done
+just dance features
+artist socials (MAYBE)
+minigames
+more information
+streaks
+achievements
+auto-updation
+custom song snippets
