@@ -680,31 +680,6 @@ export default function ConnectionsPage() {
                   </div>
                 </div>
 
-                {/* Browser Extension */}
-                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/[0.06]">
-                        <div className="grid grid-cols-2 gap-[3px]">
-                          <img src="/icons/chrome.svg" alt="Chrome" className="h-[14px] w-[14px]" />
-                          <img src="/icons/brave.svg" alt="Brave" className="h-[14px] w-[14px]" />
-                          <img src="/icons/edge.svg" alt="Edge" className="h-[14px] w-[14px]" />
-                          <img src="/icons/opera.svg" alt="Opera" className="h-[14px] w-[14px]" />
-                        </div>
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium">qr8ed Extension</p>
-                        <p className="text-[11px] text-muted-foreground">Chrome, Edge, Brave &amp; Opera</p>
-                      </div>
-                    </div>
-                    <a
-                      href="/download"
-                      className="rounded-full ring-1 ring-accent/30 px-3 py-1 text-[11px] font-medium text-accent transition-colors hover:bg-accent/10"
-                    >
-                      Download
-                    </a>
-                  </div>
-                </div>
               </div>
             </div>
 
