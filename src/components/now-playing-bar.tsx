@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { Music, Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Volume1 } from "lucide-react";
 import EntityLink from "@/components/entity-link";
 import { useMediaSSE } from "@/lib/use-media-sse";
+import { useYouTubePlayer } from "@/lib/youtube-player-context";
 
 type PlayingSession = {
   track: string;
@@ -82,6 +83,7 @@ export default function NowPlayingSidebar() {
 
   // Shared SSE for real-time media state from desktop (must be before effects that use it)
   const sseState = useMediaSSE();
+  const yt = useYouTubePlayer();
 
   useEffect(() => {
     const check = () => setIsDesktop(!!window.deviceConnector);
@@ -352,7 +354,20 @@ export default function NowPlayingSidebar() {
   const serverOnly = playing.filter((s) => !desktopKeys.has(`${s.track}|${s.artist}|${s.app ?? ""}`));
   const serverByKey = new Map(playing.map((s) => [`${s.track}|${s.artist}`, s]));
 
+  const ytActive = yt.active && yt.track;
   const allSessions: { track: string; artist: string; album: string | null; image: string | null; app: string | null; device: string | null; source: string | undefined }[] = [];
+
+  if (ytActive) {
+    allSessions.push({
+      track: yt.track!.name,
+      artist: yt.track!.artistName,
+      album: yt.track!.albumName ?? null,
+      image: yt.track!.image ?? null,
+      app: "YouTube",
+      device: null,
+      source: "youtube",
+    });
+  }
 
   if (hasRemote) {
     const serverMatch = serverByKey.get(`${remoteSrc!.track}|${remoteSrc!.artist}`);
@@ -403,8 +418,13 @@ export default function NowPlayingSidebar() {
   }
   const stableImage = stableImageRef.current.image;
 
-  const stableDuration = duration > 0 ? duration : lastGoodDuration.current;
-  const progress = stableDuration > 0 ? position / stableDuration : 0;
+  const isYtCurrent = ytActive && current.source === "youtube";
+  const effectivePosition = isYtCurrent ? yt.position : position;
+  const effectiveDuration = isYtCurrent ? yt.duration : (duration > 0 ? duration : lastGoodDuration.current);
+  const effectiveIsPlaying = isYtCurrent ? yt.playing : isPlaying;
+
+  const stableDuration = effectiveDuration;
+  const progress = stableDuration > 0 ? effectivePosition / stableDuration : 0;
   const VolumeIcon = isMuted || volume === 0 ? VolumeX : volume < 50 ? Volume1 : Volume2;
 
   return (
@@ -420,8 +440,8 @@ export default function NowPlayingSidebar() {
             </div>
           )}
           <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#1DB954] opacity-40" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-[#1DB954]" />
+            <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-40 ${isYtCurrent ? "bg-[#FF0000]" : "bg-[#1DB954]"}`} />
+            <span className={`relative inline-flex h-2 w-2 rounded-full ${isYtCurrent ? "bg-[#FF0000]" : "bg-[#1DB954]"}`} />
           </span>
         </div>
 
@@ -463,7 +483,7 @@ export default function NowPlayingSidebar() {
         </div>
         {stableDuration > 0 && (
           <div className="flex justify-between mt-0.5">
-            <span className="text-[9px] font-mono text-muted/50">{formatTime(position)}</span>
+            <span className="text-[9px] font-mono text-muted/50">{formatTime(effectivePosition)}</span>
             <span className="text-[9px] font-mono text-muted/50">{formatTime(stableDuration)}</span>
           </div>
         )}
@@ -478,10 +498,10 @@ export default function NowPlayingSidebar() {
           <SkipBack className="h-3.5 w-3.5" fill="currentColor" />
         </button>
         <button
-          onClick={() => sendCommand("playpause")}
+          onClick={() => isYtCurrent ? (effectiveIsPlaying ? yt.pause() : yt.resume()) : sendCommand("playpause")}
           className="flex h-7 w-7 items-center justify-center rounded-full bg-foreground text-background hover:scale-105 transition-transform"
         >
-          {isPlaying ? (
+          {effectiveIsPlaying ? (
             <Pause className="h-3.5 w-3.5" fill="currentColor" />
           ) : (
             <Play className="h-3.5 w-3.5 ml-0.5" fill="currentColor" />
