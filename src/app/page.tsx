@@ -7,6 +7,7 @@ import EntityLink from "@/components/entity-link";
 import SyncedLyrics from "@/components/synced-lyrics";
 import { useMediaSSE } from "@/lib/use-media-sse";
 import { useYouTubePlayer } from "@/lib/youtube-player-context";
+import { useImageColors } from "@/lib/use-image-color";
 
 type Annotation = { body: string; referentText: string; votes: number };
 type LyricsData = { plain: string | null; synced: string | null; geniusId: string | null; annotations: Annotation[] };
@@ -273,9 +274,24 @@ export default function Home() {
     activeEntry?.artist ?? null
   );
 
+  const artColors = useImageColors(activeEntry?.image);
+  const showVideo = yt.active && yt.videoId && isActivePlaying && !!ytEntry;
+
   return (
     <AppShell>
-      <div className="flex h-full min-h-0">
+      {artColors && (
+        <div
+          className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-1000"
+          style={{
+            background: [
+              `radial-gradient(ellipse 80% 80% at 20% 0%, rgba(${artColors.primary}, 0.25) 0%, transparent 70%)`,
+              `radial-gradient(ellipse 70% 70% at 80% 0%, rgba(${artColors.secondary}, 0.2) 0%, transparent 70%)`,
+              `radial-gradient(ellipse 60% 60% at 50% 10%, rgba(${artColors.tertiary}, 0.15) 0%, transparent 60%)`,
+            ].join(", "),
+          }}
+        />
+      )}
+      <div className="relative z-10 flex h-full min-h-0">
         {/* Vertical album art timeline */}
         <div
           className="flex flex-col items-center gap-1.5 py-4 px-3 overflow-y-auto scrollbar-hide shrink-0 border-r border-border/30"
@@ -357,136 +373,149 @@ export default function Home() {
           )}
         </div>
 
-        {/* Main content: track details + lyrics */}
+        {/* Main content: track details + lyrics (left) + video (right) */}
         <div className="flex-1 overflow-y-auto scrollbar-hide min-w-0">
           {activeEntry ? (
-            <div className="px-8 py-8 sm:px-12 max-w-2xl">
-              {/* Track header */}
-              <div className="flex gap-5 mb-8">
-                <div className="shrink-0">
-                  <MiniVinyl
-                    image={activeEntry.image ?? null}
-                    size={96}
-                    spinning={isActivePlaying}
-                  />
-                </div>
-                <div className="min-w-0 flex-1 flex flex-col justify-center">
-                  {isActivePlaying && (
-                    <div className="flex items-center gap-1.5 mb-1.5">
-                      <span className="relative flex h-2 w-2">
-                        <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-40 ${ytEntry ? "bg-[#FF0000]" : "bg-[#1DB954]"}`} />
-                        <span className={`relative inline-flex h-2 w-2 rounded-full ${ytEntry ? "bg-[#FF0000]" : "bg-[#1DB954]"}`} />
-                      </span>
-                      <span className={`text-[10px] font-semibold uppercase tracking-wider ${ytEntry ? "text-[#FF0000]" : "text-[#1DB954]"}`}>
-                        Now Playing
-                      </span>
-                    </div>
-                  )}
-                  <EntityLink
-                    track={activeEntry.track}
-                    artist={activeEntry.artist}
-                    album={activeEntry.album}
-                    type="track"
-                    className="text-lg font-bold leading-tight hover:text-accent transition-colors truncate block"
-                  >
-                    {activeEntry.track}
-                  </EntityLink>
-                  <span className="text-sm text-muted truncate block mt-0.5">
-                    {activeEntry.artist.split(/\s*(?:&|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i).filter(Boolean).map((name, i, arr) => (
-                      <span key={name.trim()}>
-                        {i > 0 && (i === arr.length - 1 ? " & " : ", ")}
-                        <EntityLink
-                          artist={name.trim()}
-                          type="artist"
-                          className="hover:text-accent transition-colors"
-                        >
-                          {name.trim()}
-                        </EntityLink>
-                      </span>
-                    ))}
-                  </span>
-                  {activeEntry.album && (
+            <div className="flex min-h-full">
+              {/* Left column: hero + lyrics */}
+              <div className={`flex-1 min-w-0 px-8 py-8 sm:px-12 ${showVideo ? "max-w-2xl" : "max-w-2xl"}`}>
+                {/* Track header */}
+                <div className="flex gap-5 mb-8">
+                  <div className="shrink-0">
+                    <MiniVinyl
+                      image={activeEntry.image ?? null}
+                      size={96}
+                      spinning={isActivePlaying}
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1 flex flex-col justify-center">
+                    {isActivePlaying && (
+                      <div className="flex items-center gap-1.5 mb-1.5">
+                        <span className="relative flex h-2 w-2">
+                          <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-40 ${ytEntry ? "bg-[#FF0000]" : "bg-[#1DB954]"}`} />
+                          <span className={`relative inline-flex h-2 w-2 rounded-full ${ytEntry ? "bg-[#FF0000]" : "bg-[#1DB954]"}`} />
+                        </span>
+                        <span className={`text-[10px] font-semibold uppercase tracking-wider ${ytEntry ? "text-[#FF0000]" : "text-[#1DB954]"}`}>
+                          Now Playing
+                        </span>
+                      </div>
+                    )}
                     <EntityLink
+                      track={activeEntry.track}
                       artist={activeEntry.artist}
                       album={activeEntry.album}
-                      type="album"
-                      className="text-xs text-muted/60 hover:text-accent transition-colors truncate block mt-0.5"
+                      type="track"
+                      className="text-lg font-bold leading-tight hover:text-accent transition-colors truncate block"
                     >
-                      {activeEntry.album}
+                      {activeEntry.track}
                     </EntityLink>
-                  )}
-                  <div className="flex items-center gap-3 mt-2 text-[11px] text-muted/50">
-                    <span>{isActivePlaying ? "Right now" : timeAgo(activeEntry.timestamp)}</span>
-                    {activeEntry.app && <span>{activeEntry.app}</span>}
-                    {!activeEntry.app && activeEntry.source && (
-                      <span>{sourceLabel(activeEntry.source)}</span>
-                    )}
-                    {isActivePlaying ? (
-                      <span className="flex items-center gap-1">
-                        {audioDevice ? (
-                          <><DeviceIcon name={audioDevice} className="h-3 w-3" />{audioDevice}</>
-                        ) : (
-                          <><Monitor className="h-3 w-3" />{activeEntry.device ?? "This PC"}</>
-                        )}
-                      </span>
-                    ) : activeEntry.device ? (
-                      <span className="flex items-center gap-1">
-                        <DeviceIcon name={activeEntry.device} className="h-3 w-3" />
-                        {activeEntry.device}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-
-              {/* YouTube video display — qr8ed source only */}
-              {ytEntry && isActivePlaying && yt.videoId && (
-                <div className="mb-8 rounded-xl overflow-hidden ring-1 ring-border/30 aspect-video pointer-events-none">
-                  <iframe
-                    src={`https://www.youtube.com/embed/${yt.videoId}?autoplay=0&controls=0&modestbranding=1&showinfo=0&rel=0&disablekb=1&fs=0`}
-                    className="w-full h-full"
-                    allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
-                    tabIndex={-1}
-                  />
-                </div>
-              )}
-
-              {/* Lyrics */}
-              {lyricsLoading && (
-                <div className="flex items-center gap-2 text-muted text-sm">
-                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-border border-t-accent" />
-                  Loading lyrics…
-                </div>
-              )}
-              {syncedLyrics ? (
-                <SyncedLyrics
-                  syncedLyrics={syncedLyrics}
-                  plainLyrics={lyrics}
-                  trackName={activeEntry.track}
-                  artistName={activeEntry.artist}
-                  annotations={annotations}
-                  isLive={isActivePlaying}
-                  youtubePosition={ytEntry && isActivePlaying ? yt.position : undefined}
-                  youtubeIsPlaying={ytEntry && isActivePlaying ? yt.playing : undefined}
-                />
-              ) : lyrics ? (
-                <div className="text-[13px] text-muted-foreground/80 leading-relaxed whitespace-pre-wrap select-text">
-                  {lyrics.split("\n\n").map((stanza, i) => (
-                    <p key={i} className="mb-5 last:mb-0">
-                      {stanza.split("\n").map((line, j) => (
-                        <span key={j}>
-                          {line}
-                          {j < stanza.split("\n").length - 1 && <br />}
+                    <span className="text-sm text-muted truncate block mt-0.5">
+                      {activeEntry.artist.split(/\s*(?:&|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i).filter(Boolean).map((name, i, arr) => (
+                        <span key={name.trim()}>
+                          {i > 0 && (i === arr.length - 1 ? " & " : ", ")}
+                          <EntityLink
+                            artist={name.trim()}
+                            type="artist"
+                            className="hover:text-accent transition-colors"
+                          >
+                            {name.trim()}
+                          </EntityLink>
                         </span>
                       ))}
-                    </p>
-                  ))}
+                    </span>
+                    {activeEntry.album && (
+                      <EntityLink
+                        artist={activeEntry.artist}
+                        album={activeEntry.album}
+                        type="album"
+                        className="text-xs text-muted/60 hover:text-accent transition-colors truncate block mt-0.5"
+                      >
+                        {activeEntry.album}
+                      </EntityLink>
+                    )}
+                    <div className="flex items-center gap-3 mt-2 text-[11px] text-muted/50">
+                      <span>{isActivePlaying ? "Right now" : timeAgo(activeEntry.timestamp)}</span>
+                      {activeEntry.app && <span>{activeEntry.app}</span>}
+                      {!activeEntry.app && activeEntry.source && (
+                        <span>{sourceLabel(activeEntry.source)}</span>
+                      )}
+                      {isActivePlaying ? (
+                        <span className="flex items-center gap-1">
+                          {audioDevice ? (
+                            <><DeviceIcon name={audioDevice} className="h-3 w-3" />{audioDevice}</>
+                          ) : activeEntry.source === "youtube" || activeEntry.app === "qr8ed" ? (
+                            <><Monitor className="h-3 w-3" />This Browser</>
+                          ) : (
+                            <><Monitor className="h-3 w-3" />{activeEntry.device ?? "This PC"}</>
+                          )}
+                        </span>
+                      ) : activeEntry.device ? (
+                        <span className="flex items-center gap-1">
+                          <DeviceIcon name={activeEntry.device} className="h-3 w-3" />
+                          {activeEntry.device}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
                 </div>
-              ) : null}
-              {!lyricsLoading && !lyrics && !syncedLyrics && (
-                <p className="text-sm text-muted/30 italic">
-                  No lyrics available
-                </p>
+
+                {/* Lyrics */}
+                {lyricsLoading && (
+                  <div className="flex items-center gap-2 text-muted text-sm">
+                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-border border-t-accent" />
+                    Loading lyrics…
+                  </div>
+                )}
+                {syncedLyrics ? (
+                  <SyncedLyrics
+                    syncedLyrics={syncedLyrics}
+                    plainLyrics={lyrics}
+                    trackName={activeEntry.track}
+                    artistName={activeEntry.artist}
+                    annotations={annotations}
+                    isLive={isActivePlaying}
+                    youtubePosition={ytEntry && isActivePlaying ? yt.position : undefined}
+                    youtubeIsPlaying={ytEntry && isActivePlaying ? yt.playing : undefined}
+                  />
+                ) : lyrics ? (
+                  <div className="text-[13px] text-muted-foreground/80 leading-relaxed whitespace-pre-wrap select-text">
+                    {lyrics.split("\n\n").map((stanza, i) => (
+                      <p key={i} className="mb-5 last:mb-0">
+                        {stanza.split("\n").map((line, j) => (
+                          <span key={j}>
+                            {line}
+                            {j < stanza.split("\n").length - 1 && <br />}
+                          </span>
+                        ))}
+                      </p>
+                    ))}
+                  </div>
+                ) : null}
+                {!lyricsLoading && !lyrics && !syncedLyrics && (
+                  <p className="text-sm text-muted/30 italic">
+                    No lyrics available
+                  </p>
+                )}
+              </div>
+
+              {/* Right column: YouTube video (sticky) */}
+              {showVideo && (
+                <div className="hidden lg:block w-80 xl:w-96 shrink-0 py-8 pr-6">
+                  <div className="sticky top-8">
+                    <div className="rounded-xl overflow-hidden ring-1 ring-white/[0.08] shadow-2xl aspect-video">
+                      <iframe
+                        key={yt.videoId}
+                        src={`https://www.youtube.com/embed/${yt.videoId}?autoplay=1&mute=1&controls=0&modestbranding=1&showinfo=0&rel=0&disablekb=1&fs=0&loop=1&playlist=${yt.videoId}`}
+                        className="w-full h-full"
+                        allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
+                        tabIndex={-1}
+                      />
+                    </div>
+                    <p className="text-[10px] text-muted/30 text-center mt-2 font-mono">
+                      Playing via YouTube
+                    </p>
+                  </div>
+                </div>
               )}
             </div>
           ) : (
