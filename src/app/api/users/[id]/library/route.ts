@@ -28,7 +28,7 @@ export async function GET(
   }
 
   const playlists = await prisma.playlist.findMany({
-    where: { userId: targetUserId },
+    where: { userId: targetUserId, isPublic: true },
     orderBy: { createdAt: "desc" },
   });
 

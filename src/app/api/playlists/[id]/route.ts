@@ -259,6 +259,12 @@ export async function GET(
     return NextResponse.json({ error: "Playlist not found" }, { status: 404 });
   }
 
+  if (playlist.userId !== user.id && !playlist.isPublic) {
+    return NextResponse.json({ error: "Playlist not found" }, { status: 404 });
+  }
+
+  const isOwner = playlist.userId === user.id;
+
   const isSpotify = playlist.spotifyId && !playlist.spotifyId.startsWith("local_") && playlist.source === "spotify";
 
   let tracks = playlist.items.map((t) => ({
@@ -375,6 +381,8 @@ export async function GET(
       youtubeId: playlist.youtubeId,
       image: updatedPlaylist?.image ?? playlist.image,
       owner: playlist.user.name ?? "",
+      isPublic: playlist.isPublic,
+      isOwner,
       tracks: tracks.length,
     },
     tracks,
@@ -404,6 +412,7 @@ export async function PATCH(
       ...(body.name !== undefined && { name: body.name }),
       ...(body.description !== undefined && { description: body.description }),
       ...(body.image !== undefined && { image: body.image }),
+      ...(body.isPublic !== undefined && { isPublic: Boolean(body.isPublic) }),
     },
   });
 

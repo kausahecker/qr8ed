@@ -3,10 +3,10 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { Plus, Music, X, ChevronLeft, User, Users, Heart, Disc, Mic2 } from "lucide-react";
+import { Plus, Music, X, ChevronLeft, User, Users, Heart, Disc, Mic2, Globe, Lock } from "lucide-react";
 import AppShell from "@/components/app-shell";
 
-type SavedPlaylist = { id: string; spotifyId?: string; youtubeId?: string; source?: string; name: string; image?: string; tracks: number; owner: string; ownerId?: string | null };
+type SavedPlaylist = { id: string; spotifyId?: string; youtubeId?: string; source?: string; name: string; image?: string; tracks: number; owner: string; ownerId?: string | null; isPublic?: boolean };
 type SavedItem = { id: string; type: string; entityId: string; name: string; artist?: string; image?: string; slug: string };
 type LibraryTab = "playlists" | "tracks" | "artists" | "albums";
 
@@ -236,8 +236,13 @@ function PlaylistCard({ p, onRemove, isMine }: { p: SavedPlaylist; onRemove: (id
         </div>
 
         <p className="mt-2.5 truncate text-sm font-medium transition-colors group-hover:text-accent">{p.name}</p>
-        {isMine && p.source !== "custom" && <p className="truncate text-xs text-muted">{p.owner}</p>}
-        {isMine && p.source === "custom" && <p className="truncate text-xs text-muted">Custom playlist</p>}
+        <div className="flex items-center gap-1.5 truncate text-xs text-muted">
+          {isMine && p.isPublic !== undefined && (
+            p.isPublic ? <Globe className="h-3 w-3 shrink-0 text-accent/70" /> : <Lock className="h-3 w-3 shrink-0 text-muted-foreground/50" />
+          )}
+          {isMine && p.source !== "custom" && <span className="truncate">{p.owner}</span>}
+          {isMine && p.source === "custom" && <span className="truncate">Custom playlist</span>}
+        </div>
         {!isMine && <p className="truncate text-xs text-purple-400/70">by {p.owner}</p>}
       </Link>
       <button

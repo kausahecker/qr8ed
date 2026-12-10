@@ -66,6 +66,7 @@ export async function GET() {
       tracks: p.tracks,
       owner: p.owner,
       ownerId: p.ownerId,
+      isPublic: p.isPublic,
     })),
   });
 }

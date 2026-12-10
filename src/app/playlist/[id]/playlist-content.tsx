@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useCallback } from "react";
-import { Menu, ChevronLeft, Music, Clock, Plus, X, Check, Camera, Disc, LogOut, Trash2, BookmarkPlus, Bookmark, Search } from "lucide-react";
+import { Menu, ChevronLeft, Music, Clock, Plus, X, Check, Camera, Disc, LogOut, Trash2, BookmarkPlus, Bookmark, Search, Globe, Lock } from "lucide-react";
 import Sidebar from "@/components/sidebar";
 import { useImageColors } from "@/lib/use-image-color";
 
@@ -19,6 +19,8 @@ type PlaylistInfo = {
   followers: number;
   source?: string;
   youtubeId?: string;
+  isPublic?: boolean;
+  isOwner?: boolean;
 };
 
 type Track = {
@@ -113,6 +115,17 @@ export default function PlaylistContent() {
   const [draftName, setDraftName] = useState("");
   const [draftDesc, setDraftDesc] = useState("");
   const imageInputRef = useRef<HTMLInputElement>(null);
+
+  const toggleVisibility = async () => {
+    if (!playlist) return;
+    const newValue = !playlist.isPublic;
+    setPlaylist((p) => p ? { ...p, isPublic: newValue } : p);
+    await fetch(`/api/playlists/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isPublic: newValue }),
+    });
+  };
 
   const saveField = async (field: string, value: string) => {
     await fetch(`/api/playlists/${id}`, {
@@ -675,6 +688,12 @@ export default function PlaylistContent() {
 
                 <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-muted">
                   {playlist.owner && <span className="font-medium text-muted-foreground">{playlist.owner}</span>}
+                  {playlist.isPublic !== undefined && (
+                    <span className="inline-flex items-center gap-1 text-muted-foreground">
+                      {playlist.isPublic ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
+                      {playlist.isPublic ? "Public" : "Private"}
+                    </span>
+                  )}
                   {trackTotal > 0 && <span>{trackTotal} track{trackTotal !== 1 && "s"}</span>}
                   {!isDbPlaylist && playlist.followers > 0 && <span>{playlist.followers.toLocaleString()} follower{playlist.followers !== 1 && "s"}</span>}
                 </div>
@@ -699,6 +718,19 @@ export default function PlaylistContent() {
                     >
                       <Plus className="h-4 w-4" />
                       Add Tracks
+                    </button>
+                  )}
+                  {inLibrary === true && playlist.isOwner !== false && (
+                    <button
+                      onClick={toggleVisibility}
+                      className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium ring-1 transition-all hover:scale-[1.02] ${
+                        playlist.isPublic
+                          ? "bg-accent/10 ring-accent/30 text-accent hover:bg-accent/20"
+                          : "bg-white/[0.06] ring-white/10 text-muted-foreground hover:bg-white/[0.1] hover:text-foreground"
+                      }`}
+                    >
+                      {playlist.isPublic ? <Globe className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+                      {playlist.isPublic ? "Public" : "Private"}
                     </button>
                   )}
                   {inLibrary === true && (
