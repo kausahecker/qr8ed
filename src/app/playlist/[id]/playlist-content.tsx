@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useCallback } from "react";
-import { Menu, ChevronLeft, Music, Clock, Plus, X, Check, Camera, Disc, LogOut, Trash2, BookmarkPlus, Bookmark, Search, Globe, Lock, Play, Pause, Users, UserPlus, UserMinus } from "lucide-react";
+import { Menu, ChevronLeft, Music, Clock, Plus, X, Check, Camera, Disc, LogOut, Trash2, BookmarkPlus, Bookmark, Search, Globe, Lock, Play, Pause, Users, UserPlus, UserMinus, ListMusic } from "lucide-react";
 import { toast } from "sonner";
 import Sidebar from "@/components/sidebar";
 import { useImageColors } from "@/lib/use-image-color";
@@ -155,7 +155,7 @@ export default function PlaylistContent() {
     const key = `${track.name}|${primaryArtist(track.artists)}`;
     const videoId = ytVideoIds.get(key);
     if (!videoId) { toast("Song currently unavailable"); return; }
-    const items: QueueItem[] = tracks
+    const items = tracks
       .map((t) => {
         const k = `${t.name}|${primaryArtist(t.artists)}`;
         const vid = ytVideoIds.get(k);
@@ -165,8 +165,8 @@ export default function PlaylistContent() {
           track: {
             name: t.name,
             artistName: primaryArtist(t.artists),
-            albumName: t.album ?? null,
-            image: t.image ?? null,
+            albumName: (t.album ?? null) as string | null,
+            image: (t.image ?? null) as string | null,
             slug: slugify(`${primaryArtist(t.artists)}-${t.name}`),
           },
         };
@@ -179,7 +179,7 @@ export default function PlaylistContent() {
   };
 
   const playAllYt = () => {
-    const items: QueueItem[] = tracks
+    const items = tracks
       .map((t) => {
         const k = `${t.name}|${primaryArtist(t.artists)}`;
         const vid = ytVideoIds.get(k);
@@ -189,8 +189,8 @@ export default function PlaylistContent() {
           track: {
             name: t.name,
             artistName: primaryArtist(t.artists),
-            albumName: t.album ?? null,
-            image: t.image ?? null,
+            albumName: (t.album ?? null) as string | null,
+            image: (t.image ?? null) as string | null,
             slug: slugify(`${primaryArtist(t.artists)}-${t.name}`),
           },
         };
@@ -1239,6 +1239,27 @@ export default function PlaylistContent() {
                   <span className="hidden sm:block w-40 truncate text-xs text-muted" />
                 ))}
                 {track.duration_ms > 0 && <span className="w-12 text-right text-xs font-mono text-muted tabular-nums">{formatDuration(track.duration_ms)}</span>}
+                {ytVid && (
+                  <button
+                    onClick={() => {
+                      yt.addToQueue({
+                        videoId: ytVid,
+                        track: {
+                          name: track.name,
+                          artistName: primaryArtist(track.artists),
+                          albumName: track.album ?? null,
+                          image: track.image ?? null,
+                          slug: slugify(`${primaryArtist(track.artists)}-${track.name}`),
+                        },
+                      });
+                      toast("Added to queue");
+                    }}
+                    className="w-8 flex justify-center text-muted opacity-0 group-hover:opacity-100 transition-all hover:text-accent rounded-full p-1 hover:bg-accent/10"
+                    title="Add to queue"
+                  >
+                    <ListMusic className="h-3.5 w-3.5" />
+                  </button>
+                )}
                 {isCustomResolved && (
                   <button
                     onClick={() => handleRemoveTrack(track.id)}

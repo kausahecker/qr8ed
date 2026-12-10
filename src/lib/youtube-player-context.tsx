@@ -64,6 +64,10 @@ type YouTubePlayerActions = {
   playQueue: (items: QueueItem[], startIndex?: number) => void;
   skipNext: () => void;
   skipPrev: () => void;
+  addToQueue: (item: QueueItem) => void;
+  removeFromQueue: (index: number) => void;
+  clearQueue: () => void;
+  moveInQueue: (from: number, to: number) => void;
 };
 
 const YouTubePlayerContext = createContext<(YouTubePlayerState & YouTubePlayerActions) | null>(null);
@@ -195,14 +199,15 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
     wrapper.appendChild(div);
 
     scrobbledRef.current = false;
-    setState({
+    setState((prev) => ({
+      ...prev,
       videoId,
       track,
       playing: false,
       position: 0,
       duration: 0,
       active: true,
-    });
+    }));
 
     loadYTApi().then(() => {
       if (!containerRef.current) return;
@@ -327,8 +332,62 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
     createPlayer(prev.videoId, prev.track);
   }, [createPlayer]);
 
+  const addToQueue = useCallback((item: QueueItem) => {
+    if (!stateRef.current.active) {
+      pendingVideoRef.current = { videoId: item.videoId, track: item.track };
+      queueRef.current = [item];
+      queueIndexRef.current = 0;
+      setState((prev) => ({ ...prev, queue: [item], queueIndex: 0 }));
+      createPlayer(item.videoId, item.track);
+      return;
+    }
+    const newQueue = [...queueRef.current, item];
+    queueRef.current = newQueue;
+    setState((prev) => ({ ...prev, queue: newQueue }));
+  }, [createPlayer]);
+
+  const removeFromQueue = useCallback((index: number) => {
+    const q = [...queueRef.current];
+    if (index < 0 || index >= q.length) return;
+    const curIdx = queueIndexRef.current;
+    if (index === curIdx) return;
+    q.splice(index, 1);
+    queueRef.current = q;
+    const newIdx = index < curIdx ? curIdx - 1 : curIdx;
+    queueIndexRef.current = newIdx;
+    setState((prev) => ({ ...prev, queue: q, queueIndex: newIdx }));
+  }, []);
+
+  const clearQueue = useCallback(() => {
+    const curIdx = queueIndexRef.current;
+    const current = queueRef.current[curIdx];
+    if (current) {
+      queueRef.current = [current];
+      queueIndexRef.current = 0;
+      setState((prev) => ({ ...prev, queue: [current], queueIndex: 0 }));
+    } else {
+      queueRef.current = [];
+      queueIndexRef.current = -1;
+      setState((prev) => ({ ...prev, queue: [], queueIndex: -1 }));
+    }
+  }, []);
+
+  const moveInQueue = useCallback((from: number, to: number) => {
+    const q = [...queueRef.current];
+    if (from < 0 || from >= q.length || to < 0 || to >= q.length) return;
+    const [item] = q.splice(from, 1);
+    q.splice(to, 0, item);
+    queueRef.current = q;
+    let newIdx = queueIndexRef.current;
+    if (from === newIdx) newIdx = to;
+    else if (from < newIdx && to >= newIdx) newIdx--;
+    else if (from > newIdx && to <= newIdx) newIdx++;
+    queueIndexRef.current = newIdx;
+    setState((prev) => ({ ...prev, queue: q, queueIndex: newIdx }));
+  }, []);
+
   return (
-    <YouTubePlayerContext.Provider value={{ ...state, play, pause, resume, stop, seek, changeVideo, playQueue, skipNext, skipPrev }}>
+    <YouTubePlayerContext.Provider value={{ ...state, play, pause, resume, stop, seek, changeVideo, playQueue, skipNext, skipPrev, addToQueue, removeFromQueue, clearQueue, moveInQueue }}>
       {children}
       {/* Hidden container for the YT iframe — always mounted */}
       <div className="h-0 w-0 overflow-hidden fixed pointer-events-none" aria-hidden="true">

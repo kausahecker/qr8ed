@@ -6,7 +6,7 @@ import Link from "next/link";
 import AppShell from "@/components/app-shell";
 import ExternalLinksBar, { buildExternalLinks } from "@/components/external-links";
 import { useImageColors } from "@/lib/use-image-color";
-import { Music, Play, Pause, ExternalLink, Disc3, GitBranch, FileText, ListPlus, Check, Plus, X, Loader2, ArrowLeft } from "lucide-react";
+import { Music, Play, Pause, ExternalLink, Disc3, GitBranch, FileText, ListPlus, ListMusic, Check, Plus, X, Loader2, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import SaveButton from "@/components/save-button";
 import ReportButton from "@/components/report-button";
@@ -15,7 +15,7 @@ import ReportButton from "@/components/report-button";
 import SyncedLyrics from "@/components/synced-lyrics";
 import { pauseExternalPlayer } from "@/lib/pause-external";
 import { useMediaSSE } from "@/lib/use-media-sse";
-import { useYouTubePlayer } from "@/lib/youtube-player-context";
+import { useYouTubePlayer, type QueueItem } from "@/lib/youtube-player-context";
 
 type TrackData = {
   id: string;
@@ -553,6 +553,28 @@ function TrackContent() {
                   >
                     {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
                     {playing ? "Playing" : "Preview"}
+                  </button>
+                )}
+                {youtubeVideoId && (
+                  <button
+                    onClick={() => {
+                      if (!track) return;
+                      yt.addToQueue({
+                        videoId: youtubeVideoId,
+                        track: {
+                          name: track.name,
+                          artistName: track.artist.name,
+                          albumName: track.album?.name ?? null,
+                          image: track.image ?? track.album?.image ?? null,
+                          slug: track.slug,
+                        },
+                      });
+                      toast("Added to queue");
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium ring-1 ring-border text-muted-foreground hover:text-foreground hover:bg-white/[0.04] transition-all"
+                  >
+                    <ListMusic className="h-4 w-4" />
+                    Add to Queue
                   </button>
                 )}
                 <button

@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { Disc, Music, Play, Pause, ArrowLeft } from "lucide-react";
+import { Disc, Music, Play, Pause, ArrowLeft, ListMusic } from "lucide-react";
 import { toast } from "sonner";
 import SaveButton from "@/components/save-button";
 import ReportButton from "@/components/report-button";
@@ -165,7 +165,7 @@ function AlbumContent() {
 
   const playAllYt = (startIndex = 0) => {
     if (!album) return;
-    const items: QueueItem[] = album.tracks
+    const items = album.tracks
       .map((t) => {
         const videoId = ytVideoIds.get(t.id);
         if (!videoId) return null;
@@ -174,7 +174,7 @@ function AlbumContent() {
           track: {
             name: t.name,
             artistName: t.artist.name,
-            albumName: album.name,
+            albumName: album.name as string | null,
             image: t.image ?? album.image ?? null,
             slug: t.slug,
           },
@@ -363,6 +363,10 @@ function AlbumContent() {
                       else if (!vid) { toast("Song currently unavailable"); }
                       else { playAllYt(i); }
                     }}
+                    onAddToQueue={vid ? () => {
+                      yt.addToQueue({ videoId: vid, track: { name: t.name, artistName: t.artist.name, albumName: album.name, image: t.image ?? album.image ?? null, slug: t.slug } });
+                      toast("Added to queue");
+                    } : undefined}
                   />
                 );
               })}
@@ -396,6 +400,10 @@ function AlbumContent() {
                           else if (!vid) { toast("Song currently unavailable"); }
                           else { playAllYt(globalIdx); }
                         }}
+                        onAddToQueue={vid ? () => {
+                          yt.addToQueue({ videoId: vid, track: { name: t.name, artistName: t.artist.name, albumName: album.name, image: t.image ?? album.image ?? null, slug: t.slug } });
+                          toast("Added to queue");
+                        } : undefined}
                       />
                     );
                   })}
@@ -416,7 +424,7 @@ function AlbumContent() {
   );
 }
 
-function TrackRow({ track, index, albumImage, albumArtist, playing, progress, hasValidPreview, onPlay, ytVideoId, ytPlaying, ytIsThisTrack, onPlayYt }: {
+function TrackRow({ track, index, albumImage, albumArtist, playing, progress, hasValidPreview, onPlay, ytVideoId, ytPlaying, ytIsThisTrack, onPlayYt, onAddToQueue }: {
   track: {
     id: string; name: string; slug: string; image: string | null; durationMs: number; previewUrl: string | null;
     artist: { name: string; slug: string };
@@ -433,6 +441,7 @@ function TrackRow({ track, index, albumImage, albumArtist, playing, progress, ha
   ytPlaying?: boolean;
   ytIsThisTrack?: boolean;
   onPlayYt?: () => void;
+  onAddToQueue?: () => void;
 }) {
   const image = albumImage;
   const featured = track.trackArtists.filter((ta) => ta.role === "featured").map((ta) => ta.artist);
@@ -518,6 +527,15 @@ function TrackRow({ track, index, albumImage, albumArtist, playing, progress, ha
         </p>
       </div>
 
+      {onAddToQueue && (
+        <button
+          onClick={(e) => { e.stopPropagation(); onAddToQueue(); }}
+          className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-accent transition-all shrink-0 p-1 rounded hover:bg-accent/10"
+          title="Add to queue"
+        >
+          <ListMusic className="h-3.5 w-3.5" />
+        </button>
+      )}
       {track.durationMs > 0 && (
         <span className="text-xs font-mono text-muted shrink-0">
           {Math.floor(track.durationMs / 60000)}:{String(Math.floor((track.durationMs % 60000) / 1000)).padStart(2, "0")}

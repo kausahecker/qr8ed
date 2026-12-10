@@ -1282,7 +1282,7 @@ function MessageBubble({ msg, showSender }: { msg: MessageData; showSender: bool
         {msg.entityType && msg.entityName && (
           <div className="mb-1.5 max-w-xs">
             <div className="flex items-center gap-3 rounded-xl bg-surface ring-1 ring-border p-2.5 hover:ring-accent/30 transition-colors cursor-pointer">
-              <ChatEntityVisual type={msg.entityType} image={msg.entityImage} size={48} />
+              <ChatEntityVisual type={msg.entityType} image={msg.entityImage ?? undefined} size={48} />
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold truncate">{msg.entityName}</p>
                 {msg.entityArtist && <p className="text-[10px] text-muted-foreground truncate">{msg.entityArtist}</p>}
