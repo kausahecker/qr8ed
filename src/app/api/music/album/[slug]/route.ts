@@ -112,6 +112,21 @@ export async function GET(
   }
 
   // --- 3. Populate tracks: Spotify first, then iTunes, then Deezer ---
+  // Clear wrong-artist tracks (from bad cross-platform matches)
+  if (album.tracks.length > 0) {
+    const albumArtistLower = album.artist.name.toLowerCase();
+    const wrongTracks = album.tracks.filter((t) => {
+      const trackArtistLower = t.artist.name.toLowerCase();
+      return !trackArtistLower.includes(albumArtistLower) && !albumArtistLower.includes(trackArtistLower);
+    });
+    if (wrongTracks.length > 0 && wrongTracks.length >= album.tracks.length * 0.5) {
+      const wrongIds = wrongTracks.map((t) => t.id);
+      await prisma.trackArtist.deleteMany({ where: { trackId: { in: wrongIds } } }).catch(() => {});
+      await prisma.track.deleteMany({ where: { id: { in: wrongIds } } }).catch(() => {});
+      album = (await refetchAlbum(slug))!;
+    }
+  }
+
   const expectedTracks = album.totalTracks || 0;
   const needsTrackPopulation = album.tracks.length === 0
     || (expectedTracks > 0 && album.tracks.length < expectedTracks);
