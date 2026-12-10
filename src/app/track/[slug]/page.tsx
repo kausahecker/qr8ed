@@ -600,7 +600,7 @@ function TrackContent() {
                     <p className="text-xs text-muted mt-0.5">
                       {yt.duration > 0
                         ? `${Math.floor(yt.position / 60)}:${String(Math.floor(yt.position % 60)).padStart(2, "0")} / ${Math.floor(yt.duration / 60)}:${String(Math.floor(yt.duration % 60)).padStart(2, "0")}`
-                        : "via YouTube"}
+                        : "via qr8ed"}
                     </p>
                   </div>
                   <button

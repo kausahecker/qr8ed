@@ -363,7 +363,7 @@ export default function NowPlayingSidebar() {
       artist: yt.track!.artistName,
       album: yt.track!.albumName ?? null,
       image: yt.track!.image ?? null,
-      app: "YouTube",
+      app: "qr8ed",
       device: null,
       source: "youtube",
     });

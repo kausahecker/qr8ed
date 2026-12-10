@@ -98,7 +98,7 @@ const SOURCE_LABELS: Record<string, string> = {
   "device-connector": "Desktop App",
   scrobbler: "API",
   web: "Web",
-  youtube: "YouTube",
+  youtube: "qr8ed",
 };
 
 function sourceLabel(source: string) {
@@ -116,6 +116,38 @@ function DeviceIcon({ name, className }: { name: string; className?: string }) {
   if (lower.includes("phone") || lower.includes("oneplus") || lower.includes("samsung") || lower.includes("pixel"))
     return <Smartphone className={cn} />;
   return <Radio className={cn} />;
+}
+
+function MiniVinyl({ image, size, spinning }: { image: string | null; size: number; spinning?: boolean }) {
+  const grooveStyle = {
+    background: `
+      radial-gradient(circle at center, transparent 36%, #18181b 37%, #18181b 38%, transparent 39%),
+      radial-gradient(circle at center, transparent 52%, #1f1f23 52.5%, #1f1f23 53%, transparent 53.5%),
+      radial-gradient(circle at center, transparent 68%, #18181b 68.5%, #18181b 69%, transparent 69.5%),
+      radial-gradient(circle at center, transparent 84%, #1f1f23 84.5%, #1f1f23 85%, transparent 85.5%),
+      radial-gradient(circle, #111113 98%, #09090b 100%)
+    `,
+    boxShadow: "0 0 0 1px #1f1f23",
+  };
+  return (
+    <div
+      className={`relative rounded-full ${spinning ? "animate-[spin_8s_linear_infinite]" : ""}`}
+      style={{ ...grooveStyle, width: size, height: size }}
+    >
+      <div className="absolute inset-0 flex items-center justify-center">
+        <div className="rounded-full overflow-hidden ring-1 ring-[#2a2a2e]" style={{ width: size * 0.42, height: size * 0.42 }}>
+          {image ? (
+            <img src={image} alt="" className="h-full w-full object-cover" />
+          ) : (
+            <div className="h-full w-full bg-surface flex items-center justify-center">
+              <Music className="h-3 w-3 text-muted" />
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-1 w-1 rounded-full bg-background ring-1 ring-[#2a2a2e]" />
+    </div>
+  );
 }
 
 function timeAgo(ts: string) {
@@ -205,7 +237,7 @@ export default function Home() {
     album: yt.track.albumName ?? null,
     image: yt.track.image ?? null,
     device: null,
-    app: "YouTube",
+    app: "qr8ed",
     source: "youtube",
     timestamp: new Date().toISOString(),
   } : null;
@@ -258,19 +290,15 @@ export default function Home() {
                 onClick={() => { setPinnedId(null); setHoveredId(null); }}
               >
                 <div
-                  className={`relative rounded-lg overflow-hidden ring-1 transition-all duration-300 ${
-                    !pickedEntry
-                      ? `w-14 h-14 ${ytEntry ? "ring-[#FF0000]/50 shadow-lg shadow-[#FF0000]/10" : "ring-[#1DB954]/50 shadow-lg shadow-[#1DB954]/10"}`
-                      : "w-11 h-11 ring-border/40 opacity-50"
+                  className={`relative transition-all duration-300 ${
+                    !pickedEntry ? "opacity-100" : "opacity-50"
                   }`}
                 >
-                  {(currentlyPlaying.image ?? history.find((h) => h.image && h.track === currentlyPlaying.track && h.artist === currentlyPlaying.artist)?.image) ? (
-                    <img src={(currentlyPlaying.image ?? history.find((h) => h.image && h.track === currentlyPlaying.track && h.artist === currentlyPlaying.artist)?.image)!} alt="" className="w-full h-full object-cover" />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-accent/10">
-                      <Music className="h-5 w-5 text-accent" />
-                    </div>
-                  )}
+                  <MiniVinyl
+                    image={currentlyPlaying.image ?? history.find((h) => h.image && h.track === currentlyPlaying.track && h.artist === currentlyPlaying.artist)?.image ?? null}
+                    size={!pickedEntry ? 56 : 44}
+                    spinning={!pickedEntry}
+                  />
                 </div>
                 <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
                   <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-40 ${ytEntry ? "bg-[#FF0000]" : "bg-[#1DB954]"}`} />
@@ -293,19 +321,16 @@ export default function Home() {
               title={h.device ? `${h.track} — ${h.device}` : h.track}
             >
               <div
-                className={`relative rounded-lg overflow-hidden ring-1 transition-all duration-300 ${
+                className={`relative transition-all duration-300 ${
                   activeId === h.id
-                    ? "w-14 h-14 ring-accent/50 shadow-lg shadow-accent/10"
-                    : "w-11 h-11 ring-border/30 opacity-60 hover:opacity-80"
+                    ? "opacity-100"
+                    : "opacity-60 hover:opacity-80"
                 }`}
               >
-                {h.image ? (
-                  <img src={h.image} alt="" className="w-full h-full object-cover" />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-accent/10">
-                    <Music className="h-4 w-4 text-accent" />
-                  </div>
-                )}
+                <MiniVinyl
+                  image={h.image}
+                  size={activeId === h.id ? 56 : 44}
+                />
               </div>
               {h.device && (
                 <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-surface ring-1 ring-border/50 text-muted-foreground">

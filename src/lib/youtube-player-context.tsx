@@ -116,7 +116,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
         duration: dur,
         volume: null,
         controls: null,
-        app: "YouTube",
+        app: "qr8ed",
         audioDevice: null,
       }),
     }).catch(() => {});
