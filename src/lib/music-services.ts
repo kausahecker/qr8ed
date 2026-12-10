@@ -1357,38 +1357,63 @@ export async function validateMusicContent(
 
 const YOUTUBE_DATA_API = "https://www.googleapis.com/youtube/v3";
 
+const YOUTUBE_API_KEYS: string[] = [
+  process.env.YOUTUBE_API_KEY,
+  process.env.YOUTUBE_API_KEY_2,
+  process.env.YOUTUBE_API_KEY_3,
+  process.env.YOUTUBE_API_KEY_4,
+  process.env.YOUTUBE_API_KEY_5,
+].filter((k): k is string => !!k);
+
+let ytKeyIndex = 0;
+function getNextYouTubeKey(): string | null {
+  if (YOUTUBE_API_KEYS.length === 0) return null;
+  const key = YOUTUBE_API_KEYS[ytKeyIndex % YOUTUBE_API_KEYS.length];
+  ytKeyIndex++;
+  return key;
+}
+
 export async function searchYouTubeVideo(
   trackName: string,
   artistName: string,
   _durationMs?: number | null
 ): Promise<string | null> {
-  const apiKey = process.env.YOUTUBE_API_KEY;
-  if (!apiKey) return null;
+  if (YOUTUBE_API_KEYS.length === 0) return null;
 
   const query = `${artistName} ${trackName}`;
-  const results = await youtubeSearch(apiKey, query);
-  if (results.length === 0) return null;
 
-  const LYRICS_CHANNELS = /lyric|letra|camp|karaoke/i;
-  const OFFICIAL_CHANNELS = /official|vevo|- topic$/i;
-  const LYRICS_TITLES = /\(lyric|lyric\)|lyrics\b|\blyric\b|letra/i;
+  // Try each key until one works (skip quota-exhausted keys)
+  for (let attempt = 0; attempt < YOUTUBE_API_KEYS.length; attempt++) {
+    const apiKey = getNextYouTubeKey()!;
+    const results = await youtubeSearch(apiKey, query);
+    if (results === null) continue; // quota hit, try next key
+    if (results.length === 0) return null; // worked but no results
 
-  const scored = results.map((r) => {
-    let score = 0;
-    if (OFFICIAL_CHANNELS.test(r.channelTitle)) score += 10;
-    if (LYRICS_CHANNELS.test(r.channelTitle)) score -= 5;
-    if (LYRICS_TITLES.test(r.title)) score -= 3;
-    if (/official\s*(audio|video|music)/i.test(r.title)) score += 5;
-    return { ...r, score };
-  });
-  scored.sort((a, b) => b.score - a.score);
+    const LYRICS_CHANNELS = /lyric|letra|camp|karaoke/i;
+    const OFFICIAL_CHANNELS = /official|vevo|- topic$/i;
+    const LYRICS_TITLES = /\(lyric|lyric\)|lyrics\b|\blyric\b|letra/i;
 
-  return scored[0].videoId;
+    const scored = results.map((r) => {
+      let score = 0;
+      if (OFFICIAL_CHANNELS.test(r.channelTitle)) score += 10;
+      if (LYRICS_CHANNELS.test(r.channelTitle)) score -= 5;
+      if (LYRICS_TITLES.test(r.title)) score -= 3;
+      if (/official\s*(audio|video|music)/i.test(r.title)) score += 5;
+      return { ...r, score };
+    });
+    scored.sort((a, b) => b.score - a.score);
+
+    return scored[0].videoId;
+  }
+
+  console.error("[YouTube Search] All API keys exhausted");
+  return null;
 }
 
 type YTResult = { videoId: string; title: string; channelTitle: string };
 
-async function youtubeSearch(apiKey: string, query: string): Promise<YTResult[]> {
+// Returns YTResult[] on success, null on quota/auth error (caller should try next key)
+async function youtubeSearch(apiKey: string, query: string): Promise<YTResult[] | null> {
   try {
     const params = new URLSearchParams({
       part: "snippet",
@@ -1402,7 +1427,7 @@ async function youtubeSearch(apiKey: string, query: string): Promise<YTResult[]>
     if (!res.ok) {
       const text = await res.text().catch(() => "");
       console.error(`[YouTube Search] ${res.status}: ${text.slice(0, 200)}`);
-      return [];
+      return null; // signal caller to try next key
     }
     const data = await res.json() as { items?: { id: { videoId: string }; snippet: { title: string; channelTitle: string } }[] };
     return (data.items ?? []).map((item) => ({
@@ -1411,7 +1436,7 @@ async function youtubeSearch(apiKey: string, query: string): Promise<YTResult[]>
       channelTitle: item.snippet.channelTitle,
     }));
   } catch {
-    return [];
+    return null;
   }
 }
 
