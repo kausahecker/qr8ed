@@ -5,9 +5,10 @@ import Link from "next/link";
 import {
   Search, X, User, Users, Send, ArrowLeft, UserPlus,
   ChevronDown, MessageCircle, Bell, Music, Check, Library,
-  Plus, Smile, Disc3, Mic2,
+  Plus, Smile, Disc3, Mic2, UserCheck, Clock,
 } from "lucide-react";
 import AppShell from "@/components/app-shell";
+import { toast } from "sonner";
 
 function ChatVinyl({ image, size }: { image?: string; size: number }) {
   return (
@@ -466,14 +467,17 @@ export default function FriendsPage() {
 
   async function respond(friendshipId: string, action: "accept" | "reject") {
     setActionLoading((s) => new Set(s).add(friendshipId));
+    const req = pending.find((p) => p.friendshipId === friendshipId);
     try {
       await fetch("/api/friends/respond", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ friendshipId, action }),
       });
+      if (action === "accept") toast(`You and ${req?.user.name ?? "them"} are now friends`);
+      else toast("Request declined");
       loadAll();
-    } catch {}
+    } catch { toast("Something went wrong"); }
     setActionLoading((s) => { const n = new Set(s); n.delete(friendshipId); return n; });
   }
 
@@ -580,13 +584,13 @@ export default function FriendsPage() {
             >
               <Plus className="h-5 w-5" />
             </button>
-            {/* Requests dropdown */}
+            {/* Notifications dropdown */}
             <div className="relative" ref={requestsRef}>
               <button
                 onClick={() => setRequestsOpen(!requestsOpen)}
-                className="relative rounded-lg p-2 text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground"
+                className={`relative rounded-lg p-2 transition-colors ${pending.length > 0 ? "text-accent hover:bg-accent/10" : "text-muted-foreground hover:bg-surface-hover hover:text-foreground"}`}
               >
-                <Bell className="h-5 w-5" />
+                <Bell className={`h-5 w-5 ${pending.length > 0 ? "animate-[wiggle_0.5s_ease-in-out]" : ""}`} />
                 {pending.length > 0 && (
                   <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-white">
                     {pending.length}
@@ -594,66 +598,113 @@ export default function FriendsPage() {
                 )}
               </button>
               {requestsOpen && (
-                <div className="absolute right-0 top-full mt-1 w-72 rounded-xl ring-1 ring-border bg-surface shadow-xl z-50 overflow-hidden">
-                  <div className="border-b border-border px-4 py-2.5">
-                    <p className="text-xs font-semibold">Friend Requests</p>
-                  </div>
-                  {pending.length === 0 ? (
-                    <div className="px-4 py-6 text-center text-xs text-muted-foreground">No pending requests</div>
-                  ) : (
-                    <div className="divide-y divide-border max-h-72 overflow-y-auto">
-                      {pending.map((p) => (
-                        <div key={p.friendshipId} className="flex items-center gap-3 px-4 py-3">
-                          {p.user.image ? (
-                            <img src={p.user.image} alt="" className="h-8 w-8 rounded-full ring-1 ring-border shrink-0" referrerPolicy="no-referrer" />
-                          ) : (
-                            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-hover ring-1 ring-border text-muted shrink-0">
-                              <User className="h-4 w-4" />
-                            </div>
-                          )}
-                          <div className="min-w-0 flex-1">
-                            <p className="text-sm font-medium truncate">{p.user.name ?? "Unknown"}</p>
-                          </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <button
-                              onClick={() => respond(p.friendshipId, "accept")}
-                              disabled={actionLoading.has(p.friendshipId)}
-                              className="rounded-md bg-accent px-2.5 py-1 text-[11px] font-medium text-white hover:opacity-90 disabled:opacity-50"
-                            >
-                              Accept
-                            </button>
-                            <button
-                              onClick={() => respond(p.friendshipId, "reject")}
-                              disabled={actionLoading.has(p.friendshipId)}
-                              className="rounded-md ring-1 ring-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
-                            >
-                              Decline
-                            </button>
-                          </div>
-                        </div>
-                      ))}
+                <div className="absolute right-0 top-full mt-1.5 w-80 rounded-2xl ring-1 ring-border/80 bg-surface shadow-2xl shadow-black/20 z-50 overflow-hidden">
+                  {/* Header */}
+                  <div className="px-4 py-3 border-b border-border/60 bg-gradient-to-r from-accent/5 to-transparent">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Bell className="h-3.5 w-3.5 text-accent" />
+                        <p className="text-xs font-bold tracking-wide">Notifications</p>
+                      </div>
+                      {pending.length > 0 && (
+                        <span className="text-[10px] font-medium text-accent bg-accent/10 rounded-full px-2 py-0.5">
+                          {pending.length} new
+                        </span>
+                      )}
                     </div>
-                  )}
-                  {outgoing.length > 0 && (
+                  </div>
+
+                  {/* Incoming requests */}
+                  {pending.length === 0 && outgoing.length === 0 ? (
+                    <div className="px-4 py-10 text-center">
+                      <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-surface-hover ring-1 ring-border/50">
+                        <UserCheck className="h-5 w-5 text-muted/40" />
+                      </div>
+                      <p className="text-sm font-medium text-muted-foreground">All caught up</p>
+                      <p className="text-[11px] text-muted mt-0.5">No pending friend requests</p>
+                    </div>
+                  ) : (
                     <>
-                      <div className="border-t border-border px-4 py-2">
-                        <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Sent</p>
-                      </div>
-                      <div className="divide-y divide-border max-h-36 overflow-y-auto">
-                        {outgoing.map((u) => (
-                          <div key={u.id} className="flex items-center gap-3 px-4 py-2.5 opacity-60">
-                            {u.image ? (
-                              <img src={u.image} alt="" className="h-7 w-7 rounded-full ring-1 ring-border" referrerPolicy="no-referrer" />
-                            ) : (
-                              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-hover ring-1 ring-border text-muted">
-                                <User className="h-3.5 w-3.5" />
+                      {pending.length > 0 && (
+                        <div className="max-h-72 overflow-y-auto">
+                          {pending.map((p) => (
+                            <div key={p.friendshipId} className="px-4 py-3 hover:bg-white/[0.02] transition-colors border-b border-border/30 last:border-0">
+                              <div className="flex items-start gap-3">
+                                <div className="relative shrink-0">
+                                  {p.user.image ? (
+                                    <img src={p.user.image} alt="" className="h-10 w-10 rounded-full ring-2 ring-accent/20 shadow-sm" referrerPolicy="no-referrer" />
+                                  ) : (
+                                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-accent/10 ring-2 ring-accent/20 text-accent">
+                                      <User className="h-4 w-4" />
+                                    </div>
+                                  )}
+                                  <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-white ring-2 ring-surface">
+                                    <UserPlus className="h-2.5 w-2.5" />
+                                  </span>
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-sm font-semibold truncate">{p.user.name ?? "Unknown"}</p>
+                                  <p className="text-[11px] text-muted-foreground mt-0.5">Wants to be your friend</p>
+                                  <div className="flex items-center gap-1 mt-0.5">
+                                    <Clock className="h-2.5 w-2.5 text-muted/50" />
+                                    <span className="text-[10px] text-muted/50">{formatTime(p.createdAt)}</span>
+                                  </div>
+                                  <div className="flex items-center gap-2 mt-2.5">
+                                    <button
+                                      onClick={() => respond(p.friendshipId, "accept")}
+                                      disabled={actionLoading.has(p.friendshipId)}
+                                      className="flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[11px] font-semibold text-white hover:brightness-110 active:scale-[0.98] transition-all disabled:opacity-50"
+                                    >
+                                      {actionLoading.has(p.friendshipId) ? (
+                                        <div className="h-3 w-3 animate-spin rounded-full border-1.5 border-white/40 border-t-white" />
+                                      ) : (
+                                        <Check className="h-3 w-3" />
+                                      )}
+                                      Accept
+                                    </button>
+                                    <button
+                                      onClick={() => respond(p.friendshipId, "reject")}
+                                      disabled={actionLoading.has(p.friendshipId)}
+                                      className="rounded-lg ring-1 ring-border px-3 py-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-white/[0.04] active:scale-[0.98] transition-all disabled:opacity-50"
+                                    >
+                                      Decline
+                                    </button>
+                                  </div>
+                                </div>
                               </div>
-                            )}
-                            <p className="text-xs font-medium truncate flex-1">{u.name ?? "Unknown"}</p>
-                            <span className="text-[10px] text-muted-foreground">Waiting...</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Outgoing requests */}
+                      {outgoing.length > 0 && (
+                        <>
+                          <div className="border-t border-border/60 px-4 py-2 bg-white/[0.01]">
+                            <p className="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-widest">Sent requests</p>
                           </div>
-                        ))}
-                      </div>
+                          <div className="max-h-36 overflow-y-auto">
+                            {outgoing.map((u) => (
+                              <div key={u.id} className="flex items-center gap-3 px-4 py-2.5 border-b border-border/20 last:border-0">
+                                {u.image ? (
+                                  <img src={u.image} alt="" className="h-8 w-8 rounded-full ring-1 ring-border/50 opacity-60" referrerPolicy="no-referrer" />
+                                ) : (
+                                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-hover ring-1 ring-border/50 text-muted opacity-60">
+                                    <User className="h-3.5 w-3.5" />
+                                  </div>
+                                )}
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-xs font-medium truncate text-muted-foreground">{u.name ?? "Unknown"}</p>
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <div className="h-1.5 w-1.5 rounded-full bg-amber-400/60 animate-pulse" />
+                                  <span className="text-[10px] text-muted-foreground/60 font-medium">Pending</span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </>
+                      )}
                     </>
                   )}
                 </div>
