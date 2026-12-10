@@ -40,169 +40,179 @@ function isOwnPlaylist(p: SavedPlaylist, userId: string): boolean {
   return p.ownerId === userId;
 }
 
-/* ─── Room Furniture Components ─── */
+/* ─── Wood & Cabinet Styling Constants ─── */
 
-function CassetteRackFurniture({ count, onClick }: { count: number; onClick: () => void }) {
-  return (
-    <button onClick={onClick} className="group relative w-full cursor-pointer transition-transform duration-300 hover:scale-[1.03] active:scale-[0.98]">
-      <div className="relative mx-auto w-[85%] max-w-[200px]">
-        <div className="h-3 rounded-t-lg bg-gradient-to-b from-[#2a2a2a] to-[#1c1c1c] ring-1 ring-white/[0.06] shadow-md" />
-        {[0, 1, 2].map((row) => (
-          <div key={row} className="relative">
-            <div className="flex gap-[2px] bg-[#141414] px-1 py-[3px] ring-1 ring-white/[0.04]">
-              {[0, 1, 2, 3].map((col) => {
-                const idx = row * 4 + col;
-                const hasTape = idx < Math.min(count, 12);
-                return (
-                  <div key={col} className="flex-1 h-6 rounded-[2px] overflow-hidden">
-                    {hasTape ? (
-                      <div className={`h-full w-full rounded-[2px] ${
-                        ["bg-gradient-to-b from-rose-800 to-rose-950",
-                         "bg-gradient-to-b from-red-900 to-red-950",
-                         "bg-gradient-to-b from-pink-900 to-pink-950",
-                         "bg-gradient-to-b from-rose-900 to-rose-950"][col]
-                      } ring-1 ring-black/30`}>
-                        <div className="h-[60%] mt-[2px] mx-[2px] rounded-sm bg-black/30" />
-                      </div>
-                    ) : (
-                      <div className="h-full w-full bg-[#0a0a0a] rounded-[2px]" />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-            <div className="h-[3px] bg-gradient-to-b from-[#1c1c1c] to-[#141414]" />
-          </div>
-        ))}
-        <div className="flex justify-between px-3">
-          <div className="h-4 w-2 bg-gradient-to-b from-[#1c1c1c] to-[#141414] rounded-b-sm" />
-          <div className="h-4 w-2 bg-gradient-to-b from-[#1c1c1c] to-[#141414] rounded-b-sm" />
-        </div>
-      </div>
-      <div className="mt-3 text-center">
-        <p className="text-xs font-semibold text-white/70 group-hover:text-white/90 transition-colors">Cassette Rack</p>
-        <p className="text-[10px] text-muted/60">{count} {count === 1 ? "tape" : "tapes"}</p>
-      </div>
-      <div className="absolute -inset-4 rounded-2xl bg-accent/0 group-hover:bg-accent/[0.03] transition-colors pointer-events-none" />
-    </button>
-  );
-}
+const WOOD_SHELF = "bg-gradient-to-br from-[#7A5C1A] via-[#6B4F12] to-[#5A3E0E]";
+const COMPARTMENT_BG = "bg-gradient-to-b from-[#1a1208] via-[#1f150a] to-[#15100a]";
+const COMPARTMENT_SHADOW = "shadow-[inset_0_4px_12px_rgba(0,0,0,0.7),inset_0_1px_3px_rgba(0,0,0,0.5)]";
 
-function VinylBoardFurniture({ count, onClick }: { count: number; onClick: () => void }) {
-  return (
-    <button onClick={onClick} className="group relative w-full cursor-pointer transition-transform duration-300 hover:scale-[1.03] active:scale-[0.98]">
-      <div className="relative mx-auto w-[85%] max-w-[200px]">
-        <div className="rounded-lg bg-[#111]/60 ring-1 ring-white/[0.06] p-3 min-h-[120px]">
-          <div className="absolute inset-0 rounded-lg ring-2 ring-white/[0.04] pointer-events-none" />
-          <div className="flex flex-wrap justify-center gap-3 py-1">
-            {Array.from({ length: Math.min(count, 6) }).map((_, i) => (
-              <div key={i} className="flex flex-col items-center">
-                <div className="w-[1px] h-3 bg-white/15" />
-                <div className="h-8 w-8 rounded-full bg-[#0a0a0a] ring-1 ring-white/10">
-                  <div className="h-full w-full rounded-full flex items-center justify-center">
-                    <div className="h-2.5 w-2.5 rounded-full bg-accent/20 ring-1 ring-accent/10" />
-                  </div>
-                </div>
-              </div>
-            ))}
-            {count === 0 && (
-              <div className="py-4 text-white/15">
-                <svg className="h-8 w-8 mx-auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1">
-                  <circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="3" />
-                </svg>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-      <div className="mt-3 text-center">
-        <p className="text-xs font-semibold text-white/70 group-hover:text-white/90 transition-colors">The Board</p>
-        <p className="text-[10px] text-muted/60">{count} {count === 1 ? "record" : "records"}</p>
-      </div>
-      <div className="absolute -inset-4 rounded-2xl bg-accent/0 group-hover:bg-accent/[0.03] transition-colors pointer-events-none" />
-    </button>
-  );
-}
+/* ─── Cabinet Compartment Components ─── */
 
-function RecordShelfFurniture({ count, onClick }: { count: number; onClick: () => void }) {
+function CassetteCompartment({ count, onClick }: { count: number; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="group relative w-full cursor-pointer transition-transform duration-300 hover:scale-[1.03] active:scale-[0.98]">
-      <div className="relative mx-auto w-[85%] max-w-[200px]">
-        <div className="h-3 rounded-t-lg bg-gradient-to-b from-[#2a2a2a] to-[#1c1c1c] ring-1 ring-white/[0.06] shadow-md" />
-        {[0, 1].map((row) => (
-          <div key={row} className="relative">
-            <div className="flex items-end gap-[1px] bg-[#141414] px-1 py-1 h-14 ring-1 ring-white/[0.04]">
-              {Array.from({ length: 8 }).map((_, col) => {
-                const idx = row * 8 + col;
-                const hasSleeve = idx < Math.min(count, 16);
-                return (
-                  <div key={col} className="flex-1 h-full flex items-end">
-                    {hasSleeve ? (
-                      <div className={`w-full rounded-t-[1px] ${
-                        ["h-[90%] bg-rose-950/80",
-                         "h-[85%] bg-red-950/80",
-                         "h-[92%] bg-pink-950/80",
-                         "h-[88%] bg-neutral-800/80",
-                         "h-[90%] bg-rose-900/60",
-                         "h-[86%] bg-neutral-700/60",
-                         "h-[91%] bg-red-900/60",
-                         "h-[87%] bg-pink-900/60"][col]
-                      } ring-1 ring-black/30`} />
-                    ) : (
-                      <div className="w-full h-[70%] bg-[#0a0a0a] rounded-t-[1px]" />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-            <div className="h-[3px] bg-gradient-to-b from-[#1c1c1c] to-[#141414]" />
-          </div>
-        ))}
-        <div className="flex justify-between px-3">
-          <div className="h-3 w-2 bg-gradient-to-b from-[#1c1c1c] to-[#141414] rounded-b-sm" />
-          <div className="h-3 w-2 bg-gradient-to-b from-[#1c1c1c] to-[#141414] rounded-b-sm" />
-        </div>
-      </div>
-      <div className="mt-3 text-center">
-        <p className="text-xs font-semibold text-white/70 group-hover:text-white/90 transition-colors">Vinyl Rack</p>
-        <p className="text-[10px] text-muted/60">{count} {count === 1 ? "sleeve" : "sleeves"}</p>
-      </div>
-      <div className="absolute -inset-4 rounded-2xl bg-accent/0 group-hover:bg-accent/[0.03] transition-colors pointer-events-none" />
-    </button>
-  );
-}
+    <button onClick={onClick} className="group relative w-full h-full cursor-pointer">
+      <div className={`absolute inset-0 ${COMPARTMENT_BG} ${COMPARTMENT_SHADOW} flex flex-col items-center justify-center gap-2 p-4 transition-all duration-300`}>
+        {/* Warm spotlight */}
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[80%] h-[40%] bg-[radial-gradient(ellipse_at_top,rgba(255,200,100,0.06),transparent_70%)] pointer-events-none" />
 
-function FileCabinetFurniture({ count, onClick }: { count: number; onClick: () => void }) {
-  return (
-    <button onClick={onClick} className="group relative w-full cursor-pointer transition-transform duration-300 hover:scale-[1.03] active:scale-[0.98]">
-      <div className="relative mx-auto w-[70%] max-w-[160px]">
-        <div className="rounded-lg bg-gradient-to-b from-[#1c1c1c] to-[#111] ring-1 ring-white/[0.06] shadow-md overflow-hidden">
+        {/* Cassette tapes stacked */}
+        <div className="relative flex flex-col gap-1.5 w-full max-w-[140px]">
           {[0, 1, 2].map((row) => {
-            const hasFiles = row * 3 < count;
+            const hasTape = row < Math.min(Math.ceil(count / 4), 3);
             return (
-              <div key={row} className="relative mx-1 my-1">
-                <div className={`h-8 rounded-sm ${hasFiles ? "bg-[#1a1a1a]" : "bg-[#111]"} ring-1 ring-white/[0.04] flex items-center justify-center`}>
-                  <div className="h-[3px] w-6 rounded-full bg-white/10" />
-                  {hasFiles && (
-                    <div className="absolute top-0 left-2 right-2 flex gap-1">
-                      {Array.from({ length: Math.min(3, Math.max(0, count - row * 3)) }).map((_, i) => (
-                        <div key={i} className={`h-1.5 flex-1 rounded-t-sm ${
-                          ["bg-rose-800/50", "bg-red-800/50", "bg-pink-800/50"][i]
-                        }`} />
-                      ))}
-                    </div>
-                  )}
-                </div>
+              <div key={row} className={`h-7 rounded-sm transition-all duration-300 ${
+                hasTape
+                  ? `${["bg-gradient-to-r from-[#8B2252] via-[#A0325F] to-[#8B2252]",
+                       "bg-gradient-to-r from-[#6B3A2E] via-[#8B4F3E] to-[#6B3A2E]",
+                       "bg-gradient-to-r from-[#2E4B6B] via-[#3E5F8B] to-[#2E4B6B]"][row]} ring-1 ring-black/40`
+                  : "bg-[#0d0a06]/60"
+              }`}>
+                {hasTape && (
+                  <div className="flex items-center justify-center h-full gap-2 px-2">
+                    <div className="h-3.5 w-3.5 rounded-full bg-black/50 ring-1 ring-white/5" />
+                    <div className="flex-1 h-2 bg-black/30 rounded-sm" />
+                    <div className="h-3.5 w-3.5 rounded-full bg-black/50 ring-1 ring-white/5" />
+                  </div>
+                )}
               </div>
             );
           })}
         </div>
+
+        {/* Label */}
+        <div className="mt-auto pt-1">
+          <p className="text-[11px] font-medium text-[#C4A45A]/80 group-hover:text-[#C4A45A] transition-colors tracking-wide">Playlists</p>
+          <p className="text-[9px] text-[#C4A45A]/40 text-center">{count}</p>
+        </div>
       </div>
-      <div className="mt-3 text-center">
-        <p className="text-xs font-semibold text-white/70 group-hover:text-white/90 transition-colors">The Files</p>
-        <p className="text-[10px] text-muted/60">{count} {count === 1 ? "artist" : "artists"}</p>
+      <div className="absolute inset-0 bg-[#C4A45A]/0 group-hover:bg-[#C4A45A]/[0.03] transition-colors pointer-events-none" />
+    </button>
+  );
+}
+
+function VinylCompartment({ count, onClick }: { count: number; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="group relative w-full h-full cursor-pointer">
+      <div className={`absolute inset-0 ${COMPARTMENT_BG} ${COMPARTMENT_SHADOW} flex flex-col items-center justify-center gap-2 p-4 transition-all duration-300`}>
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[80%] h-[40%] bg-[radial-gradient(ellipse_at_top,rgba(255,200,100,0.06),transparent_70%)] pointer-events-none" />
+
+        {/* Vinyl records hanging on wall pegs */}
+        <div className="flex gap-3 items-end">
+          {Array.from({ length: Math.min(count, 3) }).map((_, i) => (
+            <div key={i} className="flex flex-col items-center">
+              <div className="w-[1px] h-2 bg-[#C4A45A]/20" />
+              <div className={`${[
+                "h-10 w-10", "h-12 w-12", "h-9 w-9"
+              ][i]} rounded-full ring-1 ring-white/5`}
+                style={{
+                  background: `radial-gradient(circle at center, #0a0a0a 20%, ${
+                    ["#1a0a0a", "#0a0a1a", "#0a1a0a"][i]
+                  } 50%, #111 100%)`,
+                }}
+              >
+                <div className="h-full w-full rounded-full flex items-center justify-center">
+                  <div className="h-2 w-2 rounded-full bg-[#C4A45A]/15 ring-1 ring-[#C4A45A]/10" />
+                </div>
+              </div>
+            </div>
+          ))}
+          {count === 0 && (
+            <div className="text-[#C4A45A]/10">
+              <svg className="h-12 w-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="0.5">
+                <circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="3" />
+              </svg>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-auto pt-1">
+          <p className="text-[11px] font-medium text-[#C4A45A]/80 group-hover:text-[#C4A45A] transition-colors tracking-wide">Tracks</p>
+          <p className="text-[9px] text-[#C4A45A]/40 text-center">{count}</p>
+        </div>
       </div>
-      <div className="absolute -inset-4 rounded-2xl bg-accent/0 group-hover:bg-accent/[0.03] transition-colors pointer-events-none" />
+      <div className="absolute inset-0 bg-[#C4A45A]/0 group-hover:bg-[#C4A45A]/[0.03] transition-colors pointer-events-none" />
+    </button>
+  );
+}
+
+function AlbumCompartment({ count, onClick }: { count: number; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="group relative w-full h-full cursor-pointer">
+      <div className={`absolute inset-0 ${COMPARTMENT_BG} ${COMPARTMENT_SHADOW} flex flex-col items-center justify-center gap-2 p-4 transition-all duration-300`}>
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[80%] h-[40%] bg-[radial-gradient(ellipse_at_top,rgba(255,200,100,0.06),transparent_70%)] pointer-events-none" />
+
+        {/* Album sleeves standing upright like books on a shelf */}
+        <div className="flex items-end gap-[3px] h-16">
+          {Array.from({ length: Math.min(count, 7) }).map((_, i) => (
+            <div
+              key={i}
+              className={`rounded-t-[1px] ring-1 ring-black/30 w-4 ${
+                ["h-14 bg-gradient-to-b from-[#8B2252]/60 to-[#5A1535]/80",
+                 "h-12 bg-gradient-to-b from-[#6B3A2E]/60 to-[#4A2A1E]/80",
+                 "h-[52px] bg-gradient-to-b from-[#2E4B6B]/60 to-[#1E3550]/80",
+                 "h-[50px] bg-gradient-to-b from-[#4B6B2E]/60 to-[#354F1E]/80",
+                 "h-[54px] bg-gradient-to-b from-[#6B2E6B]/60 to-[#4A1E4A]/80",
+                 "h-[48px] bg-gradient-to-b from-[#2E6B6B]/60 to-[#1E4F4F]/80",
+                 "h-[53px] bg-gradient-to-b from-[#6B6B2E]/60 to-[#4F4F1E]/80"][i]
+              }`}
+            />
+          ))}
+          {count === 0 && (
+            <div className="text-[#C4A45A]/10 pb-2">
+              <svg className="h-10 w-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="0.5">
+                <circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="3" />
+              </svg>
+            </div>
+          )}
+        </div>
+        {/* Shelf board */}
+        <div className="w-full h-1.5 bg-gradient-to-b from-[#5A3E0E]/40 to-[#3A280A]/60 rounded-sm shadow-[0_2px_4px_rgba(0,0,0,0.5)]" />
+
+        <div className="mt-auto">
+          <p className="text-[11px] font-medium text-[#C4A45A]/80 group-hover:text-[#C4A45A] transition-colors tracking-wide">Albums</p>
+          <p className="text-[9px] text-[#C4A45A]/40 text-center">{count}</p>
+        </div>
+      </div>
+      <div className="absolute inset-0 bg-[#C4A45A]/0 group-hover:bg-[#C4A45A]/[0.03] transition-colors pointer-events-none" />
+    </button>
+  );
+}
+
+function ArtistCompartment({ count, onClick }: { count: number; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="group relative w-full h-full cursor-pointer">
+      <div className={`absolute inset-0 ${COMPARTMENT_BG} ${COMPARTMENT_SHADOW} flex flex-col items-center justify-center gap-2 p-4 transition-all duration-300`}>
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[80%] h-[40%] bg-[radial-gradient(ellipse_at_top,rgba(255,200,100,0.06),transparent_70%)] pointer-events-none" />
+
+        {/* File folders in a drawer */}
+        <div className="w-full max-w-[120px]">
+          <div className="rounded-sm bg-[#0d0a06]/80 ring-1 ring-[#C4A45A]/5 p-1.5 space-y-1">
+            {[0, 1, 2].map((row) => {
+              const hasFile = row < Math.min(Math.ceil(count / 2), 3);
+              return (
+                <div key={row} className={`h-5 rounded-[2px] flex items-center px-1.5 ${
+                  hasFile
+                    ? `${["bg-[#8B7430]/20", "bg-[#7A6428]/20", "bg-[#6B5820]/20"][row]} ring-1 ring-[#C4A45A]/10`
+                    : "bg-[#0a0806]/40"
+                }`}>
+                  {hasFile && (
+                    <>
+                      <div className="h-[3px] w-5 rounded-full bg-[#C4A45A]/15" />
+                      <div className="ml-auto h-1 w-1 rounded-full bg-[#C4A45A]/10" />
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="mt-auto pt-1">
+          <p className="text-[11px] font-medium text-[#C4A45A]/80 group-hover:text-[#C4A45A] transition-colors tracking-wide">Artists</p>
+          <p className="text-[9px] text-[#C4A45A]/40 text-center">{count}</p>
+        </div>
+      </div>
+      <div className="absolute inset-0 bg-[#C4A45A]/0 group-hover:bg-[#C4A45A]/[0.03] transition-colors pointer-events-none" />
     </button>
   );
 }
@@ -544,57 +554,102 @@ export default function LibraryPage() {
 
   return (
     <AppShell>
-      <div className="min-h-screen bg-background overflow-hidden">
-        {/* ═══ THE ROOM ═══ */}
-        <div className="relative w-full" style={{ minHeight: "calc(100vh - 64px)" }}>
-          {/* Back wall */}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#0e0e0e] via-[#0a0a0a] to-black">
-            <div className="absolute inset-0 opacity-[0.02]" style={{ backgroundImage: "repeating-linear-gradient(90deg, #fff 0px, transparent 1px, transparent 60px)", backgroundSize: "60px 100%" }} />
-          </div>
+      <div className="min-h-screen overflow-hidden" style={{ background: "linear-gradient(180deg, #2a3a20 0%, #1e2a16 40%, #151f10 100%)" }}>
+        {/* Felt texture overlay */}
+        <div className="fixed inset-0 pointer-events-none opacity-[0.06]" style={{ backgroundImage: "repeating-linear-gradient(45deg, rgba(255,255,255,0.02) 0px, transparent 1px, transparent 3px, rgba(255,255,255,0.01) 4px)" }} />
 
-          {/* Floor */}
-          <div className="absolute bottom-0 left-0 right-0 h-[35%]" style={{ background: "linear-gradient(180deg, #000 0%, #0a0a0a 20%, #111 100%)", transform: "perspective(600px) rotateX(2deg)", transformOrigin: "bottom center" }}>
-            <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: "repeating-linear-gradient(90deg, #fff 0px, transparent 1px, transparent 120px)", backgroundSize: "120px 100%" }} />
-          </div>
+        {/* Warm overhead light */}
+        <div className="fixed top-0 left-1/2 -translate-x-1/2 w-[800px] h-[500px] pointer-events-none" style={{ background: "radial-gradient(ellipse at top, rgba(200, 160, 80, 0.08), transparent 70%)" }} />
 
-          {/* Accent light glow from above */}
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-[radial-gradient(ellipse_at_top,rgba(225,29,72,0.06),transparent_70%)]" />
+        {/* Cabinet header */}
+        <div className="relative z-10 pt-10 pb-2 text-center">
+          <h1 className="text-2xl font-bold tracking-tight text-[#C4A45A]/90" style={{ textShadow: "0 1px 3px rgba(0,0,0,0.5)" }}>
+            The Collection
+          </h1>
+          <p className="mt-1 text-[11px] text-[#C4A45A]/30 uppercase tracking-[0.3em]">tap a compartment to browse</p>
+        </div>
 
-          {/* Room header */}
-          <div className="relative z-10 pt-8 pb-4 text-center">
-            <div className="mx-auto mb-5 flex flex-col items-center">
-              <div className="h-6 w-[1px] bg-white/10" />
-              <div className="h-3 w-10 rounded-b-full bg-gradient-to-b from-white/10 to-white/5 ring-1 ring-white/[0.06]" />
-              <div className="mt-1 h-2 w-6 rounded-full bg-accent/10 blur-sm" />
-            </div>
-            <h1 className="text-2xl font-bold tracking-tight text-white/85">The Booth</h1>
-            <p className="mt-1 text-[11px] text-muted/40 uppercase tracking-[0.25em]">Click on anything to explore</p>
-          </div>
-
-          {/* ── The 4 furniture items ── */}
+        {/* ═══ THE CABINET ═══ */}
+        <div className="relative z-10 flex justify-center px-4 py-6">
           {loading ? (
-            <div className="relative z-10 flex justify-center py-20">
-              <div className="h-7 w-7 animate-spin rounded-full border-2 border-border border-t-accent" />
+            <div className="flex justify-center py-32">
+              <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#C4A45A]/20 border-t-[#C4A45A]/60" />
             </div>
           ) : (
-            <div className="relative z-10 grid grid-cols-2 gap-6 px-6 sm:px-12 md:px-20 lg:px-32 py-8 max-w-4xl mx-auto" style={{ marginTop: "2vh" }}>
-              <div className="flex items-end justify-center pb-4">
-                <CassetteRackFurniture count={allPlaylists.length} onClick={() => setActiveView("cassettes")} />
+            <div
+              className="relative w-full max-w-2xl"
+              style={{
+                filter: "drop-shadow(0 20px 60px rgba(0,0,0,0.6)) drop-shadow(0 4px 12px rgba(0,0,0,0.4))",
+              }}
+            >
+              {/* Outer wood frame */}
+              <div
+                className="relative rounded-lg overflow-hidden"
+                style={{
+                  background: "linear-gradient(180deg, #8B6914 0%, #7A5C10 10%, #6B4F12 50%, #5A3E0E 90%, #4A300A 100%)",
+                  padding: "14px",
+                  boxShadow: "inset 0 1px 0 rgba(255,220,130,0.15), inset 0 -2px 0 rgba(0,0,0,0.3), 0 0 0 1px rgba(0,0,0,0.4)",
+                }}
+              >
+                {/* Wood grain texture */}
+                <div className="absolute inset-0 opacity-[0.08] pointer-events-none" style={{
+                  backgroundImage: "repeating-linear-gradient(90deg, transparent, transparent 8px, rgba(0,0,0,0.1) 8px, rgba(0,0,0,0.1) 9px, transparent 9px, transparent 20px)",
+                }} />
+                {/* Top edge highlight */}
+                <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#C4A45A]/20 to-transparent" />
+
+                {/* 2×2 compartment grid */}
+                <div className="relative grid grid-cols-2 gap-[12px]">
+                  {/* Horizontal divider (center) */}
+                  <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-[12px] -mx-[14px] px-[14px] z-10 pointer-events-none">
+                    <div className={`h-full w-full ${WOOD_SHELF} rounded-none`} style={{
+                      boxShadow: "0 2px 6px rgba(0,0,0,0.5), 0 -1px 0 rgba(255,220,130,0.1), inset 0 1px 0 rgba(255,220,130,0.08)",
+                    }}>
+                      <div className="absolute inset-0 opacity-[0.06]" style={{ backgroundImage: "repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(0,0,0,0.15) 3px, rgba(0,0,0,0.15) 4px)" }} />
+                    </div>
+                  </div>
+
+                  {/* Vertical divider (center) */}
+                  <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[12px] -my-[14px] py-[14px] z-10 pointer-events-none">
+                    <div className={`h-full w-full ${WOOD_SHELF}`} style={{
+                      boxShadow: "2px 0 6px rgba(0,0,0,0.5), -1px 0 0 rgba(255,220,130,0.1), inset 1px 0 0 rgba(255,220,130,0.08)",
+                    }}>
+                      <div className="absolute inset-0 opacity-[0.06]" style={{ backgroundImage: "repeating-linear-gradient(90deg, transparent, transparent 3px, rgba(0,0,0,0.15) 3px, rgba(0,0,0,0.15) 4px)" }} />
+                    </div>
+                  </div>
+
+                  {/* Top-left: Playlists */}
+                  <div className="relative aspect-square rounded-sm overflow-hidden">
+                    <CassetteCompartment count={allPlaylists.length} onClick={() => setActiveView("cassettes")} />
+                  </div>
+
+                  {/* Top-right: Tracks */}
+                  <div className="relative aspect-square rounded-sm overflow-hidden">
+                    <VinylCompartment count={savedTracks.length} onClick={() => setActiveView("vinyl")} />
+                  </div>
+
+                  {/* Bottom-left: Albums */}
+                  <div className="relative aspect-square rounded-sm overflow-hidden">
+                    <AlbumCompartment count={savedAlbums.length} onClick={() => setActiveView("records")} />
+                  </div>
+
+                  {/* Bottom-right: Artists */}
+                  <div className="relative aspect-square rounded-sm overflow-hidden">
+                    <ArtistCompartment count={savedArtists.length} onClick={() => setActiveView("folders")} />
+                  </div>
+                </div>
               </div>
-              <div className="flex items-start justify-center pt-2">
-                <VinylBoardFurniture count={savedTracks.length} onClick={() => setActiveView("vinyl")} />
-              </div>
-              <div className="flex items-start justify-center">
-                <RecordShelfFurniture count={savedAlbums.length} onClick={() => setActiveView("records")} />
-              </div>
-              <div className="flex items-start justify-center pt-2">
-                <FileCabinetFurniture count={savedArtists.length} onClick={() => setActiveView("folders")} />
-              </div>
+
+              {/* Shadow beneath cabinet */}
+              <div className="mx-8 h-6 rounded-b-[50%] bg-black/30 blur-xl -mt-2" />
             </div>
           )}
+        </div>
 
-          {/* Floor rug */}
-          <div className="relative z-[1] mx-auto mt-4 w-[60%] max-w-[400px] h-4 rounded-[50%] bg-gradient-to-r from-transparent via-accent/[0.04] to-transparent" />
+        {/* Wall hooks decoration */}
+        <div className="relative z-10 flex justify-center gap-20 mt-2 mb-8 opacity-20">
+          <div className="h-[1px] w-8 bg-[#C4A45A]/30" />
+          <div className="h-[1px] w-8 bg-[#C4A45A]/30" />
         </div>
       </div>
 
@@ -602,7 +657,7 @@ export default function LibraryPage() {
 
       {activeView === "cassettes" && (
         <OverlayPanel
-          title="Cassette Rack"
+          title="Playlists"
           subtitle={`${allPlaylists.length} playlists & mixes`}
           onClose={() => setActiveView(null)}
           action={
@@ -611,14 +666,14 @@ export default function LibraryPage() {
               className="flex items-center gap-1.5 rounded-lg bg-accent/10 px-3 py-1.5 text-[11px] font-medium text-accent ring-1 ring-accent/20 transition-all hover:bg-accent/20"
             >
               <Plus className="h-3 w-3" />
-              Add Tape
+              Add
             </button>
           }
         >
           {allPlaylists.length === 0 ? (
             <div className="flex flex-col items-center py-12 text-muted/30">
               <Music className="h-12 w-12" />
-              <p className="mt-3 text-xs font-medium text-muted/40">No tapes yet</p>
+              <p className="mt-3 text-xs font-medium text-muted/40">No playlists yet</p>
               <p className="mt-1 text-[10px] text-muted/20">Add a playlist to start your collection</p>
             </div>
           ) : (
@@ -633,15 +688,15 @@ export default function LibraryPage() {
 
       {activeView === "vinyl" && (
         <OverlayPanel
-          title="The Board"
-          subtitle={`${savedTracks.length} hanging records`}
+          title="Saved Tracks"
+          subtitle={`${savedTracks.length} records`}
           onClose={() => setActiveView(null)}
         >
           {savedTracks.length === 0 ? (
             <div className="flex flex-col items-center py-12 text-muted/30">
               <Music className="h-12 w-12" />
-              <p className="mt-3 text-xs font-medium text-muted/40">No records hanging</p>
-              <p className="mt-1 text-[10px] text-muted/20">Save tracks to pin them to your board</p>
+              <p className="mt-3 text-xs font-medium text-muted/40">No saved tracks</p>
+              <p className="mt-1 text-[10px] text-muted/20">Save tracks to add them here</p>
             </div>
           ) : (
             <div className="space-y-1">
@@ -655,15 +710,15 @@ export default function LibraryPage() {
 
       {activeView === "records" && (
         <OverlayPanel
-          title="Vinyl Rack"
-          subtitle={`${savedAlbums.length} saved releases`}
+          title="Saved Albums"
+          subtitle={`${savedAlbums.length} releases`}
           onClose={() => setActiveView(null)}
         >
           {savedAlbums.length === 0 ? (
             <div className="flex flex-col items-center py-12 text-muted/30">
               <Music className="h-12 w-12" />
-              <p className="mt-3 text-xs font-medium text-muted/40">Rack is empty</p>
-              <p className="mt-1 text-[10px] text-muted/20">Save albums to fill your vinyl rack</p>
+              <p className="mt-3 text-xs font-medium text-muted/40">No saved albums</p>
+              <p className="mt-1 text-[10px] text-muted/20">Save albums to fill your rack</p>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
@@ -677,14 +732,14 @@ export default function LibraryPage() {
 
       {activeView === "folders" && (
         <OverlayPanel
-          title="The Files"
-          subtitle={`${savedArtists.length} artist folders`}
+          title="Saved Artists"
+          subtitle={`${savedArtists.length} artists`}
           onClose={() => setActiveView(null)}
         >
           {savedArtists.length === 0 ? (
             <div className="flex flex-col items-center py-12 text-muted/30">
               <Music className="h-12 w-12" />
-              <p className="mt-3 text-xs font-medium text-muted/40">No files yet</p>
+              <p className="mt-3 text-xs font-medium text-muted/40">No saved artists</p>
               <p className="mt-1 text-[10px] text-muted/20">Save artists to build your collection</p>
             </div>
           ) : (
@@ -714,7 +769,7 @@ export default function LibraryPage() {
                       <Plus className="h-5 w-5" />
                     </div>
                     <div>
-                      <p className="text-sm font-medium text-white/90">Record a new tape</p>
+                      <p className="text-sm font-medium text-white/90">Create new playlist</p>
                       <p className="text-xs text-muted/60">Start an empty playlist</p>
                     </div>
                   </button>
@@ -726,7 +781,7 @@ export default function LibraryPage() {
                       <Music className="h-5 w-5" />
                     </div>
                     <div>
-                      <p className="text-sm font-medium text-white/90">Import a tape</p>
+                      <p className="text-sm font-medium text-white/90">Import playlist</p>
                       <p className="text-xs text-muted/60">From Spotify or YouTube Music</p>
                     </div>
                   </button>
@@ -743,7 +798,7 @@ export default function LibraryPage() {
                   <button onClick={() => setModal("choose")} className="text-muted/60 hover:text-white transition-colors p-0.5">
                     <ChevronLeft className="h-4 w-4" />
                   </button>
-                  <h3 className="text-base font-semibold text-white/90">Import a tape</h3>
+                  <h3 className="text-base font-semibold text-white/90">Import playlist</h3>
                 </div>
                 <input
                   type="text"
@@ -776,11 +831,11 @@ export default function LibraryPage() {
                   <button onClick={() => setModal("choose")} className="text-muted/60 hover:text-white transition-colors p-0.5">
                     <ChevronLeft className="h-4 w-4" />
                   </button>
-                  <h3 className="text-base font-semibold text-white/90">Record a new tape</h3>
+                  <h3 className="text-base font-semibold text-white/90">Create new playlist</h3>
                 </div>
                 <input
                   type="text"
-                  placeholder="Tape name"
+                  placeholder="Playlist name"
                   value={createName}
                   onChange={(e) => { setCreateName(e.target.value); setCreateError(null); }}
                   onKeyDown={(e) => { if (e.key === "Enter") handleCreate(); }}
@@ -797,7 +852,7 @@ export default function LibraryPage() {
                     disabled={creating || !createName.trim()}
                     className="flex-1 rounded-lg bg-accent py-2.5 text-sm font-medium text-white transition-all hover:bg-accent-hover disabled:opacity-50 active:scale-[0.98]"
                   >
-                    {creating ? "Recording..." : "Record"}
+                    {creating ? "Creating..." : "Create"}
                   </button>
                 </div>
               </>
