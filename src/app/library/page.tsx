@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { Plus, Music, X, ChevronLeft, User, Users, Heart, Disc, Mic2 } from "lucide-react";
@@ -41,7 +41,46 @@ function isOwnPlaylist(p: SavedPlaylist, userId: string): boolean {
   return p.ownerId === userId;
 }
 
+function useImageColor(src: string | undefined): string | null {
+  const [color, setColor] = useState<string | null>(null);
+  useEffect(() => {
+    if (!src) return;
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 8;
+        canvas.height = 8;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, 8, 8);
+        const data = ctx.getImageData(0, 0, 8, 8).data;
+        let rSum = 0, gSum = 0, bSum = 0, count = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i], g = data[i + 1], b = data[i + 2];
+          const max = Math.max(r, g, b), min = Math.min(r, g, b);
+          const sat = max === 0 ? 0 : (max - min) / max;
+          const bright = max / 255;
+          if (sat > 0.1 && bright > 0.1 && bright < 0.95) {
+            rSum += r; gSum += g; bSum += b; count++;
+          }
+        }
+        if (count < 4) {
+          for (let i = 0; i < data.length; i += 4) {
+            rSum += data[i]; gSum += data[i + 1]; bSum += data[i + 2]; count++;
+          }
+        }
+        if (count > 0) setColor(`${Math.round(rSum / count)}, ${Math.round(gSum / count)}, ${Math.round(bSum / count)}`);
+      } catch {}
+    };
+    img.src = src;
+  }, [src]);
+  return color;
+}
+
 function PlaylistCard({ p, onRemove, isMine }: { p: SavedPlaylist; onRemove: (id: string) => void; isMine: boolean }) {
+  const tint = useImageColor(p.image);
   return (
     <div className="group relative">
       <Link href={
@@ -54,9 +93,15 @@ function PlaylistCard({ p, onRemove, isMine }: { p: SavedPlaylist; onRemove: (id
           className="relative overflow-hidden rounded-lg transition-all duration-300 group-hover:shadow-xl"
           style={{
             aspectRatio: "1.6 / 1",
-            background: "linear-gradient(180deg, #1a1a1e 0%, #111114 100%)",
-            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.08), inset 0 -1px 0 rgba(0,0,0,0.3), 0 2px 12px rgba(0,0,0,0.5)",
-            border: "1px solid rgba(255,255,255,0.06)",
+            background: tint
+              ? `linear-gradient(180deg, rgba(${tint}, 0.12) 0%, rgba(${tint}, 0.04) 50%, #111114 100%)`
+              : "linear-gradient(180deg, #1a1a1e 0%, #111114 100%)",
+            boxShadow: tint
+              ? `inset 0 1px 0 rgba(${tint}, 0.15), inset 0 -1px 0 rgba(0,0,0,0.3), 0 2px 12px rgba(0,0,0,0.5)`
+              : "inset 0 1px 0 rgba(255,255,255,0.08), inset 0 -1px 0 rgba(0,0,0,0.3), 0 2px 12px rgba(0,0,0,0.5)",
+            border: tint
+              ? `1px solid rgba(${tint}, 0.12)`
+              : "1px solid rgba(255,255,255,0.06)",
           }}
         >
           {/* Screw holes */}
@@ -180,7 +225,7 @@ function PlaylistCard({ p, onRemove, isMine }: { p: SavedPlaylist; onRemove: (id
           <div className="pointer-events-none absolute inset-0 rounded-lg" style={{ background: "linear-gradient(170deg, rgba(255,255,255,0.04) 0%, transparent 30%, transparent 100%)" }} />
 
           {/* Hover glow */}
-          <div className="pointer-events-none absolute inset-0 rounded-lg opacity-0 transition-opacity duration-300 group-hover:opacity-100" style={{ boxShadow: "inset 0 0 15px rgba(255,255,255,0.03), 0 0 15px rgba(96,165,250,0.06)" }} />
+          <div className="pointer-events-none absolute inset-0 rounded-lg opacity-0 transition-opacity duration-300 group-hover:opacity-100" style={{ boxShadow: tint ? `inset 0 0 15px rgba(${tint}, 0.06), 0 0 15px rgba(${tint}, 0.1)` : "inset 0 0 15px rgba(255,255,255,0.03), 0 0 15px rgba(96,165,250,0.06)" }} />
         </div>
 
         <p className="mt-2.5 truncate text-sm font-medium transition-colors group-hover:text-accent">{p.name}</p>
