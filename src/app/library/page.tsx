@@ -42,6 +42,9 @@ function isOwnPlaylist(p: SavedPlaylist, userId: string): boolean {
 }
 
 function PlaylistCard({ p, onRemove, isMine }: { p: SavedPlaylist; onRemove: (id: string) => void; isMine: boolean }) {
+  const cassetteColor = isMine ? "#2a2a2e" : "#2a2235";
+  const accentColor = isMine ? "var(--accent)" : "#a855f7";
+
   return (
     <div className="group relative">
       <Link href={
@@ -49,46 +52,124 @@ function PlaylistCard({ p, onRemove, isMine }: { p: SavedPlaylist; onRemove: (id
         p.spotifyId && !p.spotifyId.startsWith("local_") ? `/playlist/${p.spotifyId}` :
         `/playlist/${p.id}?source=${p.source || "custom"}`
       }>
-        <div className={`relative aspect-square overflow-hidden rounded-xl bg-surface ring-1 transition-all duration-200 group-hover:shadow-lg ${
-          isMine
-            ? "ring-border group-hover:ring-accent/30 group-hover:shadow-accent/5"
-            : "ring-border group-hover:ring-purple-400/30 group-hover:shadow-purple-400/5"
-        }`}>
-          {p.image ? (
-            <>
-              <img src={p.image} alt="" className="absolute inset-0 h-full w-full object-cover scale-110 blur-2xl saturate-150 opacity-80" />
-              <img
-                src={p.image}
-                alt=""
-                className="relative h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-              />
-            </>
-          ) : (
-            <div className="flex h-full w-full items-center justify-center bg-surface text-muted">
-              <Music className="h-10 w-10 opacity-40" />
+        {/* Cassette tape body */}
+        <div
+          className="relative overflow-hidden rounded-lg transition-all duration-300 group-hover:shadow-xl"
+          style={{
+            aspectRatio: "1.6 / 1",
+            background: `linear-gradient(180deg, ${cassetteColor} 0%, #1a1a1e 100%)`,
+            boxShadow: `inset 0 1px 0 rgba(255,255,255,0.08), inset 0 -1px 0 rgba(0,0,0,0.3), 0 2px 8px rgba(0,0,0,0.4)`,
+          }}
+        >
+          {/* Top screw holes */}
+          <div className="absolute top-[6%] left-[8%] h-[6%] w-[3.5%] rounded-full bg-black/40 ring-1 ring-white/[0.04]" />
+          <div className="absolute top-[6%] right-[8%] h-[6%] w-[3.5%] rounded-full bg-black/40 ring-1 ring-white/[0.04]" />
+
+          {/* Label area — playlist cover art */}
+          <div
+            className="absolute overflow-hidden"
+            style={{
+              top: "12%", left: "8%", right: "8%", height: "52%",
+              borderRadius: "4px",
+              border: "1px solid rgba(255,255,255,0.08)",
+            }}
+          >
+            {p.image ? (
+              <>
+                <img src={p.image} alt="" className="absolute inset-0 h-full w-full object-cover scale-110 blur-xl saturate-150 opacity-60" />
+                <img src={p.image} alt="" className="relative h-full w-full object-cover" />
+              </>
+            ) : (
+              <div className="flex h-full w-full items-center justify-center" style={{ background: `linear-gradient(135deg, ${cassetteColor}, #333)` }}>
+                <Music className="h-8 w-8 opacity-30 text-white" />
+              </div>
+            )}
+            {/* Label text overlay */}
+            <div className="absolute inset-0 flex flex-col justify-end p-2" style={{ background: "linear-gradient(0deg, rgba(0,0,0,0.7) 0%, transparent 60%)" }}>
+              <p className="truncate text-[10px] font-bold text-white leading-tight">{p.name}</p>
+              <p className="truncate text-[8px] text-white/60 leading-tight">
+                {isMine && p.source === "custom" ? "Custom" : p.owner}
+              </p>
             </div>
-          )}
-          {(p.source === "spotify" || p.spotifyId) && (
-            <div className="absolute bottom-2 right-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#1DB954] shadow-md">
-              <svg className="h-3 w-3" viewBox="0 0 24 24" fill="white">
-                <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
-              </svg>
-            </div>
-          )}
-          {(p.source === "youtube" || p.youtubeId) && (
-            <div className="absolute bottom-2 right-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#FF0000] shadow-md">
-              <svg className="h-3 w-3" viewBox="0 0 24 24" fill="white">
-                <path d="M10 15l5.19-3L10 9v6m11.56-7.83c.13.47.22 1.1.28 1.9.07.8.1 1.49.1 2.09L22 12c0 2.19-.16 3.8-.44 4.83-.25.9-.83 1.48-1.73 1.73-.47.13-1.33.22-2.65.28-1.3.07-2.49.1-3.59.1L12 19c-4.19 0-6.8-.16-7.83-.44-.9-.25-1.48-.83-1.73-1.73-.13-.47-.22-1.1-.28-1.9-.07-.8-.1-1.49-.1-2.09L2 12c0-2.19.16-3.8.44-4.83.25-.9.83-1.48 1.73-1.73.47-.13 1.33-.22 2.65-.28 1.3-.07 2.49-.1 3.59-.1L12 5c4.19 0 6.8.16 7.83.44.9.25 1.48.83 1.73 1.73z"/>
-              </svg>
-            </div>
-          )}
-          {!isMine && (
-            <div className="absolute top-2 left-2 flex items-center gap-1 rounded-full bg-purple-500/80 backdrop-blur-sm px-2 py-0.5 text-[10px] font-medium text-white shadow-md">
-              <Users className="h-2.5 w-2.5" />
-              {p.owner}
-            </div>
-          )}
+            {/* Source badge on label */}
+            {(p.source === "spotify" || p.spotifyId) && (
+              <div className="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#1DB954] shadow-sm">
+                <svg className="h-2.5 w-2.5" viewBox="0 0 24 24" fill="white">
+                  <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
+                </svg>
+              </div>
+            )}
+            {(p.source === "youtube" || p.youtubeId) && (
+              <div className="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#FF0000] shadow-sm">
+                <svg className="h-2.5 w-2.5" viewBox="0 0 24 24" fill="white">
+                  <path d="M10 15l5.19-3L10 9v6m11.56-7.83c.13.47.22 1.1.28 1.9.07.8.1 1.49.1 2.09L22 12c0 2.19-.16 3.8-.44 4.83-.25.9-.83 1.48-1.73 1.73-.47.13-1.33.22-2.65.28-1.3.07-2.49.1-3.59.1L12 19c-4.19 0-6.8-.16-7.83-.44-.9-.25-1.48-.83-1.73-1.73-.13-.47-.22-1.1-.28-1.9-.07-.8-.1-1.49-.1-2.09L2 12c0-2.19.16-3.8.44-4.83.25-.9.83-1.48 1.73-1.73.47-.13 1.33-.22 2.65-.28 1.3-.07 2.49-.1 3.59-.1L12 5c4.19 0 6.8.16 7.83.44.9.25 1.48.83 1.73 1.73z"/>
+                </svg>
+              </div>
+            )}
+            {!isMine && (
+              <div className="absolute top-1.5 left-1.5 flex items-center gap-0.5 rounded-full bg-purple-500/80 backdrop-blur-sm px-1.5 py-0.5 text-[8px] font-medium text-white shadow-sm">
+                <Users className="h-2 w-2" />
+                {p.owner}
+              </div>
+            )}
+          </div>
+
+          {/* Tape window — the transparent window showing the reels */}
+          <div
+            className="absolute overflow-hidden"
+            style={{
+              bottom: "10%", left: "15%", right: "15%", height: "24%",
+              borderRadius: "6px 6px 12px 12px",
+              background: "linear-gradient(180deg, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0.8) 100%)",
+              border: "1px solid rgba(255,255,255,0.06)",
+            }}
+          >
+            {/* Left reel */}
+            <div
+              className="absolute rounded-full transition-transform duration-700 group-hover:rotate-90"
+              style={{
+                top: "15%", left: "12%",
+                width: "30%", height: "75%",
+                background: `radial-gradient(circle, #111 25%, ${String(accentColor).replace('var(--accent)', '#60a5fa')} 26%, ${String(accentColor).replace('var(--accent)', '#60a5fa')} 35%, #222 36%, #222 45%, #111 46%)`,
+                boxShadow: "inset 0 0 4px rgba(0,0,0,0.5)",
+              }}
+            />
+            {/* Right reel */}
+            <div
+              className="absolute rounded-full transition-transform duration-700 group-hover:-rotate-90"
+              style={{
+                top: "15%", right: "12%",
+                width: "30%", height: "75%",
+                background: `radial-gradient(circle, #111 25%, ${String(accentColor).replace('var(--accent)', '#60a5fa')} 26%, ${String(accentColor).replace('var(--accent)', '#60a5fa')} 35%, #222 36%, #222 45%, #111 46%)`,
+                boxShadow: "inset 0 0 4px rgba(0,0,0,0.5)",
+              }}
+            />
+            {/* Tape between reels */}
+            <div
+              className="absolute"
+              style={{
+                top: "45%", left: "30%", right: "30%", height: "2px",
+                background: "linear-gradient(90deg, #333, #555, #333)",
+              }}
+            />
+          </div>
+
+          {/* Bottom edge detail — grip lines */}
+          <div className="absolute bottom-[3%] left-1/2 -translate-x-1/2 flex gap-[2px]">
+            {[...Array(5)].map((_, i) => (
+              <div key={i} className="h-[3px] w-[6px] rounded-full bg-white/[0.06]" />
+            ))}
+          </div>
+
+          {/* Hover glow */}
+          <div
+            className="pointer-events-none absolute inset-0 rounded-lg opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+            style={{
+              boxShadow: `inset 0 0 20px ${String(accentColor).replace('var(--accent)', 'rgba(96,165,250,0.15)')}, 0 0 20px ${String(accentColor).replace('var(--accent)', 'rgba(96,165,250,0.1)')}`,
+            }}
+          />
         </div>
+
         <p className="mt-2.5 truncate text-sm font-medium transition-colors group-hover:text-accent">{p.name}</p>
         {isMine && p.source !== "custom" && <p className="truncate text-xs text-muted">{p.owner}</p>}
         {isMine && p.source === "custom" && <p className="truncate text-xs text-muted">Custom playlist</p>}
@@ -367,27 +448,53 @@ export default function LibraryPage() {
               <p className="text-xs mt-1 text-muted-foreground">Save tracks from their pages to see them here</p>
             </div>
           ) : (
-            <div className="space-y-1">
+            <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
               {savedTracks.map((item) => (
-                <div key={item.id} className="group flex items-center gap-3 rounded-lg px-3 py-2.5 transition-all hover:bg-accent/[0.04]">
-                  <Link href={`/track/${item.slug}?track=${encodeURIComponent(item.name)}&artist=${encodeURIComponent(item.artist ?? "")}`} className="flex items-center gap-3 min-w-0 flex-1">
-                    {item.image ? (
-                      <img src={item.image} alt="" className="h-10 w-10 rounded-lg shrink-0 object-cover ring-1 ring-white/[0.06] shadow-md" />
-                    ) : (
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface shrink-0 ring-1 ring-white/[0.06]">
-                        <Music className="h-4 w-4 text-muted" />
+                <div key={item.id} className="group relative">
+                  <Link href={`/track/${item.slug}?track=${encodeURIComponent(item.name)}&artist=${encodeURIComponent(item.artist ?? "")}`}>
+                    {/* Vinyl record */}
+                    <div className="relative mx-auto aspect-square">
+                      <div
+                        className="h-full w-full rounded-full transition-transform duration-700 group-hover:rotate-[30deg]"
+                        style={{
+                          background: `
+                            radial-gradient(circle at center, transparent 36%, #18181b 37%, #18181b 38%, transparent 39%),
+                            radial-gradient(circle at center, transparent 44%, #1f1f23 44.5%, #1f1f23 45%, transparent 45.5%),
+                            radial-gradient(circle at center, transparent 52%, #18181b 52.5%, #18181b 53%, transparent 53.5%),
+                            radial-gradient(circle at center, transparent 60%, #1f1f23 60.5%, #1f1f23 61%, transparent 61.5%),
+                            radial-gradient(circle at center, transparent 68%, #18181b 68.5%, #18181b 69%, transparent 69.5%),
+                            radial-gradient(circle at center, transparent 76%, #1f1f23 76.5%, #1f1f23 77%, transparent 77.5%),
+                            radial-gradient(circle at center, transparent 84%, #18181b 84.5%, #18181b 85%, transparent 85.5%),
+                            radial-gradient(circle at center, transparent 92%, #1f1f23 92.5%, #1f1f23 93%, transparent 93.5%),
+                            radial-gradient(circle, #111113 98%, #09090b 100%)
+                          `,
+                          boxShadow: "0 0 0 1px #1f1f23, 0 4px 16px rgba(0,0,0,0.5)",
+                        }}
+                      >
+                        {/* Center label */}
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <div className="h-[42%] w-[42%] rounded-full overflow-hidden ring-2 ring-[#2a2a2e] shadow-inner">
+                            {item.image ? (
+                              <img src={item.image} alt="" className="h-full w-full object-cover" />
+                            ) : (
+                              <div className="h-full w-full bg-surface flex items-center justify-center">
+                                <Music className="h-6 w-6 text-muted" />
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        {/* Spindle hole */}
+                        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-1.5 w-1.5 rounded-full bg-background ring-1 ring-[#2a2a2e]" />
                       </div>
-                    )}
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium group-hover:text-accent transition-colors">{item.name}</p>
-                      {item.artist && <p className="truncate text-xs text-muted">{item.artist}</p>}
                     </div>
+                    <p className="mt-2.5 truncate text-sm font-medium text-center transition-colors group-hover:text-accent">{item.name}</p>
+                    {item.artist && <p className="truncate text-xs text-muted text-center">{item.artist}</p>}
                   </Link>
                   <button
                     onClick={() => handleRemoveSaved(item)}
-                    className="shrink-0 rounded-full p-1.5 text-muted opacity-0 group-hover:opacity-100 transition-all hover:text-red-400 hover:bg-red-400/10"
+                    className="absolute top-1 right-1 rounded-full bg-black/70 backdrop-blur-sm p-1.5 text-white opacity-0 transition-all group-hover:opacity-100 hover:bg-destructive z-10"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="h-3 w-3" />
                   </button>
                 </div>
               ))}
@@ -434,25 +541,56 @@ export default function LibraryPage() {
               <p className="text-xs mt-1 text-muted-foreground">Save albums from their pages to see them here</p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+            <div className="grid grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
               {savedAlbums.map((item) => (
-                <div key={item.id} className="group relative">
+                <div key={item.id} className="group/sleeve relative">
                   <Link href={`/album/${item.slug}?album=${encodeURIComponent(item.name)}&artist=${encodeURIComponent(item.artist ?? "")}`}>
-                    <div className="relative aspect-square overflow-hidden rounded-xl bg-surface ring-1 ring-border transition-all group-hover:ring-accent/30 group-hover:shadow-lg group-hover:shadow-accent/5">
-                      {item.image ? (
-                        <img src={item.image} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-muted">
-                          <Disc className="h-10 w-10 opacity-40" />
+                    {/* Album sleeve + vinyl combo */}
+                    <div className="relative aspect-square pr-4">
+                      {/* Vinyl disc — behind the sleeve, peeks out right on hover */}
+                      <div
+                        className="absolute top-0 left-3 h-full w-full rounded-full shadow-xl transition-all duration-500 ease-out group-hover/sleeve:left-[40%]"
+                        style={{
+                          background: `
+                            radial-gradient(circle at center, transparent 28%, #1a1a1d 28.5%, transparent 29%, transparent 36%, #1a1a1d 36.5%, transparent 37%,
+                            transparent 48%, #1a1a1d 48.5%, transparent 49%, transparent 62%, #1a1a1d 62.5%, transparent 63%,
+                            transparent 78%, #1a1a1d 78.5%, transparent 79%, transparent 93%, #1a1a1d 93.5%, transparent 94%),
+                            radial-gradient(circle at center, #111113 27%, #0d0d0f 100%)
+                          `,
+                        }}
+                      >
+                        {/* Center label */}
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <div className="h-[38%] w-[38%] rounded-full overflow-hidden ring-2 ring-white/10 shadow-inner">
+                            {item.image ? (
+                              <img src={item.image} alt="" className="h-full w-full object-cover" />
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center bg-surface">
+                                <Music className="h-5 w-5 text-muted" />
+                              </div>
+                            )}
+                          </div>
                         </div>
-                      )}
+                        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-1.5 w-1.5 rounded-full bg-background ring-1 ring-white/20" />
+                      </div>
+
+                      {/* Album sleeve (cover art) — on top */}
+                      <div className="relative h-full w-full rounded-lg overflow-hidden ring-1 ring-border shadow-xl z-10">
+                        {item.image ? (
+                          <img src={item.image} alt="" className="h-full w-full object-cover" />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center bg-surface text-muted">
+                            <Disc className="h-10 w-10 opacity-40" />
+                          </div>
+                        )}
+                      </div>
                     </div>
-                    <p className="mt-2.5 truncate text-sm font-medium transition-colors group-hover:text-accent">{item.name}</p>
+                    <p className="mt-2.5 truncate text-sm font-medium transition-colors group-hover/sleeve:text-accent">{item.name}</p>
                     {item.artist && <p className="truncate text-xs text-muted">{item.artist}</p>}
                   </Link>
                   <button
                     onClick={() => handleRemoveSaved(item)}
-                    className="absolute top-1.5 right-1.5 rounded-full bg-black/70 backdrop-blur-sm p-1.5 text-white opacity-0 transition-all group-hover:opacity-100 hover:bg-destructive"
+                    className="absolute top-1.5 right-5 rounded-full bg-black/70 backdrop-blur-sm p-1.5 text-white opacity-0 transition-all group-hover/sleeve:opacity-100 hover:bg-destructive z-20"
                   >
                     <X className="h-3 w-3" />
                   </button>
