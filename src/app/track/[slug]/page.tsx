@@ -6,7 +6,7 @@ import Link from "next/link";
 import AppShell from "@/components/app-shell";
 import ExternalLinksBar, { buildExternalLinks } from "@/components/external-links";
 import { useImageColors } from "@/lib/use-image-color";
-import { Music, Play, Pause, ExternalLink, Disc3, GitBranch, FileText, ListPlus, Check, Plus, X, Loader2, AlertCircle, ArrowLeft } from "lucide-react";
+import { Music, Play, Pause, ExternalLink, Disc3, GitBranch, FileText, ListPlus, Check, Plus, X, Loader2, ArrowLeft } from "lucide-react";
 import SaveButton from "@/components/save-button";
 import ReportButton from "@/components/report-button";
 
@@ -182,9 +182,6 @@ function TrackContent() {
   const [previewAvailable, setPreviewAvailable] = useState(false);
   const [youtubeVideoId, setYoutubeVideoId] = useState<string | null>(null);
   const [youtubeLoading, setYoutubeLoading] = useState(false);
-  const [showYoutubeCorrect, setShowYoutubeCorrect] = useState(false);
-  const [youtubeCorrectUrl, setYoutubeCorrectUrl] = useState("");
-  const [youtubeSaving, setYoutubeSaving] = useState(false);
   const openPlaylistPicker = async () => {
     setShowPlaylistPicker(true);
     if (customPlaylists.length > 0) return;
@@ -329,33 +326,6 @@ function TrackContent() {
     });
   };
 
-  const handleYoutubeCorrect = async () => {
-    if (!track || !youtubeCorrectUrl.trim()) return;
-    setYoutubeSaving(true);
-    try {
-      const res = await fetch("/api/music/youtube", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ trackId: track.id, videoId: youtubeCorrectUrl.trim() }),
-      });
-      if (res.ok) {
-        const d = await res.json();
-        setYoutubeVideoId(d.videoId);
-        setShowYoutubeCorrect(false);
-        setYoutubeCorrectUrl("");
-        if (ytIsThisTrack && track) {
-          yt.changeVideo(d.videoId, {
-            name: track.name,
-            artistName: track.artist.name,
-            albumName: track.album?.name ?? null,
-            image: track.image ?? track.album?.image ?? null,
-            slug: track.slug,
-          });
-        }
-      }
-    } catch {}
-    setYoutubeSaving(false);
-  };
 
   useEffect(() => {
     if (!track?.previewUrl) { setPreviewAvailable(false); return; }
@@ -649,38 +619,6 @@ function TrackContent() {
                   </div>
                 )}
               </div>
-              <div className="flex items-center gap-4">
-                <button
-                  onClick={() => setShowYoutubeCorrect(!showYoutubeCorrect)}
-                  className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-foreground transition-colors"
-                >
-                  <AlertCircle className="h-3 w-3" />
-                  Wrong track?
-                </button>
-              </div>
-
-              {showYoutubeCorrect && (
-                <div className="rounded-xl bg-surface ring-1 ring-border p-4 space-y-3">
-                  <p className="text-xs text-muted">Paste the correct YouTube or YouTube Music URL:</p>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={youtubeCorrectUrl}
-                      onChange={(e) => setYoutubeCorrectUrl(e.target.value)}
-                      onKeyDown={(e) => { if (e.key === "Enter") handleYoutubeCorrect(); }}
-                      placeholder="https://music.youtube.com/watch?v=..."
-                      className="flex-1 rounded-xl bg-background py-2 px-3 text-sm text-foreground placeholder:text-muted ring-1 ring-border outline-none transition-all focus:ring-accent"
-                    />
-                    <button
-                      onClick={handleYoutubeCorrect}
-                      disabled={!youtubeCorrectUrl.trim() || youtubeSaving}
-                      className="shrink-0 rounded-xl bg-accent px-3 py-2 text-sm font-medium text-white transition-all hover:opacity-90 disabled:opacity-30"
-                    >
-                      {youtubeSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                    </button>
-                  </div>
-                </div>
-              )}
             </div>
           )}
 
