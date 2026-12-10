@@ -92,12 +92,13 @@ start $extensionsUrl
 
 echo.
 echo  ========================================
-echo  Almost done! Complete these steps
-echo  in $($browser.Name):
+echo  Almost done! Complete these steps:
 echo.
-echo   1. Turn on "Developer mode" (top right)
-echo   2. Click "Load unpacked"
-echo   3. Select this folder:
+echo   1. Go to $extensionsUrl
+echo      (should have opened automatically)
+echo   2. Turn on "Developer mode" (top right)
+echo   3. Click "Load unpacked"
+echo   4. Select this folder:
 echo      %INSTALL_DIR%
 echo.
 echo  The folder path has been copied to
