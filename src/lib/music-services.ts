@@ -260,7 +260,7 @@ export async function getSpotifyArtistAlbums(spotifyId: string): Promise<
   type SpotifyAlbumsResponse = { items?: SpotifyAlbumItem[]; next?: string | null; total?: number };
 
   const allItems: SpotifyAlbumItem[] = [];
-  let url: string | null = `/artists/${spotifyId}/albums?include_groups=album%2Csingle%2Ccompilation`;
+  let url: string | null = `/artists/${spotifyId}/albums?include_groups=album%2Csingle%2Ccompilation%2Cappears_on`;
 
   while (url) {
     const data = (await spotifyFetch(url)) as SpotifyAlbumsResponse | null;
@@ -289,7 +289,7 @@ export async function getSpotifyArtistAlbums(spotifyId: string): Promise<
 export async function getSpotifyAlbumTracks(spotifyId: string): Promise<
   { id: string; name: string; url: string; durationMs: number; trackNumber: number; artists: { id: string; name: string; url: string }[] }[]
 > {
-  const data = (await spotifyFetch(`/albums/${spotifyId}/tracks?limit=50`)) as {
+  const data = (await spotifyFetch(`/albums/${spotifyId}/tracks`)) as {
     items?: { id: string; name: string; external_urls: { spotify: string }; duration_ms: number; track_number: number; artists: { id: string; name: string; external_urls: { spotify: string } }[] }[];
   } | null;
   return (data?.items ?? []).map((t) => ({
