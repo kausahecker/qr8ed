@@ -686,10 +686,10 @@ export default function ConnectionsPage() {
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/[0.06]">
                         <div className="grid grid-cols-2 gap-[3px]">
-                          <svg className="h-[14px] w-[14px]" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="#4285F4" strokeWidth="2"/><path d="M12 2a10 10 0 0 1 8.66 5h-7.07" fill="none" stroke="#EA4335" strokeWidth="2"/><path d="M3.34 7h7.07L6.2 14.93" fill="none" stroke="#FBBC05" strokeWidth="2"/><path d="M6.2 14.93 12 22a10 10 0 0 1-8.66-15" fill="none" stroke="#34A853" strokeWidth="2"/><circle cx="12" cy="12" r="4" fill="#4285F4"/></svg>
-                          <svg className="h-[14px] w-[14px]" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" fill="#FB542B"/><path d="M12 2C6.48 2 2 6.48 2 12h10V2z" fill="#FF6640"/></svg>
-                          <svg className="h-[14px] w-[14px]" viewBox="0 0 24 24"><path d="M3 3h18v18H3z" fill="none"/><path d="M20.25 3H3.75A.75.75 0 003 3.75v16.5c0 .414.336.75.75.75h16.5a.75.75 0 00.75-.75V3.75a.75.75 0 00-.75-.75z" fill="#0078D7"/><path d="M10.5 10.5H3V3h7.5v7.5zM21 10.5h-7.5V3H21v7.5zM10.5 21H3v-7.5h7.5V21zM21 21h-7.5v-7.5H21V21z" fill="#fff"/></svg>
-                          <svg className="h-[14px] w-[14px]" viewBox="0 0 24 24"><path d="M12 2L2 22h20L12 2z" fill="none" stroke="#FF1B2D" strokeWidth="2" strokeLinejoin="round"/></svg>
+                          <img src="/icons/chrome.svg" alt="Chrome" className="h-[14px] w-[14px]" />
+                          <img src="/icons/brave.svg" alt="Brave" className="h-[14px] w-[14px]" />
+                          <img src="/icons/edge.svg" alt="Edge" className="h-[14px] w-[14px]" />
+                          <img src="/icons/opera.svg" alt="Opera" className="h-[14px] w-[14px]" />
                         </div>
                       </div>
                       <div>
