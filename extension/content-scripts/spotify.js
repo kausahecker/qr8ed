@@ -19,7 +19,17 @@ function scrapeSpotifyNowPlaying() {
   const playButton = document.querySelector('[data-testid="control-button-playpause"]');
   const isPlaying = playButton?.getAttribute("aria-label")?.toLowerCase().includes("pause");
 
-  return { track, artist, album, isPlaying };
+  const progressBar = document.querySelector('[data-testid="playback-progressbar"]');
+  const positionEl = progressBar?.querySelector('[data-testid="current-time"]') ||
+    document.querySelector('[class*="playback-bar"] [class*="elapsed"]');
+  let position = 0;
+  if (positionEl) {
+    const parts = positionEl.textContent.trim().split(":");
+    if (parts.length === 2) position = parseInt(parts[0]) * 60 + parseInt(parts[1]);
+    else if (parts.length === 3) position = parseInt(parts[0]) * 3600 + parseInt(parts[1]) * 60 + parseInt(parts[2]);
+  }
+
+  return { track, artist, album, isPlaying, position };
 }
 
 function poll() {
@@ -32,6 +42,13 @@ function poll() {
     chrome.runtime.sendMessage({
       type: "NOW_PLAYING",
       data: { track: info.track, artist: info.artist, album: info.album, source: "spotify-web" },
+    });
+  }
+
+  if (info.isPlaying || lastTrack) {
+    chrome.runtime.sendMessage({
+      type: "POSITION_UPDATE",
+      data: { position: info.position, isPlaying: info.isPlaying },
     });
   }
 

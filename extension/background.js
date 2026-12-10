@@ -6,7 +6,14 @@ const MIN_SCROBBLE_MS = 30_000;
 let lastScrobble = { track: "", artist: "", time: 0 };
 let currentTrack = { track: "", artist: "", album: "", started: 0, source: "" };
 
-chrome.runtime.onMessage.addListener((msg, sender) => {
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg.type === "GET_COOKIES") {
+    chrome.cookies.getAll({ domain: "qr8ed.vercel.app" }, (cookies) => {
+      sendResponse(cookies.map((c) => `${c.name}=${c.value}`).join("; "));
+    });
+    return true;
+  }
+
   if (msg.type === "NOW_PLAYING" && msg.data?.track && msg.data?.artist) {
     const { track, artist, album, source } = msg.data;
 
@@ -14,13 +21,35 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
       maybeScrobble(currentTrack);
       currentTrack = { track, artist, album: album || "", started: Date.now(), source };
     }
+
+    broadcastToTabs(msg, sender.tab?.id);
   }
 
   if (msg.type === "PLAYBACK_STOPPED") {
     maybeScrobble(currentTrack);
     currentTrack = { track: "", artist: "", album: "", started: 0, source: "" };
+    broadcastToTabs(msg, sender.tab?.id);
+  }
+
+  if (msg.type === "POSITION_UPDATE") {
+    broadcastToTabs(msg, sender.tab?.id);
   }
 });
+
+function broadcastToTabs(msg, senderTabId) {
+  chrome.tabs.query({}, (tabs) => {
+    for (const tab of tabs) {
+      const url = tab.url || "";
+      if (
+        url.includes("open.spotify.com") ||
+        url.includes("music.youtube.com") ||
+        url.includes("youtube.com")
+      ) {
+        chrome.tabs.sendMessage(tab.id, msg).catch(() => {});
+      }
+    }
+  });
+}
 
 function maybeScrobble(info) {
   if (!info.track || !info.artist || !info.started) return;
