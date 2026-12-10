@@ -84,6 +84,7 @@ export default function NowPlayingSidebar() {
   // Shared SSE for real-time media state from desktop (must be before effects that use it)
   const sseState = useMediaSSE();
   const yt = useYouTubePlayer();
+  const ytActive = yt.active && yt.track;
 
   useEffect(() => {
     const check = () => setIsDesktop(!!window.deviceConnector);
@@ -366,7 +367,6 @@ export default function NowPlayingSidebar() {
   const serverOnly = playing.filter((s) => !desktopKeys.has(`${s.track}|${s.artist}|${s.app ?? ""}`));
   const serverByKey = new Map(playing.map((s) => [`${s.track}|${s.artist}`, s]));
 
-  const ytActive = yt.active && yt.track;
   const allSessions: { track: string; artist: string; album: string | null; image: string | null; app: string | null; device: string | null; source: string | undefined }[] = [];
 
   if (ytActive) {
