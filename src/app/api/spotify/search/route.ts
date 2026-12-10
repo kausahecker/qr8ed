@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
 
   const data = await res.json();
 
-  const tracks = (data.tracks?.items ?? []).map((t: {
+  const tracks = (data.tracks?.items ?? []).filter(Boolean).map((t: {
     id: string;
     name: string;
     duration_ms: number;
@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
     url: t.external_urls?.spotify,
   }));
 
-  const artists = (data.artists?.items ?? []).map((a: {
+  const artists = (data.artists?.items ?? []).filter(Boolean).map((a: {
     id: string;
     name: string;
     images: { url: string }[];
@@ -54,7 +54,7 @@ export async function GET(request: NextRequest) {
     url: a.external_urls?.spotify,
   }));
 
-  const albums = (data.albums?.items ?? []).map((a: {
+  const albums = (data.albums?.items ?? []).filter(Boolean).map((a: {
     id: string;
     name: string;
     images: { url: string }[];
@@ -74,7 +74,7 @@ export async function GET(request: NextRequest) {
     url: a.external_urls?.spotify,
   }));
 
-  const playlists = (data.playlists?.items ?? []).map((p: {
+  const playlists = (data.playlists?.items ?? []).filter(Boolean).map((p: {
     id: string;
     name: string;
     images: { url: string }[];
