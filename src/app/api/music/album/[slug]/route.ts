@@ -16,7 +16,7 @@ import {
 } from "@/lib/music-services";
 
 const trackSelect = {
-  id: true, name: true, slug: true, image: true, durationMs: true, previewUrl: true,
+  id: true, name: true, slug: true, image: true, durationMs: true, previewUrl: true, spotifyId: true,
   artist: { select: { name: true, slug: true } },
   trackArtists: { select: { role: true, artist: { select: { name: true, slug: true } } }, orderBy: { id: "asc" as const } },
 };
@@ -113,11 +113,12 @@ export async function GET(
 
   // --- 3. Populate tracks: Spotify first, then iTunes, then Deezer ---
   // Clear wrong-artist tracks (from bad cross-platform matches)
-  if (album.tracks.length > 0) {
-    const albumArtistLower = album.artist.name.toLowerCase();
+  if (album.tracks.length > 0 && album.spotifyId) {
+    const albumArtistLower = album.artist.name.toLowerCase().trim();
     const wrongTracks = album.tracks.filter((t) => {
-      const trackArtistLower = t.artist.name.toLowerCase();
-      return !trackArtistLower.includes(albumArtistLower) && !albumArtistLower.includes(trackArtistLower);
+      if (t.spotifyId) return false;
+      const trackArtistLower = t.artist.name.toLowerCase().trim();
+      return trackArtistLower !== albumArtistLower;
     });
     if (wrongTracks.length > 0 && wrongTracks.length >= album.tracks.length * 0.5) {
       const wrongIds = wrongTracks.map((t) => t.id);
