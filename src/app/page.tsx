@@ -197,7 +197,9 @@ export default function Home() {
   useEffect(() => {
     fetchActivity();
     const interval = setInterval(fetchActivity, 10000);
-    return () => clearInterval(interval);
+    const onScrobbled = () => fetchActivity();
+    window.addEventListener("qr8ed:scrobbled", onScrobbled);
+    return () => { clearInterval(interval); window.removeEventListener("qr8ed:scrobbled", onScrobbled); };
   }, [fetchActivity]);
 
   // Desktop: poll native audio device; Web: use SSE for real-time track + device updates
