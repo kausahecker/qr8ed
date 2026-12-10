@@ -54,13 +54,18 @@ async function getSpotifyToken(): Promise<string | null> {
   }
 }
 
-async function spotifyFetch(path: string): Promise<unknown | null> {
+async function spotifyFetch(path: string, retries = 2): Promise<unknown | null> {
   const token = await getSpotifyToken();
   if (!token) return null;
   try {
     const res = await fetch(`https://api.spotify.com/v1${path}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
+    if (res.status === 429 && retries > 0) {
+      const retryAfter = parseInt(res.headers.get("Retry-After") || "2", 10);
+      await new Promise((r) => setTimeout(r, retryAfter * 1000));
+      return spotifyFetch(path, retries - 1);
+    }
     if (!res.ok) {
       const body = await res.text().catch(() => "");
       console.error(`[spotifyFetch] ${res.status} ${res.statusText} for ${path.slice(0, 100)} body: ${body.slice(0, 300)}`);
@@ -265,7 +270,7 @@ export async function getSpotifyArtistAlbums(spotifyId: string): Promise<
   type SpotifyAlbumsResponse = { items?: SpotifyAlbumItem[]; next?: string | null; total?: number };
 
   const allItems: SpotifyAlbumItem[] = [];
-  let url: string | null = `/artists/${spotifyId}/albums`;
+  let url: string | null = `/artists/${spotifyId}/albums?include_groups=album%2Csingle%2Ccompilation`;
 
   while (url) {
     const data = (await spotifyFetch(url)) as SpotifyAlbumsResponse | null;
