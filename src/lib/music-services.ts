@@ -928,9 +928,19 @@ export async function searchGeniusArtist(
   if (!data?.hits?.length) return empty;
   const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
   const target = normalize(artistName);
+  // Exact match first
   for (const hit of data.hits) {
     const a = hit.result.primary_artist;
     if (a && normalize(a.name) === target) {
+      return { id: a.id, url: a.url, image: a.image_url ?? null };
+    }
+  }
+  // Close match: target starts with or equals the artist name (avoid "sudan" matching "sudan archives")
+  for (const hit of data.hits) {
+    const a = hit.result.primary_artist;
+    if (!a) continue;
+    const n = normalize(a.name);
+    if (target.startsWith(n) && n.length >= target.length * 0.7) {
       return { id: a.id, url: a.url, image: a.image_url ?? null };
     }
   }
