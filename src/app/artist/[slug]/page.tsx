@@ -39,14 +39,18 @@ function ArtistContent() {
 
   useEffect(() => {
     const artistName = searchParams.get("name");
+    const spotifyId = searchParams.get("spotifyId");
+    const apiUrl = spotifyId ? `/api/music/artist/${slug}?spotifyId=${spotifyId}` : `/api/music/artist/${slug}`;
 
-    fetch(`/api/music/artist/${slug}`)
+    fetch(apiUrl)
       .then(async (r) => {
         if (r.ok) return r.json();
         if (r.status === 404 && artistName) {
-          const resolveRes = await fetch(`/api/music/resolve?${new URLSearchParams({ artist: artistName, type: "artist" })}`);
+          const resolveParams: Record<string, string> = { artist: artistName, type: "artist" };
+          if (spotifyId) resolveParams.spotifyId = spotifyId;
+          const resolveRes = await fetch(`/api/music/resolve?${new URLSearchParams(resolveParams)}`);
           if (resolveRes.ok) {
-            const retryRes = await fetch(`/api/music/artist/${slug}`);
+            const retryRes = await fetch(apiUrl);
             if (retryRes.ok) return retryRes.json();
           }
         }

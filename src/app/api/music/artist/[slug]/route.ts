@@ -38,10 +38,11 @@ export async function GET(
     },
   });
 
+  const { searchParams } = new URL(_request.url);
+  const hintSpotifyId = searchParams.get("spotifyId");
+
   if (!artist) {
     const name = slug.replace(/-/g, " ");
-    const { searchParams } = new URL(_request.url);
-    const hintSpotifyId = searchParams.get("spotifyId");
 
     let sp;
     if (hintSpotifyId) {
@@ -55,6 +56,37 @@ export async function GET(
         where: { slug },
         update: { spotifyId: sp.id, spotifyUrl: sp.url, ...(sp.image ? { image: sp.image } : {}), ...(sp.imageLarge ? { imageLarge: sp.imageLarge } : {}), ...(sp.genres && sp.genres.length > 0 ? { genres: sp.genres } : {}) },
         create: { name, slug, spotifyId: sp.id, spotifyUrl: sp.url, image: sp.image, imageLarge: sp.imageLarge, genres: sp.genres ?? [] },
+      });
+      artist = await prisma.artist.findUnique({
+        where: { slug },
+        include: {
+          albums: { select: albumSelect, orderBy: { releaseDate: "desc" } },
+          _count: { select: { tracks: true } },
+        },
+      });
+    }
+  }
+
+  if (artist && hintSpotifyId && artist.spotifyId !== hintSpotifyId) {
+    const full = await getSpotifyArtist(hintSpotifyId);
+    if (full) {
+      await prisma.album.deleteMany({ where: { artistId: artist.id } }).catch(() => {});
+      await prisma.track.deleteMany({ where: { artistId: artist.id } }).catch(() => {});
+      await prisma.artist.update({
+        where: { id: artist.id },
+        data: {
+          spotifyId: hintSpotifyId,
+          spotifyUrl: full.url,
+          image: full.image,
+          imageLarge: full.imageLarge,
+          genres: full.genres ?? [],
+          deezerIdExt: null,
+          deezerUrl: null,
+          itunesId: null,
+          itunesUrl: null,
+          geniusId: null,
+          geniusUrl: null,
+        },
       });
       artist = await prisma.artist.findUnique({
         where: { slug },
