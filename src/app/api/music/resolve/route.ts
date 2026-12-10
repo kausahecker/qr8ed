@@ -5,6 +5,7 @@ import {
   makeTrackSlug,
   makeArtistSlug,
   makeAlbumSlug,
+  extractPrimaryArtist,
 } from "@/lib/music-services";
 
 export async function GET(request: NextRequest) {
@@ -15,26 +16,30 @@ export async function GET(request: NextRequest) {
   const type = request.nextUrl.searchParams.get("type") ?? "track";
 
   if (type === "artist" && artist) {
-    const slug = makeArtistSlug(artist);
+    const primaryName = extractPrimaryArtist(artist);
+    const wasSplit = primaryName !== artist;
+    const safeSpotifyId = wasSplit ? null : spotifyId;
+    const slug = makeArtistSlug(primaryName);
     let existing = await prisma.artist.findUnique({ where: { slug } });
     if (!existing) {
       existing = await prisma.artist.create({
-        data: { name: artist, slug, ...(spotifyId ? { spotifyId } : {}) },
+        data: { name: primaryName, slug, ...(safeSpotifyId ? { spotifyId: safeSpotifyId } : {}) },
       });
-    } else if (spotifyId && !existing.spotifyId) {
-      await prisma.artist.update({ where: { id: existing.id }, data: { spotifyId } }).catch(() => {});
+    } else if (safeSpotifyId && !existing.spotifyId) {
+      await prisma.artist.update({ where: { id: existing.id }, data: { spotifyId: safeSpotifyId } }).catch(() => {});
     }
     return NextResponse.json({ slug, type: "artist" });
   }
 
   if (type === "album" && album && artist) {
-    const slug = makeAlbumSlug(album, artist);
-    const artistSlug = makeArtistSlug(artist);
+    const albumPrimaryArtist = extractPrimaryArtist(artist);
+    const slug = makeAlbumSlug(album, albumPrimaryArtist);
+    const artistSlug = makeArtistSlug(albumPrimaryArtist);
     let existingAlbum = await prisma.album.findUnique({ where: { slug } });
     if (!existingAlbum) {
       let artistRecord = await prisma.artist.findUnique({ where: { slug: artistSlug } });
       if (!artistRecord) {
-        artistRecord = await prisma.artist.create({ data: { name: artist, slug: artistSlug } });
+        artistRecord = await prisma.artist.create({ data: { name: albumPrimaryArtist, slug: artistSlug } });
       }
       existingAlbum = await prisma.album.create({
         data: { name: album, slug, artistId: artistRecord.id, ...(spotifyId ? { spotifyId } : {}) },
@@ -49,14 +54,15 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "track and artist are required" }, { status: 400 });
   }
 
-  const slug = makeTrackSlug(track, artist);
+  const primaryArtistName = extractPrimaryArtist(artist);
+  const slug = makeTrackSlug(track, primaryArtistName);
   let existingTrack = await prisma.track.findUnique({ where: { slug } });
 
   if (!existingTrack) {
-    const artistSlug = makeArtistSlug(artist);
+    const artistSlug = makeArtistSlug(primaryArtistName);
     let artistRecord = await prisma.artist.findUnique({ where: { slug: artistSlug } });
     if (!artistRecord) {
-      artistRecord = await prisma.artist.create({ data: { name: artist, slug: artistSlug } });
+      artistRecord = await prisma.artist.create({ data: { name: primaryArtistName, slug: artistSlug } });
     }
 
     let albumRecord = null;

@@ -12,6 +12,10 @@ function slugify(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 200);
 }
 
+function primaryArtist(name: string): string {
+  return name.split(/\s*(?:&|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i)[0].trim();
+}
+
 type UserInfo = { id: string; name: string | null; image: string | null };
 type MessageData = { id: string; content: string; createdAt: string; sender: UserInfo; senderId: string };
 type ConversationData = {
@@ -292,7 +296,7 @@ export default function FriendsPage() {
             </Link>
             {" · "}
             <Link
-              href={`/artist/${slugify(act.track.artist)}?name=${encodeURIComponent(act.track.artist)}`}
+              href={`/artist/${slugify(primaryArtist(act.track.artist))}?name=${encodeURIComponent(primaryArtist(act.track.artist))}`}
               className="hover:text-accent transition-colors"
               onClick={(e) => e.stopPropagation()}
             >
@@ -314,7 +318,7 @@ export default function FriendsPage() {
           </Link>
           {" · "}
           <Link
-            href={`/artist/${slugify(act.lastPlayed.artist)}?name=${encodeURIComponent(act.lastPlayed.artist)}`}
+            href={`/artist/${slugify(primaryArtist(act.lastPlayed.artist))}?name=${encodeURIComponent(primaryArtist(act.lastPlayed.artist))}`}
             className="hover:text-accent transition-colors"
             onClick={(e) => e.stopPropagation()}
           >

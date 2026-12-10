@@ -7,15 +7,21 @@ export function slugify(text: string): string {
 }
 
 export function makeTrackSlug(track: string, artist: string): string {
-  return slugify(`${artist}-${track}`);
+  return slugify(`${extractPrimaryArtist(artist)}-${track}`);
 }
 
 export function makeAlbumSlug(album: string, artist: string): string {
-  return slugify(`${artist}-${album}`);
+  return slugify(`${extractPrimaryArtist(artist)}-${album}`);
+}
+
+export function extractPrimaryArtist(name: string): string {
+  return name
+    .split(/\s*(?:&|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i)[0]
+    .trim();
 }
 
 export function makeArtistSlug(artist: string): string {
-  return slugify(artist);
+  return slugify(extractPrimaryArtist(artist));
 }
 
 // --- Spotify (client credentials — no user auth needed) ---
