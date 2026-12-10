@@ -295,13 +295,18 @@ export default function FriendsPage() {
               {act.track.name}
             </Link>
             {" · "}
-            <Link
-              href={`/artist/${slugify(primaryArtist(act.track.artist))}?name=${encodeURIComponent(primaryArtist(act.track.artist))}`}
-              className="hover:text-accent transition-colors"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {act.track.artist}
-            </Link>
+            {act.track.artist.split(/\s*(?:&|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i).filter(Boolean).map((name, i, arr) => (
+              <span key={name.trim()}>
+                {i > 0 && (i === arr.length - 1 ? " & " : ", ")}
+                <Link
+                  href={`/artist/${slugify(name.trim())}?name=${encodeURIComponent(name.trim())}`}
+                  className="hover:text-accent transition-colors"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {name.trim()}
+                </Link>
+              </span>
+            ))}
           </span>
         </span>
       );
@@ -317,13 +322,18 @@ export default function FriendsPage() {
             {act.lastPlayed.name}
           </Link>
           {" · "}
-          <Link
-            href={`/artist/${slugify(primaryArtist(act.lastPlayed.artist))}?name=${encodeURIComponent(primaryArtist(act.lastPlayed.artist))}`}
-            className="hover:text-accent transition-colors"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {act.lastPlayed.artist}
-          </Link>
+          {act.lastPlayed.artist.split(/\s*(?:&|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i).filter(Boolean).map((name, i, arr) => (
+            <span key={name.trim()}>
+              {i > 0 && (i === arr.length - 1 ? " & " : ", ")}
+              <Link
+                href={`/artist/${slugify(name.trim())}?name=${encodeURIComponent(name.trim())}`}
+                className="hover:text-accent transition-colors"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {name.trim()}
+              </Link>
+            </span>
+          ))}
         </span>
       );
     }

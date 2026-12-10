@@ -779,7 +779,14 @@ export default function PlaylistContent() {
                 )}
                 <div className="min-w-0 flex-1">
                   <Link href={`/track/${slugify(`${primaryArtist(track.artists)}-${track.name}`)}?track=${encodeURIComponent(track.name)}&artist=${encodeURIComponent(primaryArtist(track.artists))}${track.album ? `&album=${encodeURIComponent(track.album)}` : ""}`} className="truncate text-sm font-medium group-hover:text-accent transition-colors block">{track.name}</Link>
-                  <Link href={`/artist/${slugify(primaryArtist(track.artists))}?name=${encodeURIComponent(primaryArtist(track.artists))}`} className="truncate text-xs text-muted hover:text-accent transition-colors block">{track.artists}</Link>
+                  <span className="truncate text-xs text-muted block">
+                    {track.artists.split(/\s*(?:&|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i).filter(Boolean).map((name, i, arr) => (
+                      <span key={name.trim()}>
+                        {i > 0 && (i === arr.length - 1 ? " & " : ", ")}
+                        <Link href={`/artist/${slugify(name.trim())}?name=${encodeURIComponent(name.trim())}`} className="hover:text-accent transition-colors">{name.trim()}</Link>
+                      </span>
+                    ))}
+                  </span>
                 </div>
                 {tracks.some((t) => t.album) && (track.album ? (
                   <Link href={`/album/${slugify(`${primaryArtist(track.artists)}-${track.album}`)}?album=${encodeURIComponent(track.album)}&artist=${encodeURIComponent(primaryArtist(track.artists))}`} className="hidden sm:block w-40 truncate text-xs text-muted hover:text-accent transition-colors">{track.album}</Link>

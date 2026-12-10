@@ -33,6 +33,7 @@ type TrackData = {
   geniusUrl: string | null;
   artist: { id: string; name: string; slug: string; image: string | null };
   album: { id: string; name: string; slug: string; image: string | null } | null;
+  trackArtists?: { role: string; artist: { id: string; name: string; slug: string } }[];
 };
 
 type GeniusData = {
@@ -484,9 +485,17 @@ function TrackContent() {
                 {track.name}
               </h1>
               <p className="text-lg text-muted-foreground">
-                <Link href={`/artist/${track.artist.slug}`} className="hover:text-foreground transition-colors underline underline-offset-4 decoration-border hover:decoration-accent">
-                  {track.artist.name}
-                </Link>
+                {(track.trackArtists && track.trackArtists.length > 0
+                  ? track.trackArtists.map((ta) => ta.artist)
+                  : [track.artist]
+                ).map((a, i, arr) => (
+                  <span key={a.slug}>
+                    {i > 0 && (i === arr.length - 1 ? " & " : ", ")}
+                    <Link href={`/artist/${a.slug}`} className="hover:text-foreground transition-colors underline underline-offset-4 decoration-border hover:decoration-accent">
+                      {a.name}
+                    </Link>
+                  </span>
+                ))}
               </p>
               {track.album && (
                 <p className="text-sm text-muted mt-1.5">

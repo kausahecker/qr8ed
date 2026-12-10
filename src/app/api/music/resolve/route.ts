@@ -116,6 +116,28 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    // Create TrackArtist entries for all artists on the track
+    const allArtistNames = artist.split(/\s*(?:&|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i).map((n) => n.trim()).filter(Boolean);
+    await prisma.trackArtist.upsert({
+      where: { trackId_artistId: { trackId: existingTrack.id, artistId: artistRecord.id } },
+      update: {},
+      create: { trackId: existingTrack.id, artistId: artistRecord.id, role: "primary" },
+    }).catch(() => {});
+    for (const name of allArtistNames.slice(1)) {
+      const featSlug = makeArtistSlug(name);
+      let featArtist = await prisma.artist.findUnique({ where: { slug: featSlug } });
+      if (!featArtist) {
+        featArtist = await prisma.artist.create({ data: { name, slug: featSlug } }).catch(() => null) as typeof featArtist;
+      }
+      if (featArtist) {
+        await prisma.trackArtist.upsert({
+          where: { trackId_artistId: { trackId: existingTrack.id, artistId: featArtist.id } },
+          update: {},
+          create: { trackId: existingTrack.id, artistId: featArtist.id, role: "featured" },
+        }).catch(() => {});
+      }
+    }
+
     // Backfill album external IDs
     if (albumRecord) {
       const updateData: Record<string, string> = {};

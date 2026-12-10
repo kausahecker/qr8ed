@@ -342,13 +342,20 @@ export default function Home() {
                   >
                     {activeEntry.track}
                   </EntityLink>
-                  <EntityLink
-                    artist={activeEntry.artist}
-                    type="artist"
-                    className="text-sm text-muted hover:text-accent transition-colors truncate block mt-0.5"
-                  >
-                    {activeEntry.artist}
-                  </EntityLink>
+                  <span className="text-sm text-muted truncate block mt-0.5">
+                    {activeEntry.artist.split(/\s*(?:&|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i).filter(Boolean).map((name, i, arr) => (
+                      <span key={name.trim()}>
+                        {i > 0 && (i === arr.length - 1 ? " & " : ", ")}
+                        <EntityLink
+                          artist={name.trim()}
+                          type="artist"
+                          className="hover:text-accent transition-colors"
+                        >
+                          {name.trim()}
+                        </EntityLink>
+                      </span>
+                    ))}
+                  </span>
                   {activeEntry.album && (
                     <EntityLink
                       artist={activeEntry.artist}
