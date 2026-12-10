@@ -265,6 +265,11 @@ model Message {
   conversationId String
   senderId       String
   content        String
+  entityType     String?
+  entityId       String?
+  entityName     String?
+  entityImage    String?
+  entityArtist   String?
   createdAt      DateTime     @default(now())
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)

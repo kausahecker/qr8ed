@@ -32,7 +32,10 @@ export async function GET() {
       name: conv.isGroup ? conv.name : otherMembers[0]?.name ?? "Unknown",
       image: conv.isGroup ? conv.image : otherMembers[0]?.image ?? null,
       members: otherMembers,
-      lastMessage: lastMessage ? { content: lastMessage.content, senderName: lastMessage.sender.name, createdAt: lastMessage.createdAt, senderId: lastMessage.senderId } : null,
+      lastMessage: lastMessage ? {
+        content: lastMessage.content, senderName: lastMessage.sender.name, createdAt: lastMessage.createdAt, senderId: lastMessage.senderId,
+        entityType: lastMessage.entityType, entityName: lastMessage.entityName,
+      } : null,
       unread,
     };
   });

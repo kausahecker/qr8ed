@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   Search, X, User, Users, Send, ArrowLeft, UserPlus,
   ChevronDown, MessageCircle, Bell, Music, Check, Library,
+  Plus, Smile, Disc3, Mic2,
 } from "lucide-react";
 import AppShell from "@/components/app-shell";
 
@@ -17,13 +18,19 @@ function primaryArtist(name: string): string {
 }
 
 type UserInfo = { id: string; name: string | null; image: string | null };
-type MessageData = { id: string; content: string; createdAt: string; sender: UserInfo; senderId: string };
+type MessageData = {
+  id: string; content: string; createdAt: string; sender: UserInfo; senderId: string;
+  entityType?: string | null; entityId?: string | null; entityName?: string | null;
+  entityImage?: string | null; entityArtist?: string | null;
+};
 type ConversationData = {
   id: string; isGroup: boolean; name: string; image: string | null;
   members: UserInfo[];
-  lastMessage: { content: string; senderName: string | null; createdAt: string; senderId: string } | null;
+  lastMessage: { content: string; senderName: string | null; createdAt: string; senderId: string; entityType?: string | null; entityName?: string | null } | null;
   unread: boolean;
 };
+type EntityAttachment = { type: "track" | "artist" | "album"; id: string; name: string; image?: string; artist?: string };
+type SpotifySearchResult = { id: string; name: string; artist?: string; image?: string; album?: string };
 type TrackInfo = { name: string; artist: string; album?: string; image?: string };
 type FriendActivity = {
   user: UserInfo;
@@ -47,6 +54,13 @@ type FriendEntry = {
   activity: FriendActivity | null;
 };
 
+const EMOJI_CATEGORIES: { label: string; emojis: string[] }[] = [
+  { label: "Smileys", emojis: ["😀","😂","🥹","😍","🤩","😎","🥳","😭","😤","🤔","🫡","🤯","🥺","😈","💀","🤡","👻","🫠"] },
+  { label: "Gestures", emojis: ["👍","👎","👏","🙌","🤝","✌️","🤘","🫶","💪","🫰","👋","🤙","🖤","❤️","🔥","⭐","✨","💯"] },
+  { label: "Music", emojis: ["🎵","🎶","🎤","🎧","🎸","🥁","🎹","🎺","🎻","📀","💿","🔊","🎼","🎷","🪗","🪘","📻","🎙️"] },
+  { label: "Objects", emojis: ["🎉","🎊","💎","🏆","🎯","🚀","💡","📱","💻","🎮","📸","🍕","🍺","☕","🌈","🌟","🎁","💫"] },
+];
+
 export default function FriendsPage() {
   const [friends, setFriends] = useState<UserInfo[]>([]);
   const [pending, setPending] = useState<PendingRequest[]>([]);
@@ -68,19 +82,32 @@ export default function FriendsPage() {
   const [showProfile, setShowProfile] = useState(false);
   const [profilePlaylists, setProfilePlaylists] = useState<FriendPlaylist[]>([]);
   const [profileLoading, setProfileLoading] = useState(false);
+  const [showGroupCreate, setShowGroupCreate] = useState(false);
+  const [groupName, setGroupName] = useState("");
+  const [groupSelected, setGroupSelected] = useState<Set<string>>(new Set());
+  const [creatingGroup, setCreatingGroup] = useState(false);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [showEntitySearch, setShowEntitySearch] = useState(false);
+  const [entityQuery, setEntityQuery] = useState("");
+  const [entityResults, setEntityResults] = useState<{ tracks: SpotifySearchResult[]; artists: SpotifySearchResult[]; albums: SpotifySearchResult[] }>({ tracks: [], artists: [], albums: [] });
+  const [entitySearching, setEntitySearching] = useState(false);
+  const [pendingEntity, setPendingEntity] = useState<EntityAttachment | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const pollRef = useRef<ReturnType<typeof setInterval>>(undefined);
   const activeConvRef = useRef<string | null>(null);
   const searchTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const entitySearchTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
   const requestsRef = useRef<HTMLDivElement>(null);
+  const emojiRef = useRef<HTMLDivElement>(null);
+  const entityRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { activeConvRef.current = activeConv; }, [activeConv]);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
-      if (requestsRef.current && !requestsRef.current.contains(e.target as Node)) {
-        setRequestsOpen(false);
-      }
+      if (requestsRef.current && !requestsRef.current.contains(e.target as Node)) setRequestsOpen(false);
+      if (emojiRef.current && !emojiRef.current.contains(e.target as Node)) setShowEmojiPicker(false);
+      if (entityRef.current && !entityRef.current.contains(e.target as Node)) setShowEntitySearch(false);
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
@@ -192,15 +219,21 @@ export default function FriendsPage() {
 
   async function sendMessage(e: React.FormEvent) {
     e.preventDefault();
-    if (!input.trim() || !activeConv || sending) return;
+    if ((!input.trim() && !pendingEntity) || !activeConv || sending) return;
     setSending(true);
     const content = input.trim();
+    const entity = pendingEntity;
     setInput("");
+    setPendingEntity(null);
+    setShowEmojiPicker(false);
     try {
       const res = await fetch(`/api/chat/${activeConv}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content }),
+        body: JSON.stringify({
+          content,
+          ...(entity && { entityType: entity.type, entityId: entity.id, entityName: entity.name, entityImage: entity.image, entityArtist: entity.artist }),
+        }),
       });
       const d = await res.json();
       if (d.message) {
@@ -213,6 +246,49 @@ export default function FriendsPage() {
       }
     } catch {}
     setSending(false);
+  }
+
+  async function createGroup() {
+    if (!groupName.trim() || groupSelected.size < 1 || creatingGroup) return;
+    setCreatingGroup(true);
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userIds: [...groupSelected], isGroup: true, name: groupName.trim() }),
+      });
+      const d = await res.json();
+      if (d.conversation) {
+        setActiveConv(d.conversation.id);
+        setActiveFriend(null);
+        setShowGroupCreate(false);
+        setGroupName("");
+        setGroupSelected(new Set());
+        loadAll();
+      }
+    } catch {}
+    setCreatingGroup(false);
+  }
+
+  function searchEntities(q: string) {
+    setEntityQuery(q);
+    if (entitySearchTimeout.current) clearTimeout(entitySearchTimeout.current);
+    if (q.trim().length < 2) { setEntityResults({ tracks: [], artists: [], albums: [] }); return; }
+    setEntitySearching(true);
+    entitySearchTimeout.current = setTimeout(() => {
+      fetch(`/api/spotify/search?q=${encodeURIComponent(q.trim())}`)
+        .then((r) => r.json())
+        .then((d) => setEntityResults({ tracks: (d.tracks ?? []).slice(0, 5), artists: (d.artists ?? []).slice(0, 3), albums: (d.albums ?? []).slice(0, 3) }))
+        .catch(() => setEntityResults({ tracks: [], artists: [], albums: [] }))
+        .finally(() => setEntitySearching(false));
+    }, 300);
+  }
+
+  function attachEntity(type: "track" | "artist" | "album", item: SpotifySearchResult) {
+    setPendingEntity({ type, id: item.id, name: item.name, image: item.image, artist: item.artist });
+    setShowEntitySearch(false);
+    setEntityQuery("");
+    setEntityResults({ tracks: [], artists: [], albums: [] });
   }
 
   async function openProfile(friend: UserInfo) {
@@ -340,6 +416,8 @@ export default function FriendsPage() {
     return <span className="text-muted">Not listening</span>;
   }
 
+  const groupConversations = conversations.filter((c) => c.isGroup);
+
   const showSearch = searchQuery.trim().length >= 2;
 
   return (
@@ -364,6 +442,13 @@ export default function FriendsPage() {
                 </button>
               )}
             </div>
+            <button
+              onClick={() => setShowGroupCreate(true)}
+              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground"
+              title="New group chat"
+            >
+              <Plus className="h-5 w-5" />
+            </button>
             {/* Requests dropdown */}
             <div className="relative" ref={requestsRef}>
               <button
@@ -524,6 +609,41 @@ export default function FriendsPage() {
                 </div>
               ) : (
                 <div>
+                  {groupConversations.length > 0 && (
+                    <>
+                      <div className="px-4 pt-3 pb-1">
+                        <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Groups</p>
+                      </div>
+                      {groupConversations.map((gc) => (
+                        <button
+                          key={gc.id}
+                          onClick={() => { setActiveConv(gc.id); setActiveFriend(null); setShowProfile(false); }}
+                          className={`w-full flex items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-hover ${activeConv === gc.id ? "bg-surface-hover" : ""}`}
+                        >
+                          <div className="relative shrink-0">
+                            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-accent/10 ring-1 ring-accent/30 text-accent">
+                              <Users className="h-5 w-5" />
+                            </div>
+                            {gc.unread && <span className="absolute -top-0.5 -right-0.5 h-3 w-3 rounded-full bg-accent border-2 border-background" />}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between">
+                              <p className={`text-sm truncate ${gc.unread ? "font-semibold" : "font-medium"}`}>{gc.name}</p>
+                              {gc.lastMessage && <span className="text-[10px] text-muted-foreground shrink-0 ml-2">{formatTime(gc.lastMessage.createdAt)}</span>}
+                            </div>
+                            <p className="text-xs text-muted-foreground truncate mt-0.5">
+                              {gc.lastMessage ? (
+                                gc.lastMessage.entityType ? `${gc.lastMessage.senderName}: shared a ${gc.lastMessage.entityType}` : `${gc.lastMessage.senderName}: ${gc.lastMessage.content}`
+                              ) : `${gc.members.length} members`}
+                            </p>
+                          </div>
+                        </button>
+                      ))}
+                      <div className="px-4 pt-3 pb-1">
+                        <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Friends</p>
+                      </div>
+                    </>
+                  )}
                   {friendEntries.map((entry) => (
                     <button
                       key={entry.user.id}
@@ -560,7 +680,9 @@ export default function FriendsPage() {
                           )}
                         </div>
                         <p className="text-xs text-muted-foreground truncate mt-0.5">
-                          {getActivityLine(entry.activity)}
+                          {entry.lastMessage?.entityType
+                            ? `Shared a ${entry.lastMessage.entityType}`
+                            : getActivityLine(entry.activity)}
                         </p>
                       </div>
                     </button>
@@ -573,41 +695,60 @@ export default function FriendsPage() {
 
         {/* Right panel — chat area */}
         <div className={`flex-1 flex flex-col ${!activeConv ? "hidden sm:flex" : "flex"}`}>
-          {activeConv && activeFriend ? (
+          {activeConv && (activeFriend || conversations.find((c) => c.id === activeConv)?.isGroup) ? (
             <>
               {/* Chat header */}
               <div className="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0">
                 <button onClick={() => { if (showProfile) { setShowProfile(false); } else { setActiveConv(null); setActiveFriend(null); setShowProfile(false); } }} className="rounded-lg p-1.5 text-muted-foreground hover:text-foreground transition-colors sm:hidden">
                   <ArrowLeft className="h-5 w-5" />
                 </button>
-                <Link
-                  href={`/user/${activeFriend.id}`}
-                  className="flex items-center gap-3 min-w-0 flex-1 text-left hover:opacity-80 transition-opacity"
-                >
-                  {activeFriend.image ? (
-                    <img src={activeFriend.image} alt="" className="h-9 w-9 rounded-full ring-1 ring-border shrink-0" referrerPolicy="no-referrer" />
-                  ) : (
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-surface ring-1 ring-border text-muted shrink-0">
-                      <User className="h-4 w-4" />
-                    </div>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold">{activeFriend.name ?? "Unknown"}</p>
-                    {(() => {
-                      const act = activity.find((a) => a.user.id === activeFriend.id);
-                      if (act?.playing && act.track) {
-                        return (
-                          <p className="text-[11px] text-muted-foreground truncate flex items-center gap-1">
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#1DB954] shrink-0" />
-                            {act.track.name} · {act.track.artist}
-                          </p>
-                        );
-                      }
-                      return null;
-                    })()}
-                  </div>
-                </Link>
-                {!showProfile && (
+                {(() => {
+                  const conv = conversations.find((c) => c.id === activeConv);
+                  if (conv?.isGroup) {
+                    return (
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-accent/10 ring-1 ring-accent/30 text-accent shrink-0">
+                          <Users className="h-4 w-4" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-semibold">{conv.name}</p>
+                          <p className="text-[11px] text-muted-foreground truncate">{conv.members.length + 1} members</p>
+                        </div>
+                      </div>
+                    );
+                  }
+                  if (!activeFriend) return null;
+                  return (
+                    <Link
+                      href={`/user/${activeFriend.id}`}
+                      className="flex items-center gap-3 min-w-0 flex-1 text-left hover:opacity-80 transition-opacity"
+                    >
+                      {activeFriend.image ? (
+                        <img src={activeFriend.image} alt="" className="h-9 w-9 rounded-full ring-1 ring-border shrink-0" referrerPolicy="no-referrer" />
+                      ) : (
+                        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-surface ring-1 ring-border text-muted shrink-0">
+                          <User className="h-4 w-4" />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold">{activeFriend.name ?? "Unknown"}</p>
+                        {(() => {
+                          const act = activity.find((a) => a.user.id === activeFriend.id);
+                          if (act?.playing && act.track) {
+                            return (
+                              <p className="text-[11px] text-muted-foreground truncate flex items-center gap-1">
+                                <span className="h-1.5 w-1.5 rounded-full bg-[#1DB954] shrink-0" />
+                                {act.track.name} · {act.track.artist}
+                              </p>
+                            );
+                          }
+                          return null;
+                        })()}
+                      </div>
+                    </Link>
+                  );
+                })()}
+                {activeFriend && !showProfile && (
                   <Link
                     href={`/user/${activeFriend.id}`}
                     className="rounded-lg p-2 text-muted-foreground hover:text-foreground hover:bg-surface-hover transition-colors shrink-0"
@@ -618,7 +759,7 @@ export default function FriendsPage() {
                 )}
               </div>
 
-              {showProfile ? (
+              {showProfile && activeFriend ? (
                 <div className="flex-1 overflow-y-auto">
                   {/* Profile header */}
                   <div className="flex flex-col items-center pt-8 pb-6 px-4 border-b border-border">
@@ -744,25 +885,161 @@ export default function FriendsPage() {
                   </div>
 
                   {/* Input */}
-                  <form onSubmit={sendMessage} className="shrink-0 border-t border-border px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={input}
-                        onChange={(e) => setInput(e.target.value)}
-                        placeholder="Type a message..."
-                        className="flex-1 rounded-xl ring-1 ring-border bg-surface py-2.5 px-4 text-sm text-foreground placeholder:text-muted outline-none transition-all focus:ring-accent"
-                        autoFocus
-                      />
-                      <button
-                        type="submit"
-                        disabled={!input.trim() || sending}
-                        className="rounded-xl bg-accent p-2.5 text-white transition-opacity hover:opacity-90 disabled:opacity-30"
-                      >
-                        <Send className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </form>
+                  <div className="shrink-0 border-t border-border">
+                    {pendingEntity && (
+                      <div className="px-4 pt-3 pb-1">
+                        <div className="flex items-center gap-3 rounded-xl bg-surface ring-1 ring-border p-2.5">
+                          {pendingEntity.image ? (
+                            <img src={pendingEntity.image} alt="" className="h-10 w-10 rounded-lg ring-1 ring-border shrink-0" />
+                          ) : (
+                            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface-hover ring-1 ring-border text-muted shrink-0">
+                              {pendingEntity.type === "track" ? <Music className="h-4 w-4" /> : pendingEntity.type === "artist" ? <Mic2 className="h-4 w-4" /> : <Disc3 className="h-4 w-4" />}
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-medium truncate">{pendingEntity.name}</p>
+                            {pendingEntity.artist && <p className="text-[10px] text-muted-foreground truncate">{pendingEntity.artist}</p>}
+                            <p className="text-[10px] text-accent capitalize">{pendingEntity.type}</p>
+                          </div>
+                          <button onClick={() => setPendingEntity(null)} className="rounded-lg p-1 text-muted-foreground hover:text-foreground shrink-0">
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    <form onSubmit={sendMessage} className="px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        {/* Entity attachment button */}
+                        <div className="relative" ref={entityRef}>
+                          <button
+                            type="button"
+                            onClick={() => { setShowEntitySearch(!showEntitySearch); setShowEmojiPicker(false); }}
+                            className={`rounded-xl p-2.5 transition-colors ${showEntitySearch ? "bg-accent/10 text-accent" : "text-muted-foreground hover:text-foreground hover:bg-surface-hover"}`}
+                            title="Share music"
+                          >
+                            <Music className="h-4 w-4" />
+                          </button>
+                          {showEntitySearch && (
+                            <div className="absolute bottom-full left-0 mb-2 w-80 rounded-xl ring-1 ring-border bg-surface shadow-xl z-50 overflow-hidden">
+                              <div className="p-3 border-b border-border">
+                                <div className="relative">
+                                  <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted pointer-events-none" />
+                                  <input
+                                    type="text"
+                                    placeholder="Search tracks, artists, albums..."
+                                    value={entityQuery}
+                                    onChange={(e) => searchEntities(e.target.value)}
+                                    className="w-full rounded-lg ring-1 ring-border bg-background py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted outline-none focus:ring-accent"
+                                    autoFocus
+                                  />
+                                </div>
+                              </div>
+                              <div className="max-h-72 overflow-y-auto">
+                                {entitySearching && <div className="flex justify-center py-6"><div className="h-5 w-5 animate-spin rounded-full border-2 border-muted border-t-accent" /></div>}
+                                {!entitySearching && entityQuery.trim().length >= 2 && entityResults.tracks.length === 0 && entityResults.artists.length === 0 && entityResults.albums.length === 0 && (
+                                  <div className="px-3 py-6 text-center text-xs text-muted-foreground">No results</div>
+                                )}
+                                {entityResults.tracks.length > 0 && (
+                                  <>
+                                    <div className="px-3 pt-2 pb-1"><p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Tracks</p></div>
+                                    {entityResults.tracks.map((t) => (
+                                      <button key={t.id} type="button" onClick={() => attachEntity("track", t)} className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-hover transition-colors">
+                                        {t.image ? <img src={t.image} alt="" className="h-9 w-9 rounded-md ring-1 ring-border shrink-0" /> : <div className="h-9 w-9 rounded-md bg-surface-hover ring-1 ring-border flex items-center justify-center text-muted shrink-0"><Music className="h-3.5 w-3.5" /></div>}
+                                        <div className="min-w-0 flex-1">
+                                          <p className="text-xs font-medium truncate">{t.name}</p>
+                                          <p className="text-[10px] text-muted-foreground truncate">{t.artist}</p>
+                                        </div>
+                                      </button>
+                                    ))}
+                                  </>
+                                )}
+                                {entityResults.artists.length > 0 && (
+                                  <>
+                                    <div className="px-3 pt-2 pb-1"><p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Artists</p></div>
+                                    {entityResults.artists.map((a) => (
+                                      <button key={a.id} type="button" onClick={() => attachEntity("artist", a)} className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-hover transition-colors">
+                                        {a.image ? <img src={a.image} alt="" className="h-9 w-9 rounded-full ring-1 ring-border shrink-0" /> : <div className="h-9 w-9 rounded-full bg-surface-hover ring-1 ring-border flex items-center justify-center text-muted shrink-0"><Mic2 className="h-3.5 w-3.5" /></div>}
+                                        <p className="text-xs font-medium truncate">{a.name}</p>
+                                      </button>
+                                    ))}
+                                  </>
+                                )}
+                                {entityResults.albums.length > 0 && (
+                                  <>
+                                    <div className="px-3 pt-2 pb-1"><p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Albums</p></div>
+                                    {entityResults.albums.map((a) => (
+                                      <button key={a.id} type="button" onClick={() => attachEntity("album", a)} className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-hover transition-colors">
+                                        {a.image ? <img src={a.image} alt="" className="h-9 w-9 rounded-md ring-1 ring-border shrink-0" /> : <div className="h-9 w-9 rounded-md bg-surface-hover ring-1 ring-border flex items-center justify-center text-muted shrink-0"><Disc3 className="h-3.5 w-3.5" /></div>}
+                                        <div className="min-w-0 flex-1">
+                                          <p className="text-xs font-medium truncate">{a.name}</p>
+                                          <p className="text-[10px] text-muted-foreground truncate">{a.artist}</p>
+                                        </div>
+                                      </button>
+                                    ))}
+                                  </>
+                                )}
+                                {entityQuery.trim().length < 2 && (
+                                  <div className="px-3 py-6 text-center text-xs text-muted-foreground">Search for music to share</div>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        <input
+                          type="text"
+                          value={input}
+                          onChange={(e) => setInput(e.target.value)}
+                          placeholder={pendingEntity ? "Add a message (optional)..." : "Type a message..."}
+                          className="flex-1 rounded-xl ring-1 ring-border bg-surface py-2.5 px-4 text-sm text-foreground placeholder:text-muted outline-none transition-all focus:ring-accent"
+                          autoFocus
+                        />
+
+                        {/* Emoji picker */}
+                        <div className="relative" ref={emojiRef}>
+                          <button
+                            type="button"
+                            onClick={() => { setShowEmojiPicker(!showEmojiPicker); setShowEntitySearch(false); }}
+                            className={`rounded-xl p-2.5 transition-colors ${showEmojiPicker ? "bg-accent/10 text-accent" : "text-muted-foreground hover:text-foreground hover:bg-surface-hover"}`}
+                            title="Emoji"
+                          >
+                            <Smile className="h-4 w-4" />
+                          </button>
+                          {showEmojiPicker && (
+                            <div className="absolute bottom-full right-0 mb-2 w-72 rounded-xl ring-1 ring-border bg-surface shadow-xl z-50 overflow-hidden">
+                              <div className="max-h-64 overflow-y-auto p-2">
+                                {EMOJI_CATEGORIES.map((cat) => (
+                                  <div key={cat.label}>
+                                    <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-1 pt-2 pb-1">{cat.label}</p>
+                                    <div className="grid grid-cols-9 gap-0.5">
+                                      {cat.emojis.map((emoji) => (
+                                        <button
+                                          key={emoji}
+                                          type="button"
+                                          onClick={() => setInput((prev) => prev + emoji)}
+                                          className="flex h-8 w-8 items-center justify-center rounded-lg text-lg hover:bg-surface-hover transition-colors"
+                                        >
+                                          {emoji}
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={(!input.trim() && !pendingEntity) || sending}
+                          className="rounded-xl bg-accent p-2.5 text-white transition-opacity hover:opacity-90 disabled:opacity-30"
+                        >
+                          <Send className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </form>
+                  </div>
                 </>
               )}
             </>
@@ -777,6 +1054,65 @@ export default function FriendsPage() {
           )}
         </div>
       </div>
+
+      {/* Group creation modal */}
+      {showGroupCreate && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" onClick={() => setShowGroupCreate(false)}>
+          <div className="w-full max-w-md mx-4 rounded-2xl bg-surface ring-1 ring-border shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+              <h2 className="text-sm font-semibold">New Group Chat</h2>
+              <button onClick={() => setShowGroupCreate(false)} className="rounded-lg p-1 text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
+            </div>
+            <div className="px-5 py-4 space-y-4">
+              <div>
+                <label className="text-xs font-medium text-muted-foreground">Group Name</label>
+                <input
+                  type="text"
+                  value={groupName}
+                  onChange={(e) => setGroupName(e.target.value)}
+                  placeholder="Enter group name..."
+                  className="mt-1.5 w-full rounded-xl ring-1 ring-border bg-background py-2.5 px-4 text-sm text-foreground placeholder:text-muted outline-none focus:ring-accent"
+                  autoFocus
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground">Select Friends ({groupSelected.size} selected)</label>
+                <div className="mt-1.5 max-h-52 overflow-y-auto rounded-xl ring-1 ring-border divide-y divide-border">
+                  {friends.length === 0 ? (
+                    <div className="px-4 py-6 text-center text-xs text-muted-foreground">No friends to add</div>
+                  ) : friends.map((f) => (
+                    <button
+                      key={f.id}
+                      onClick={() => setGroupSelected((prev) => { const n = new Set(prev); if (n.has(f.id)) n.delete(f.id); else n.add(f.id); return n; })}
+                      className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-surface-hover ${groupSelected.has(f.id) ? "bg-accent/5" : ""}`}
+                    >
+                      <div className={`flex h-5 w-5 items-center justify-center rounded-md ring-1 shrink-0 transition-colors ${groupSelected.has(f.id) ? "bg-accent ring-accent text-white" : "ring-border"}`}>
+                        {groupSelected.has(f.id) && <Check className="h-3 w-3" />}
+                      </div>
+                      {f.image ? (
+                        <img src={f.image} alt="" className="h-8 w-8 rounded-full ring-1 ring-border shrink-0" referrerPolicy="no-referrer" />
+                      ) : (
+                        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-hover ring-1 ring-border text-muted shrink-0"><User className="h-3.5 w-3.5" /></div>
+                      )}
+                      <p className="text-sm font-medium truncate">{f.name ?? "Unknown"}</p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 px-5 py-4 border-t border-border">
+              <button onClick={() => setShowGroupCreate(false)} className="rounded-xl px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Cancel</button>
+              <button
+                onClick={createGroup}
+                disabled={!groupName.trim() || groupSelected.size < 1 || creatingGroup}
+                className="rounded-xl bg-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-30 transition-opacity"
+              >
+                {creatingGroup ? "Creating..." : "Create Group"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }
@@ -804,7 +1140,25 @@ function MessageBubble({ msg, showSender }: { msg: MessageData; showSender: bool
             </span>
           </div>
         )}
-        <p className="text-sm text-foreground/90 leading-relaxed break-words">{msg.content}</p>
+        {msg.entityType && msg.entityName && (
+          <div className="mb-1.5 max-w-xs">
+            <div className="flex items-center gap-3 rounded-xl bg-surface ring-1 ring-border p-2.5 hover:ring-accent/30 transition-colors cursor-pointer">
+              {msg.entityImage ? (
+                <img src={msg.entityImage} alt="" className={`h-12 w-12 ring-1 ring-border shrink-0 ${msg.entityType === "artist" ? "rounded-full" : "rounded-lg"}`} />
+              ) : (
+                <div className={`flex h-12 w-12 items-center justify-center bg-surface-hover ring-1 ring-border text-muted shrink-0 ${msg.entityType === "artist" ? "rounded-full" : "rounded-lg"}`}>
+                  {msg.entityType === "track" ? <Music className="h-5 w-5" /> : msg.entityType === "artist" ? <Mic2 className="h-5 w-5" /> : <Disc3 className="h-5 w-5" />}
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold truncate">{msg.entityName}</p>
+                {msg.entityArtist && <p className="text-[10px] text-muted-foreground truncate">{msg.entityArtist}</p>}
+                <p className="text-[10px] text-accent capitalize font-medium">{msg.entityType}</p>
+              </div>
+            </div>
+          </div>
+        )}
+        {msg.content && <p className="text-sm text-foreground/90 leading-relaxed break-words">{msg.content}</p>}
       </div>
     </div>
   );

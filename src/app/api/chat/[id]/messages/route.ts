@@ -45,11 +45,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   });
   if (!member) return NextResponse.json({ error: "Not a member" }, { status: 403 });
 
-  const { content } = (await req.json()) as { content: string };
-  if (!content?.trim()) return NextResponse.json({ error: "Empty message" }, { status: 400 });
+  const { content, entityType, entityId, entityName, entityImage, entityArtist } = (await req.json()) as {
+    content: string; entityType?: string; entityId?: string; entityName?: string; entityImage?: string; entityArtist?: string;
+  };
+  if (!content?.trim() && !entityType) return NextResponse.json({ error: "Empty message" }, { status: 400 });
 
   const message = await prisma.message.create({
-    data: { conversationId: id, senderId: session.user.id, content: content.trim() },
+    data: {
+      conversationId: id, senderId: session.user.id, content: (content ?? "").trim(),
+      ...(entityType && { entityType, entityId, entityName, entityImage, entityArtist }),
+    },
     include: { sender: { select: { id: true, name: true, image: true } } },
   });
 
