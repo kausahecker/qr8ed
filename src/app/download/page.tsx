@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Download, Check, ArrowLeft, Monitor } from "lucide-react";
+import { Download, Check, ArrowLeft } from "lucide-react";
 
 const RELEASE_URL = "https://github.com/kausahecker/qr8ed/releases/download/v1.0.0";
 
@@ -13,20 +13,25 @@ const BROWSERS = [
   { id: "opera", name: "Opera", icon: "/icons/opera.svg" },
 ] as const;
 
-const OPERATING_SYSTEMS = [
-  { id: "windows", name: "Windows", icon: "windows", minVersion: "Windows 10+" },
-] as const;
-
 type BrowserId = typeof BROWSERS[number]["id"];
-type OsId = typeof OPERATING_SYSTEMS[number]["id"];
+
+function WindowsIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801" />
+    </svg>
+  );
+}
 
 export default function DownloadPage() {
   const [selectedBrowser, setSelectedBrowser] = useState<BrowserId | null>(null);
-  const [selectedOs, setSelectedOs] = useState<OsId | null>("windows");
+  const [desktopOs, setDesktopOs] = useState<"windows" | null>(null);
+  const [extensionOs, setExtensionOs] = useState<"windows" | null>(null);
 
-  const canDownload = selectedBrowser && selectedOs;
-  const downloadUrl = canDownload
-    ? `/api/download/extension?browser=${selectedBrowser}&os=${selectedOs}`
+  const canDownloadDesktop = !!desktopOs;
+  const canDownloadExtension = !!selectedBrowser && !!extensionOs;
+  const extensionDownloadUrl = canDownloadExtension
+    ? `/api/download/extension?browser=${selectedBrowser}&os=windows`
     : null;
 
   return (
@@ -42,22 +47,44 @@ export default function DownloadPage() {
         {/* Desktop App */}
         <div className="mx-auto max-w-md">
           <div className="rounded-2xl ring-1 ring-border bg-surface p-4">
-            <div className="flex items-center gap-3 mb-3">
-              <Monitor className="h-7 w-7 text-[#0078D4]" />
-              <div className="text-left">
-                <h3 className="text-sm font-semibold">Desktop App</h3>
-                <p className="text-[11px] text-muted-foreground">
-                  Activity tracking, system tray, auto-scrobbling
-                </p>
+            <h3 className="text-sm font-semibold mb-1 text-left">Desktop App</h3>
+            <p className="text-[11px] text-muted-foreground mb-3 text-left">
+              Activity tracking, system tray, auto-scrobbling
+            </p>
+
+            <div className="mb-3">
+              <p className="text-[11px] font-medium text-muted-foreground mb-1.5 text-left">
+                Select operating system
+              </p>
+              <div className="grid grid-cols-4 gap-1.5">
+                <button
+                  onClick={() => setDesktopOs("windows")}
+                  className={`flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-[11px] transition-all ${
+                    desktopOs === "windows"
+                      ? "ring-2 ring-accent bg-accent/10 font-semibold"
+                      : "ring-1 ring-border hover:ring-accent/50"
+                  }`}
+                >
+                  <WindowsIcon className="h-5 w-5 text-[#0078D4]" />
+                  Windows
+                </button>
               </div>
             </div>
-            <a
-              href={`${RELEASE_URL}/qr8ed-device-connector-setup.exe`}
-              className="flex items-center justify-center gap-2 w-full rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-accent/20 transition-all hover:opacity-90 active:scale-[0.98]"
-            >
-              <Download className="h-4 w-4" />
-              Download for Windows
-            </a>
+
+            {canDownloadDesktop ? (
+              <a
+                href={`${RELEASE_URL}/qr8ed-device-connector-setup.exe`}
+                className="flex items-center justify-center gap-2 w-full rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-accent/20 transition-all hover:opacity-90 active:scale-[0.98]"
+              >
+                <Download className="h-4 w-4" />
+                Download for Windows
+              </a>
+            ) : (
+              <div className="flex items-center justify-center gap-2 w-full rounded-xl bg-muted px-5 py-2.5 text-sm font-semibold text-muted-foreground cursor-not-allowed">
+                <Download className="h-4 w-4" />
+                Select OS to download
+              </div>
+            )}
             <p className="mt-1.5 text-[11px] text-muted-foreground">
               v1.0.0 &middot; 78 MB &middot; Windows 10+
             </p>
@@ -84,7 +111,7 @@ export default function DownloadPage() {
             {/* Browser picker */}
             <div className="mb-3">
               <p className="text-[11px] font-medium text-muted-foreground mb-1.5 text-left">
-                Select your browser
+                1. Select your browser
               </p>
               <div className="grid grid-cols-4 gap-1.5">
                 {BROWSERS.map((b) => (
@@ -104,11 +131,30 @@ export default function DownloadPage() {
               </div>
             </div>
 
+            {/* OS picker */}
+            <div className="mb-3">
+              <p className="text-[11px] font-medium text-muted-foreground mb-1.5 text-left">
+                2. Select operating system
+              </p>
+              <div className="grid grid-cols-4 gap-1.5">
+                <button
+                  onClick={() => setExtensionOs("windows")}
+                  className={`flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-[11px] transition-all ${
+                    extensionOs === "windows"
+                      ? "ring-2 ring-accent bg-accent/10 font-semibold"
+                      : "ring-1 ring-border hover:ring-accent/50"
+                  }`}
+                >
+                  <WindowsIcon className="h-5 w-5 text-[#0078D4]" />
+                  Windows
+                </button>
+              </div>
+            </div>
 
             {/* Download button */}
-            {canDownload ? (
+            {canDownloadExtension ? (
               <a
-                href={downloadUrl!}
+                href={extensionDownloadUrl!}
                 className="flex items-center justify-center gap-2 w-full rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-accent/20 transition-all hover:opacity-90 active:scale-[0.98]"
               >
                 <Download className="h-4 w-4" />
@@ -117,7 +163,7 @@ export default function DownloadPage() {
             ) : (
               <div className="flex items-center justify-center gap-2 w-full rounded-xl bg-muted px-5 py-2.5 text-sm font-semibold text-muted-foreground cursor-not-allowed">
                 <Download className="h-4 w-4" />
-                Select a browser to download
+                Select browser &amp; OS to download
               </div>
             )}
             <p className="mt-1.5 text-[11px] text-muted-foreground">
