@@ -62,9 +62,12 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab }: Side
           ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
         `}
       >
-        <div className="px-5 pt-5 pb-2">
-          <span className="text-base font-bold tracking-tight text-foreground">qr8ed</span>
-          <span className="ml-1 text-[10px] font-medium text-accent uppercase tracking-widest">beta</span>
+        <div className="px-5 pt-5 pb-2 flex items-center gap-2.5">
+          <img src="/icon.svg" alt="" className="h-7 w-7 rounded-md" />
+          <div>
+            <span className="text-base font-bold tracking-tight text-foreground">qr8ed</span>
+            <span className="ml-1 text-[10px] font-medium text-accent uppercase tracking-widest">beta</span>
+          </div>
         </div>
 
         <nav className="flex flex-col gap-0.5 px-3 pt-2 flex-1">

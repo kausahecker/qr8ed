@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <!-- Background -->
+  <rect width="512" height="512" rx="96" fill="#0a0a0c"/>
+  <!-- Outer disc -->
+  <circle cx="220" cy="256" r="170" fill="#e11d48"/>
+  <!-- Grooves -->
+  <circle cx="220" cy="256" r="140" fill="none" stroke="#c81040" stroke-width="3" opacity="0.4"/>
+  <circle cx="220" cy="256" r="110" fill="none" stroke="#c81040" stroke-width="2.5" opacity="0.3"/>
+  <circle cx="220" cy="256" r="80" fill="none" stroke="#c81040" stroke-width="2" opacity="0.2"/>
+  <!-- Inner label area -->
+  <circle cx="220" cy="256" r="56" fill="#0a0a0c"/>
+  <!-- Spindle hole -->
+  <circle cx="220" cy="256" r="12" fill="#e11d48" opacity="0.6"/>
+  <!-- Sound wave arcs -->
+  <path d="M330 180 Q370 256 330 332" stroke="white" stroke-width="10" stroke-linecap="round" fill="none" opacity="0.9"/>
+  <path d="M365 148 Q418 256 365 364" stroke="white" stroke-width="10" stroke-linecap="round" fill="none" opacity="0.55"/>
+  <path d="M400 116 Q466 256 400 396" stroke="white" stroke-width="10" stroke-linecap="round" fill="none" opacity="0.28"/>
+</svg>
