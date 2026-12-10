@@ -494,50 +494,78 @@ export async function GET(
 }
 
 async function resolveAlbumFromSlug(slug: string) {
-  const query = slug.replace(/-/g, " ");
+  const words = slug.split("-");
 
-  // searchSpotifyAlbum now has a built-in free-text fallback
+  // Try splitting the slug into artist prefix + album suffix by matching existing artists
+  for (let i = 1; i < words.length; i++) {
+    const candidateArtistSlug = words.slice(0, i).join("-");
+    const candidateAlbumName = words.slice(i).join(" ");
+    const existingArtist = await prisma.artist.findUnique({ where: { slug: candidateArtistSlug } });
+    if (existingArtist) {
+      const sp = await searchSpotifyAlbum(candidateAlbumName, existingArtist.name);
+      if (sp.id) {
+        const spotifyAlbum = await getSpotifyAlbum(sp.id);
+        const realAlbumName = spotifyAlbum?.name ?? candidateAlbumName;
+        await prisma.album.upsert({
+          where: { slug },
+          update: {
+            spotifyId: sp.id, spotifyUrl: sp.url,
+            ...(sp.image ? { image: sp.image } : {}),
+            name: realAlbumName,
+            totalTracks: spotifyAlbum?.totalTracks ?? sp.totalTracks ?? 0,
+          },
+          create: {
+            name: realAlbumName, slug, artistId: existingArtist.id,
+            image: sp.image, releaseDate: sp.releaseDate,
+            totalTracks: spotifyAlbum?.totalTracks ?? sp.totalTracks ?? 0,
+            albumType: sp.albumType ?? undefined,
+            spotifyId: sp.id, spotifyUrl: sp.url,
+          },
+        });
+        return refetchAlbum(slug);
+      }
+      // Even without Spotify match, create the album under the known artist
+      await prisma.album.create({
+        data: { name: candidateAlbumName, slug, artistId: existingArtist.id },
+      }).catch(() => {});
+      return refetchAlbum(slug);
+    }
+  }
+
+  // No known artist prefix found — try structured Spotify search with the full slug as freetext
+  const query = words.join(" ");
   const sp = await searchSpotifyAlbum(query, "");
   if (!sp.id || !sp.artists.length) return null;
 
-  // Use the REAL album name from Spotify, not the slug text
   const spotifyAlbum = await getSpotifyAlbum(sp.id);
   const realAlbumName = spotifyAlbum?.name ?? query;
-
   const primaryArtist = sp.artists[0];
   const artistSlug = makeArtistSlug(primaryArtist.name);
+
+  // Validate: the resulting slug must match what was requested
+  const expectedSlug = makeAlbumSlug(realAlbumName, primaryArtist.name);
+  if (expectedSlug !== slug) return null;
+
   const artist = await prisma.artist.upsert({
     where: { slug: artistSlug },
-    update: {
-      ...(primaryArtist.id ? { spotifyId: primaryArtist.id, spotifyUrl: primaryArtist.url } : {}),
-    },
-    create: {
-      name: primaryArtist.name,
-      slug: artistSlug,
-      spotifyId: primaryArtist.id,
-      spotifyUrl: primaryArtist.url,
-    },
+    update: { ...(primaryArtist.id ? { spotifyId: primaryArtist.id, spotifyUrl: primaryArtist.url } : {}) },
+    create: { name: primaryArtist.name, slug: artistSlug, spotifyId: primaryArtist.id, spotifyUrl: primaryArtist.url },
   });
 
   await prisma.album.upsert({
     where: { slug },
     update: {
-      spotifyId: sp.id,
-      spotifyUrl: sp.url,
+      spotifyId: sp.id, spotifyUrl: sp.url,
       ...(sp.image ? { image: sp.image } : {}),
       name: realAlbumName,
       totalTracks: spotifyAlbum?.totalTracks ?? sp.totalTracks ?? 0,
     },
     create: {
-      name: realAlbumName,
-      slug,
-      artistId: artist.id,
-      image: sp.image,
-      releaseDate: sp.releaseDate,
+      name: realAlbumName, slug, artistId: artist.id,
+      image: sp.image, releaseDate: sp.releaseDate,
       totalTracks: spotifyAlbum?.totalTracks ?? sp.totalTracks ?? 0,
       albumType: sp.albumType ?? undefined,
-      spotifyId: sp.id,
-      spotifyUrl: sp.url,
+      spotifyId: sp.id, spotifyUrl: sp.url,
     },
   });
 
