@@ -447,7 +447,7 @@ function TrackContent() {
         />
       )}
       <div className="relative z-10 flex flex-col items-center px-4 py-10 sm:px-6">
-        <div className="w-full max-w-3xl">
+        <div className="w-full max-w-3xl lg:max-w-4xl">
           <button onClick={() => router.back()} className="mb-6 flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-4 w-4" />
             Back
@@ -824,49 +824,114 @@ function TrackContent() {
                     </h2>
                     <div className="h-px flex-1 bg-border" />
                   </div>
-                  <div
-                    className="rounded-2xl p-6 sm:p-8"
-                    style={{
-                      backgroundColor: "#1a1915",
-                      border: "1px solid #2a2820",
-                    }}
-                  >
-                    {syncedLyrics ? (
-                      <SyncedLyrics
-                        syncedLyrics={syncedLyrics}
-                        plainLyrics={lyrics}
-                        trackName={track!.name}
-                        artistName={track!.artist.name}
-                        annotations={genius?.annotations}
-                        isLive={isLive}
-                        youtubePosition={ytIsThisTrack ? yt.position : undefined}
-                        youtubeIsPlaying={ytIsThisTrack ? yt.playing : undefined}
-                      />
-                    ) : (
-                      <div className="whitespace-pre-wrap font-sans text-sm leading-relaxed" style={{ color: "#d4cfc0" }}>
-                        <AnnotatedLyrics
-                          lyrics={lyrics!}
-                          annotations={genius?.annotations ?? []}
-                        />
+
+                  <div className="flex gap-8 items-start">
+                    {/* Sticky vinyl beside lyrics — desktop only */}
+                    <div className="hidden lg:block shrink-0 sticky top-24">
+                      <div className="flex flex-col items-center gap-4">
+                        {/* Vinyl record */}
+                        <div className="relative">
+                          <div
+                            className={`relative h-40 w-40 rounded-full ${(playing || (ytIsThisTrack && yt.playing)) ? "animate-[spin_8s_linear_infinite]" : ""}`}
+                            style={{
+                              background: `
+                                radial-gradient(circle at center, transparent 36%, #18181b 37%, #18181b 38%, transparent 39%),
+                                radial-gradient(circle at center, transparent 44%, #1f1f23 44.5%, #1f1f23 45%, transparent 45.5%),
+                                radial-gradient(circle at center, transparent 52%, #18181b 52.5%, #18181b 53%, transparent 53.5%),
+                                radial-gradient(circle at center, transparent 60%, #1f1f23 60.5%, #1f1f23 61%, transparent 61.5%),
+                                radial-gradient(circle at center, transparent 68%, #18181b 68.5%, #18181b 69%, transparent 69.5%),
+                                radial-gradient(circle at center, transparent 76%, #1f1f23 76.5%, #1f1f23 77%, transparent 77.5%),
+                                radial-gradient(circle at center, transparent 84%, #18181b 84.5%, #18181b 85%, transparent 85.5%),
+                                radial-gradient(circle at center, transparent 92%, #1f1f23 92.5%, #1f1f23 93%, transparent 93.5%),
+                                radial-gradient(circle, #111113 98%, #09090b 100%)
+                              `,
+                              boxShadow: "0 0 0 1px #1f1f23, 0 4px 20px rgba(0,0,0,0.4)",
+                            }}
+                          >
+                            <div className="absolute inset-0 flex items-center justify-center">
+                              <div className="h-[42%] w-[42%] rounded-full overflow-hidden ring-2 ring-[#2a2a2e] shadow-inner">
+                                {displayImage ? (
+                                  <img src={displayImage} alt="" className="h-full w-full object-cover" />
+                                ) : (
+                                  <div className="h-full w-full bg-surface flex items-center justify-center">
+                                    <Music className="h-5 w-5 text-muted" />
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-1.5 w-1.5 rounded-full bg-background ring-1 ring-[#2a2a2e]" />
+                          </div>
+
+                          {/* Tonearm */}
+                          <div
+                            className="absolute -top-3 -right-2 w-16 h-16 pointer-events-none transition-transform duration-700"
+                            style={{ transformOrigin: "top right", transform: (playing || (ytIsThisTrack && yt.playing)) ? "rotate(22deg)" : "rotate(0deg)" }}
+                          >
+                            <svg viewBox="0 0 64 64" className="w-full h-full" fill="none">
+                              <circle cx="58" cy="6" r="5" fill="#2a2a2e" stroke="#3a3a3e" strokeWidth="1" />
+                              <circle cx="58" cy="6" r="2" fill="#444" />
+                              <line x1="56" y1="10" x2="12" y2="52" stroke="#3a3a3e" strokeWidth="2" strokeLinecap="round" />
+                              <line x1="12" y1="52" x2="6" y2="58" stroke="#555" strokeWidth="1.5" strokeLinecap="round" />
+                              <circle cx="5" cy="59" r="2" fill="#555" stroke="#666" strokeWidth="0.5" />
+                            </svg>
+                          </div>
+                        </div>
+
+                        {/* Track info mini */}
+                        <div className="text-center max-w-[160px]">
+                          <p className="text-xs font-semibold text-foreground truncate">{track.name}</p>
+                          <p className="text-[10px] text-muted truncate">{track.artist.name}</p>
+                        </div>
                       </div>
-                    )}
-                    <div className="flex items-center gap-2 mt-4">
-                      {track?.geniusUrl && (
-                        <p className="text-xs" style={{ color: "#6b6355" }}>
-                          Lyrics via{" "}
-                          <a href={track.geniusUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:opacity-80" style={{ color: "#b8a67e" }}>
-                            Genius
-                          </a>
-                        </p>
-                      )}
-                      {syncedLyrics && (
-                        <p className="text-xs" style={{ color: "#6b6355" }}>
-                          {track?.geniusUrl ? "· " : ""}Synced by{" "}
-                          <a href="https://lrclib.net" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:opacity-80" style={{ color: "#b8a67e" }}>
-                            LRCLIB
-                          </a>
-                        </p>
-                      )}
+                    </div>
+
+                    {/* Lyrics content */}
+                    <div className="flex-1 min-w-0">
+                      <div
+                        className="rounded-2xl p-6 sm:p-8"
+                        style={{
+                          backgroundColor: "#1a1915",
+                          border: "1px solid #2a2820",
+                        }}
+                      >
+                        {syncedLyrics ? (
+                          <SyncedLyrics
+                            syncedLyrics={syncedLyrics}
+                            plainLyrics={lyrics}
+                            trackName={track!.name}
+                            artistName={track!.artist.name}
+                            annotations={genius?.annotations}
+                            isLive={isLive}
+                            youtubePosition={ytIsThisTrack ? yt.position : undefined}
+                            youtubeIsPlaying={ytIsThisTrack ? yt.playing : undefined}
+                          />
+                        ) : (
+                          <div className="whitespace-pre-wrap font-sans text-sm leading-relaxed" style={{ color: "#d4cfc0" }}>
+                            <AnnotatedLyrics
+                              lyrics={lyrics!}
+                              annotations={genius?.annotations ?? []}
+                            />
+                          </div>
+                        )}
+                        <div className="flex items-center gap-2 mt-4">
+                          {track?.geniusUrl && (
+                            <p className="text-xs" style={{ color: "#6b6355" }}>
+                              Lyrics via{" "}
+                              <a href={track.geniusUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:opacity-80" style={{ color: "#b8a67e" }}>
+                                Genius
+                              </a>
+                            </p>
+                          )}
+                          {syncedLyrics && (
+                            <p className="text-xs" style={{ color: "#6b6355" }}>
+                              {track?.geniusUrl ? "· " : ""}Synced by{" "}
+                              <a href="https://lrclib.net" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:opacity-80" style={{ color: "#b8a67e" }}>
+                                LRCLIB
+                              </a>
+                            </p>
+                          )}
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
