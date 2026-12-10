@@ -450,3 +450,20 @@ export async function GET(
 
   return NextResponse.json({ artist });
 }
+
+export async function DELETE(
+  _request: Request,
+  { params }: { params: Promise<{ slug: string }> }
+) {
+  const { slug } = await params;
+  const artist = await prisma.artist.findUnique({ where: { slug }, select: { id: true } });
+  if (!artist) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const trackIds = (await prisma.track.findMany({ where: { artistId: artist.id }, select: { id: true } })).map(t => t.id);
+  if (trackIds.length > 0) {
+    await prisma.trackArtist.deleteMany({ where: { trackId: { in: trackIds } } }).catch(() => {});
+  }
+  await prisma.track.deleteMany({ where: { artistId: artist.id } }).catch(() => {});
+  await prisma.album.deleteMany({ where: { artistId: artist.id } }).catch(() => {});
+  await prisma.artist.delete({ where: { id: artist.id } });
+  return NextResponse.json({ deleted: true });
+}
