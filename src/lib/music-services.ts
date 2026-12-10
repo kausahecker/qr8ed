@@ -431,6 +431,23 @@ export async function searchItunes(
   }
 }
 
+export async function searchItunesArtist(
+  artistName: string
+): Promise<{ id: number | null; url: string | null }> {
+  try {
+    const params = new URLSearchParams({ term: artistName, media: "music", entity: "musicArtist", limit: "5" });
+    const res = await fetch(`https://itunes.apple.com/search?${params}`);
+    if (!res.ok) return { id: null, url: null };
+    const data = (await res.json()) as { results: { artistId?: number; artistName?: string; artistLinkUrl?: string }[] };
+    const lower = artistName.toLowerCase().trim();
+    const exact = data.results?.find((r) => r.artistName?.toLowerCase().trim() === lower);
+    if (exact) return { id: exact.artistId ?? null, url: exact.artistLinkUrl ?? null };
+    return { id: null, url: null };
+  } catch {
+    return { id: null, url: null };
+  }
+}
+
 export async function searchItunesAlbum(
   albumName: string,
   artistName: string

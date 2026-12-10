@@ -16,6 +16,7 @@ import {
   searchGeniusArtist,
   getGeniusArtistAlbums,
   getGeniusArtistSongs,
+  searchItunesArtist,
   makeTrackSlug,
   makeAlbumSlug,
 } from "@/lib/music-services";
@@ -155,6 +156,15 @@ export async function GET(
     if (ga.id) {
       await prisma.artist.update({ where: { id: artist.id }, data: { geniusId: String(ga.id), geniusUrl: ga.url } }).catch(() => {});
       Object.assign(artist, { geniusId: String(ga.id), geniusUrl: ga.url });
+    }
+  }
+
+  // --- 2c. Backfill iTunes artist link ---
+  if (!artist.itunesId) {
+    const ia = await searchItunesArtist(artist.name);
+    if (ia.id) {
+      await prisma.artist.update({ where: { id: artist.id }, data: { itunesId: String(ia.id), itunesUrl: ia.url } }).catch(() => {});
+      Object.assign(artist, { itunesId: String(ia.id), itunesUrl: ia.url });
     }
   }
 
