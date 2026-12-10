@@ -4,9 +4,103 @@ import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import AppShell from "@/components/app-shell";
-import { Shield, Flag, CheckCircle, XCircle, Clock, ChevronDown, Loader2, Trash2, MessageSquare, ExternalLink, Filter } from "lucide-react";
+import { Shield, Flag, CheckCircle, XCircle, Clock, ChevronDown, Loader2, Trash2, MessageSquare, ExternalLink, Filter, Wrench, Terminal } from "lucide-react";
 
 const ADMIN_EMAIL = "kaushikpr23@gmail.com";
+
+type Tool = {
+  name: string;
+  cli: string;
+  description: string;
+  dashboard: string | null;
+  category: "hosting" | "devtool" | "service" | "ai";
+};
+
+const TOOLS: Tool[] = [
+  { name: "Vercel", cli: "npx vercel", description: "Primary hosting & deployments", dashboard: "https://vercel.com/dashboard", category: "hosting" },
+  { name: "Fly.io", cli: "fly", description: "Fallback hosting (Docker)", dashboard: "https://fly.io/dashboard", category: "hosting" },
+  { name: "Netlify", cli: "npx netlify", description: "Alt hosting (not compatible w/ Next 16)", dashboard: "https://app.netlify.com", category: "hosting" },
+  { name: "GitHub", cli: "gh", description: "Source control & repository", dashboard: "https://github.com/kausahecker/qr8ed", category: "service" },
+  { name: "Git", cli: "git", description: "Version control", dashboard: null, category: "devtool" },
+  { name: "npm", cli: "npm", description: "Package manager", dashboard: "https://www.npmjs.com", category: "devtool" },
+  { name: "Next.js", cli: "npx next", description: "React framework (v16.5 + Turbopack)", dashboard: null, category: "devtool" },
+  { name: "Prisma", cli: "npx prisma", description: "ORM & database migrations", dashboard: null, category: "devtool" },
+  { name: "Supabase", cli: "npx supabase", description: "PostgreSQL database", dashboard: "https://supabase.com/dashboard", category: "service" },
+  { name: "Google Cloud", cli: "gcloud", description: "OAuth, YouTube API keys", dashboard: "https://console.cloud.google.com", category: "service" },
+  { name: "Claude Code", cli: "claude", description: "AI coding assistant", dashboard: null, category: "ai" },
+];
+
+const CATEGORY_LABELS: Record<string, string> = {
+  hosting: "Hosting & Deployment",
+  service: "Services & APIs",
+  devtool: "Dev Tools",
+  ai: "AI",
+};
+
+const CATEGORY_ORDER = ["hosting", "service", "devtool", "ai"];
+
+function Toolbox() {
+  return (
+    <div className="mt-12 pt-8 border-t border-border/40">
+      <div className="flex items-center gap-3 mb-6">
+        <div className="h-10 w-10 rounded-xl bg-accent/10 flex items-center justify-center ring-1 ring-accent/20">
+          <Wrench className="h-5 w-5 text-accent" />
+        </div>
+        <div>
+          <h2 className="text-xl font-bold tracking-tight">Toolbox</h2>
+          <p className="text-xs text-muted">CLI tools &amp; dashboards used to build this project</p>
+        </div>
+      </div>
+
+      <div className="space-y-6">
+        {CATEGORY_ORDER.map((cat) => {
+          const items = TOOLS.filter((t) => t.category === cat);
+          if (items.length === 0) return null;
+          return (
+            <div key={cat}>
+              <h3 className="text-[10px] font-semibold uppercase tracking-widest text-muted mb-2 flex items-center gap-2">
+                <span className="h-1 w-1 rounded-full bg-accent" />
+                {CATEGORY_LABELS[cat]}
+              </h3>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {items.map((tool) => (
+                  <div
+                    key={tool.name}
+                    className="flex items-center gap-3 rounded-xl bg-surface ring-1 ring-border p-3 hover:bg-white/[0.02] transition-colors"
+                  >
+                    <div className="h-9 w-9 rounded-lg bg-background flex items-center justify-center ring-1 ring-border shrink-0">
+                      <Terminal className="h-4 w-4 text-muted" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-medium truncate">{tool.name}</p>
+                        <code className="text-[10px] text-muted bg-background px-1.5 py-0.5 rounded font-mono ring-1 ring-border shrink-0">
+                          {tool.cli}
+                        </code>
+                      </div>
+                      <p className="text-[11px] text-muted truncate">{tool.description}</p>
+                    </div>
+                    {tool.dashboard && (
+                      <a
+                        href={tool.dashboard}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="shrink-0 rounded-lg p-1.5 text-muted hover:text-accent hover:bg-accent/10 transition-colors"
+                        title="Open dashboard"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 type Report = {
   id: string;
@@ -349,6 +443,8 @@ export default function DevPage() {
             ))}
           </div>
         )}
+
+        <Toolbox />
       </div>
     </AppShell>
   );
