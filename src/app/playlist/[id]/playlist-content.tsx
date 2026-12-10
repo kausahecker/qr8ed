@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Menu, ChevronLeft, Music, Clock, Plus, X, Check, Camera, Disc, LogOut, Trash2, BookmarkPlus, Bookmark, Search, Globe, Lock, Play, Pause } from "lucide-react";
+import { toast } from "sonner";
 import Sidebar from "@/components/sidebar";
 import { useImageColors } from "@/lib/use-image-color";
 import { useYouTubePlayer, type QueueItem } from "@/lib/youtube-player-context";
@@ -135,7 +136,7 @@ export default function PlaylistContent() {
   const playTrackYt = (track: Track, trackIndex: number) => {
     const key = `${track.name}|${primaryArtist(track.artists)}`;
     const videoId = ytVideoIds.get(key);
-    if (!videoId) return;
+    if (!videoId) { toast("Song currently unavailable"); return; }
     const items: QueueItem[] = tracks
       .map((t) => {
         const k = `${t.name}|${primaryArtist(t.artists)}`;
@@ -176,11 +177,9 @@ export default function PlaylistContent() {
         };
       })
       .filter((x): x is QueueItem => x !== null);
-    if (items.length === 0) return;
+    if (items.length === 0) { toast("Songs currently unavailable"); return; }
     yt.playQueue(items, 0);
   };
-
-  const hasAnyYtVideo = ytVideoIds.size > 0;
 
   const [editingName, setEditingName] = useState(false);
   const [editingDesc, setEditingDesc] = useState(false);
@@ -576,8 +575,7 @@ export default function PlaylistContent() {
                             <Music className="h-6 w-6 text-white/40" />
                           </div>
                         )}
-                        {hasAnyYtVideo ? (
-                          <button
+                        <button
                             onClick={(e) => { e.preventDefault(); e.stopPropagation(); playAllYt(); }}
                             className="absolute inset-0 z-20 flex items-center justify-center rounded bg-black/40 opacity-0 group-hover/img:opacity-100 transition-opacity cursor-pointer"
                           >
@@ -585,7 +583,7 @@ export default function PlaylistContent() {
                               <Play className="h-4 w-4 ml-0.5 text-white" fill="white" />
                             </div>
                           </button>
-                        ) : isCustomResolved ? (
+                        {isCustomResolved ? (
                           <button
                             onClick={(e) => { e.preventDefault(); imageInputRef.current?.click(); }}
                             className="absolute inset-0 z-20 flex items-center justify-center rounded bg-black/60 opacity-0 group-hover/img:opacity-100 transition-opacity cursor-pointer backdrop-blur-sm"
@@ -977,8 +975,7 @@ export default function PlaylistContent() {
                       <Music className="h-4 w-4 text-muted" />
                     </div>
                   )}
-                  {ytVid && (
-                    <button
+                  <button
                       onClick={() => {
                         if (ytIsThis) { yt.playing ? yt.pause() : yt.resume(); }
                         else { playTrackYt(track, originalIndex); }
@@ -995,7 +992,6 @@ export default function PlaylistContent() {
                         )}
                       </div>
                     </button>
-                  )}
                 </div>
                 <div className="min-w-0 flex-1">
                   <Link href={`/track/${slugify(`${primaryArtist(track.artists)}-${track.name}`)}?track=${encodeURIComponent(track.name)}&artist=${encodeURIComponent(primaryArtist(track.artists))}${track.album ? `&album=${encodeURIComponent(track.album)}` : ""}`} className="truncate text-sm font-medium group-hover:text-accent transition-colors block">{track.name}</Link>

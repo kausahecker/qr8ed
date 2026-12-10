@@ -7,6 +7,7 @@ import AppShell from "@/components/app-shell";
 import ExternalLinksBar, { buildExternalLinks } from "@/components/external-links";
 import { useImageColors } from "@/lib/use-image-color";
 import { Music, Play, Pause, ExternalLink, Disc3, GitBranch, FileText, ListPlus, Check, Plus, X, Loader2, ArrowLeft } from "lucide-react";
+import { toast } from "sonner";
 import SaveButton from "@/components/save-button";
 import ReportButton from "@/components/report-button";
 
@@ -316,7 +317,8 @@ function TrackContent() {
   }, [track?.id]);
 
   const startYoutubePlayback = () => {
-    if (!youtubeVideoId || !track) return;
+    if (!youtubeVideoId) { toast("Song currently unavailable"); return; }
+    if (!track) return;
     yt.play(youtubeVideoId, {
       name: track.name,
       artistName: track.artist.name,
@@ -459,13 +461,12 @@ function TrackContent() {
               </div>
 
               {/* Play/Pause overlay — YouTube primary, Spotify preview fallback */}
-              {(youtubeVideoId || previewAvailable) && (
-                <button
+              <button
                   onClick={() => {
-                    if (youtubeVideoId) {
-                      if (ytIsThisTrack) { yt.playing ? yt.pause() : yt.resume(); }
-                      else { startYoutubePlayback(); }
-                    } else { togglePreview(); }
+                    if (ytIsThisTrack) { yt.playing ? yt.pause() : yt.resume(); }
+                    else if (youtubeVideoId) { startYoutubePlayback(); }
+                    else if (previewAvailable) { togglePreview(); }
+                    else { toast("Song currently unavailable"); }
                   }}
                   className="absolute inset-0 flex items-center justify-center rounded-full bg-black/0 hover:bg-black/30 transition-colors group"
                 >
@@ -477,7 +478,6 @@ function TrackContent() {
                     )}
                   </div>
                 </button>
-              )}
             </div>
 
             {/* Track info — record sleeve style */}
@@ -513,11 +513,12 @@ function TrackContent() {
               )}
 
               {/* Play button (mobile / no-hover fallback) */}
-              {(youtubeVideoId || previewAvailable) && !ytIsThisTrack && (
+              {!ytIsThisTrack && (
                 <button
                   onClick={() => {
                     if (youtubeVideoId) { startYoutubePlayback(); }
-                    else { togglePreview(); }
+                    else if (previewAvailable) { togglePreview(); }
+                    else { toast("Song currently unavailable"); }
                   }}
                   className={`mt-5 sm:hidden inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium text-white shadow-md ${youtubeVideoId ? "bg-red-500 hover:bg-red-600" : "bg-accent hover:bg-accent-hover"}`}
                 >

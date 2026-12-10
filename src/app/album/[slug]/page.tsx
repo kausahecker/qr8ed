@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Disc, Music, Play, Pause, ArrowLeft } from "lucide-react";
+import { toast } from "sonner";
 import SaveButton from "@/components/save-button";
 import ReportButton from "@/components/report-button";
 import AppShell from "@/components/app-shell";
@@ -144,7 +145,11 @@ function AlbumContent() {
 
   const playTrackYt = (trackData: AlbumData["tracks"][0]) => {
     const videoId = ytVideoIds.get(trackData.id);
-    if (!videoId || !album) return;
+    if (!videoId) {
+      toast("Song currently unavailable");
+      return;
+    }
+    if (!album) return;
     audio?.pause();
     setPlayingTrack(null);
     yt.play(videoId, {
@@ -174,14 +179,15 @@ function AlbumContent() {
         };
       })
       .filter((x): x is QueueItem => x !== null);
-    if (items.length === 0) return;
+    if (items.length === 0) {
+      toast("Songs currently unavailable");
+      return;
+    }
     audio?.pause();
     setPlayingTrack(null);
     const adjustedIndex = Math.min(startIndex, items.length - 1);
     yt.playQueue(items, adjustedIndex);
   };
-
-  const hasAnyYtVideo = ytVideoIds.size > 0;
 
   useEffect(() => {
     if (!album) return;
@@ -267,7 +273,7 @@ function AlbumContent() {
           </button>
           {/* Header: Vinyl + Info */}
           <div className="flex flex-col sm:flex-row gap-4 items-center sm:items-start mb-12 group/sleeve">
-            <AlbumSleeve image={album.image} spinning={!!playingTrack || (yt.active && yt.playing && album.tracks.some((t) => yt.track?.slug === t.slug))} onPlay={hasAnyYtVideo ? () => playAllYt(0) : undefined} />
+            <AlbumSleeve image={album.image} spinning={!!playingTrack || (yt.active && yt.playing && album.tracks.some((t) => yt.track?.slug === t.slug))} onPlay={() => playAllYt(0)} />
 
             <div className="flex-1 text-center sm:text-left sm:pt-4 transition-all duration-500 ease-out sm:group-hover/sleeve:pl-12">
               <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-2">{album.name}</h1>
@@ -350,6 +356,7 @@ function AlbumContent() {
                     ytIsThisTrack={ytIsThis}
                     onPlayYt={() => {
                       if (ytIsThis) { yt.playing ? yt.pause() : yt.resume(); }
+                      else if (!vid) { toast("Song currently unavailable"); }
                       else { playAllYt(i); }
                     }}
                   />
@@ -382,6 +389,7 @@ function AlbumContent() {
                         ytIsThisTrack={ytIsThis}
                         onPlayYt={() => {
                           if (ytIsThis) { yt.playing ? yt.pause() : yt.resume(); }
+                          else if (!vid) { toast("Song currently unavailable"); }
                           else { playAllYt(globalIdx); }
                         }}
                       />
@@ -426,7 +434,6 @@ function TrackRow({ track, index, albumImage, albumArtist, playing, progress, ha
   const featured = track.trackArtists.filter((ta) => ta.role === "featured").map((ta) => ta.artist);
   const primaryArtists = track.trackArtists.filter((ta) => ta.role === "primary").map((ta) => ta.artist);
   const displayPrimary = primaryArtists.length > 0 ? primaryArtists : [track.artist ?? albumArtist];
-  const hasPlayback = !!ytVideoId || hasValidPreview;
   const isActive = ytIsThisTrack || playing;
   const circumference = 2 * Math.PI * 16;
   const strokeOffset = circumference - progress * circumference;
@@ -445,10 +452,9 @@ function TrackRow({ track, index, albumImage, albumArtist, playing, progress, ha
           </div>
         )}
 
-        {hasPlayback && (
-          <button
+        <button
             onClick={() => {
-              if (ytVideoId && onPlayYt) onPlayYt();
+              if (onPlayYt) onPlayYt();
               else onPlay();
             }}
             className={`absolute inset-0 flex items-center justify-center transition-all ${
@@ -480,7 +486,6 @@ function TrackRow({ track, index, albumImage, albumArtist, playing, progress, ha
               </div>
             </div>
           </button>
-        )}
       </div>
 
       {/* Track info */}

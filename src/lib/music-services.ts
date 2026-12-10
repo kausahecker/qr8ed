@@ -1399,7 +1399,11 @@ async function youtubeSearch(apiKey: string, query: string): Promise<YTResult[]>
       key: apiKey,
     });
     const res = await fetch(`${YOUTUBE_DATA_API}/search?${params}`);
-    if (!res.ok) return [];
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      console.error(`[YouTube Search] ${res.status}: ${text.slice(0, 200)}`);
+      return [];
+    }
     const data = await res.json() as { items?: { id: { videoId: string }; snippet: { title: string; channelTitle: string } }[] };
     return (data.items ?? []).map((item) => ({
       videoId: item.id.videoId,
