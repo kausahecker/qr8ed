@@ -21,11 +21,11 @@ export default function SaveButton({ type, entityId, name, artist, image, slug, 
     fetch(`/api/library/saved?type=${type}`)
       .then((r) => r.json())
       .then((d) => {
-        const found = (d.items ?? []).some((i: { entityId: string }) => i.entityId === entityId);
+        const found = (d.items ?? []).some((i: { entityId: string; slug?: string }) => i.slug === slug || i.entityId === entityId);
         setSaved(found);
       })
       .catch(() => {});
-  }, [type, entityId]);
+  }, [type, entityId, slug]);
 
   const toggle = async () => {
     if (saved === null || busy) return;
@@ -38,7 +38,7 @@ export default function SaveButton({ type, entityId, name, artist, image, slug, 
         await fetch("/api/library/saved", {
           method: "DELETE",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ type, entityId }),
+          body: JSON.stringify({ type, entityId, slug }),
         });
       } else {
         await fetch("/api/library/saved", {

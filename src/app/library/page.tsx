@@ -312,7 +312,7 @@ export default function LibraryPage() {
     await fetch("/api/library/saved", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: item.type, entityId: item.entityId }),
+      body: JSON.stringify({ type: item.type, entityId: item.entityId, slug: item.slug }),
     });
   };
 
