@@ -153,9 +153,59 @@ pause
 exit /b 1
 "@
 
-    $path = Join-Path $OutDir $installerName
-    Set-Content -Path $path -Value $installerContent -Encoding ASCII
-    Write-Host "Built: $installerName"
+    $batPath = Join-Path $OutDir $installerName
+    Set-Content -Path $batPath -Value $installerContent -Encoding ASCII
+
+    # Compile .bat into a self-contained .exe using C# compiler
+    $exeName = "qr8ed-$($browser.Slug)-windows.exe"
+    $exePath = Join-Path $OutDir $exeName
+
+    # Base64-encode the bat content so it can be embedded in the C# source
+    $batBytes = [System.IO.File]::ReadAllBytes($batPath)
+    $b64 = [Convert]::ToBase64String($batBytes)
+
+    $csPath = Join-Path $OutDir "temp-$($browser.Slug).cs"
+    $csContent = @"
+using System;
+using System.Diagnostics;
+using System.IO;
+
+class Program {
+    static void Main() {
+        string bat = Convert.FromBase64String("$b64").Length > 0
+            ? System.Text.Encoding.ASCII.GetString(Convert.FromBase64String("$b64"))
+            : "";
+        string tmp = Path.Combine(Path.GetTempPath(), "qr8ed-$($browser.Slug)-install.bat");
+        File.WriteAllText(tmp, bat);
+        var p = Process.Start(new ProcessStartInfo {
+            FileName = "cmd.exe",
+            Arguments = "/c \"" + tmp + "\"",
+            UseShellExecute = true
+        });
+        if (p != null) p.WaitForExit();
+        try { File.Delete(tmp); } catch {}
+    }
+}
+"@
+
+    Set-Content -Path $csPath -Value $csContent -Encoding UTF8
+
+    # Find csc.exe from .NET Framework
+    $csc = Join-Path ([System.Runtime.InteropServices.RuntimeEnvironment]::GetRuntimeDirectory()) "csc.exe"
+    if (-not (Test-Path $csc)) {
+        Write-Host "ERROR: csc.exe not found" -ForegroundColor Red
+        continue
+    }
+
+    & $csc /nologo /target:winexe /out:$exePath $csPath 2>&1 | Out-Null
+    Remove-Item $csPath -ErrorAction SilentlyContinue
+    Remove-Item $batPath -ErrorAction SilentlyContinue
+
+    if (Test-Path $exePath) {
+        Write-Host "Built: $exeName"
+    } else {
+        Write-Host "ERROR: Failed to build $exeName" -ForegroundColor Red
+    }
 }
 
 Write-Host ""

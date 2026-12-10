@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Invalid browser" }, { status: 400 });
   }
 
-  const filename = `qr8ed-${browser}-windows.bat`;
+  const filename = `qr8ed-${browser}-windows.exe`;
   const filepath = join(process.cwd(), "installers", "dist", filename);
 
   try {
