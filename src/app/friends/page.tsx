@@ -5,9 +5,134 @@ import Link from "next/link";
 import {
   Search, X, User, Users, Send, ArrowLeft, UserPlus,
   ChevronDown, MessageCircle, Bell, Music, Check, Library,
-  Plus, Smile, Disc3, Mic2, ListMusic,
+  Plus, Smile, Disc3, Mic2,
 } from "lucide-react";
 import AppShell from "@/components/app-shell";
+
+function ChatVinyl({ image, size }: { image?: string; size: number }) {
+  return (
+    <div
+      className="relative rounded-full shrink-0"
+      style={{
+        width: size, height: size,
+        background: `
+          radial-gradient(circle at center, transparent 36%, #18181b 37%, #18181b 38%, transparent 39%),
+          radial-gradient(circle at center, transparent 52%, #1f1f23 52.5%, #1f1f23 53%, transparent 53.5%),
+          radial-gradient(circle at center, transparent 68%, #18181b 68.5%, #18181b 69%, transparent 69.5%),
+          radial-gradient(circle at center, transparent 84%, #1f1f23 84.5%, #1f1f23 85%, transparent 85.5%),
+          radial-gradient(circle, #111113 98%, #09090b 100%)
+        `,
+        boxShadow: "0 0 0 1px #1f1f23",
+      }}
+    >
+      <div className="absolute inset-0 flex items-center justify-center">
+        <div className="rounded-full overflow-hidden ring-1 ring-[#2a2a2e]" style={{ width: size * 0.42, height: size * 0.42 }}>
+          {image ? <img src={image} alt="" className="h-full w-full object-cover" /> : <div className="h-full w-full bg-surface flex items-center justify-center"><Music className="h-3 w-3 text-muted" /></div>}
+        </div>
+      </div>
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-1 w-1 rounded-full bg-background ring-1 ring-[#2a2a2e]" />
+    </div>
+  );
+}
+
+function ChatCassette({ image, size }: { image?: string; size: number }) {
+  const h = size * 0.625;
+  return (
+    <div
+      className="relative overflow-hidden rounded-md shrink-0"
+      style={{
+        width: size, height: h,
+        background: "linear-gradient(180deg, #1c1c20 0%, #141418 50%, #1a1710 100%)",
+        boxShadow: "inset 0 1px 0 rgba(255,255,255,0.06), inset 0 -1px 0 rgba(0,0,0,0.4), 0 1px 6px rgba(0,0,0,0.5)",
+        border: "1px solid rgba(255,255,255,0.05)",
+      }}
+    >
+      {/* Label strip */}
+      <div
+        className="absolute z-10 overflow-hidden"
+        style={{
+          top: "6%", left: "10%", right: "10%", height: "30%",
+          borderRadius: "2px",
+          background: "linear-gradient(135deg, #6b4c9a 0%, #8b5fbf 50%, #6b4c9a 100%)",
+          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.12), 0 1px 2px rgba(0,0,0,0.3)",
+        }}
+      >
+        <div className="absolute inset-0 flex items-center px-[6%] gap-[4%]">
+          <div className="shrink-0 overflow-hidden rounded-sm" style={{ width: "22%", height: "76%", border: "1px solid rgba(255,255,255,0.12)" }}>
+            {image ? <img src={image} alt="" className="h-full w-full object-cover" /> : <div className="h-full w-full bg-black/30 flex items-center justify-center"><Music className="h-2 w-2 text-white/40" /></div>}
+          </div>
+        </div>
+      </div>
+      {/* Tape window */}
+      <div
+        className="absolute overflow-hidden"
+        style={{
+          top: "40%", left: "14%", right: "14%", height: "34%",
+          borderRadius: "3px",
+          background: "linear-gradient(180deg, rgba(255,255,255,0.07) 0%, rgba(255,255,255,0.03) 50%, rgba(255,255,255,0.05) 100%)",
+          boxShadow: "inset 0 1px 3px rgba(0,0,0,0.6)",
+          border: "1px solid rgba(255,255,255,0.08)",
+        }}
+      >
+        {/* Left reel */}
+        <div className="absolute rounded-full" style={{ top: "8%", left: "5%", width: "40%", height: "84%" }}>
+          <div className="absolute inset-[8%] rounded-full" style={{ background: "radial-gradient(circle, transparent 32%, #2a1a0a 33%, #3d2810 55%, #2a1a0a 56%, transparent 57%)", opacity: 0.7 }} />
+          <div className="absolute inset-[24%] rounded-full" style={{ background: "radial-gradient(circle, #0a0a0a 20%, #1a1a1e 22%, #252528 45%, #1a1a1e 65%, #252528 85%, #1a1a1e 100%)" }}>
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[16%] w-[16%] rounded-full bg-[#0a0a0a] ring-1 ring-white/[0.06]" />
+          </div>
+        </div>
+        {/* Right reel */}
+        <div className="absolute rounded-full" style={{ top: "8%", right: "5%", width: "40%", height: "84%" }}>
+          <div className="absolute inset-[16%] rounded-full" style={{ background: "radial-gradient(circle, transparent 38%, #2a1a0a 39%, #3d2810 50%, #2a1a0a 51%, transparent 52%)", opacity: 0.7 }} />
+          <div className="absolute inset-[24%] rounded-full" style={{ background: "radial-gradient(circle, #0a0a0a 20%, #1a1a1e 22%, #252528 45%, #1a1a1e 65%, #252528 85%, #1a1a1e 100%)" }}>
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[16%] w-[16%] rounded-full bg-[#0a0a0a] ring-1 ring-white/[0.06]" />
+          </div>
+        </div>
+        {/* Tape path */}
+        <div className="absolute" style={{ top: "46%", left: "26%", right: "26%", height: "1px", background: "linear-gradient(90deg, transparent 0%, #3d2810 10%, #4a3015 50%, #3d2810 90%, transparent 100%)" }} />
+      </div>
+    </div>
+  );
+}
+
+function ChatAlbumSleeve({ image, size }: { image?: string; size: number }) {
+  return (
+    <div className="relative shrink-0" style={{ width: size + 10, height: size }}>
+      {/* Vinyl disc behind */}
+      <div
+        className="absolute top-0 rounded-full"
+        style={{
+          left: 6, width: size, height: size,
+          background: `
+            radial-gradient(circle at center, transparent 28%, #1a1a1d 28.5%, transparent 29%, transparent 48%, #1a1a1d 48.5%, transparent 49%, transparent 78%, #1a1a1d 78.5%, transparent 79%),
+            radial-gradient(circle at center, #111113 27%, #0d0d0f 100%)
+          `,
+        }}
+      >
+        <div className="absolute inset-0 flex items-center justify-center">
+          <div className="h-[36%] w-[36%] rounded-full overflow-hidden ring-1 ring-white/10">
+            {image ? <img src={image} alt="" className="h-full w-full object-cover" /> : <div className="h-full w-full bg-surface" />}
+          </div>
+        </div>
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-1 w-1 rounded-full bg-background ring-1 ring-white/20" />
+      </div>
+      {/* Sleeve on top */}
+      <div className="relative rounded-md overflow-hidden ring-1 ring-border shadow-lg z-10" style={{ width: size, height: size }}>
+        {image ? <img src={image} alt="" className="h-full w-full object-cover" /> : <div className="h-full w-full bg-surface flex items-center justify-center"><Disc3 className="h-5 w-5 text-muted opacity-40" /></div>}
+      </div>
+    </div>
+  );
+}
+
+function ChatEntityVisual({ type, image, size = 48 }: { type: string; image?: string; size?: number }) {
+  if (type === "track") return <ChatVinyl image={image} size={size} />;
+  if (type === "album") return <ChatAlbumSleeve image={image} size={size} />;
+  if (type === "playlist") return <ChatCassette image={image} size={size * 1.4} />;
+  if (type === "artist") return image
+    ? <img src={image} alt="" className="rounded-full ring-1 ring-border shrink-0" style={{ width: size, height: size }} />
+    : <div className="rounded-full bg-surface-hover ring-1 ring-border flex items-center justify-center text-muted shrink-0" style={{ width: size, height: size }}><Mic2 className="h-5 w-5" /></div>;
+  return null;
+}
 
 function slugify(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 200);
@@ -895,13 +1020,7 @@ export default function FriendsPage() {
                     {pendingEntity && (
                       <div className="px-4 pt-3 pb-1">
                         <div className="flex items-center gap-3 rounded-xl bg-surface ring-1 ring-border p-2.5">
-                          {pendingEntity.image ? (
-                            <img src={pendingEntity.image} alt="" className={`h-10 w-10 ring-1 ring-border shrink-0 ${pendingEntity.type === "artist" ? "rounded-full" : "rounded-lg"}`} />
-                          ) : (
-                            <div className={`flex h-10 w-10 items-center justify-center bg-surface-hover ring-1 ring-border text-muted shrink-0 ${pendingEntity.type === "artist" ? "rounded-full" : "rounded-lg"}`}>
-                              {pendingEntity.type === "track" ? <Music className="h-4 w-4" /> : pendingEntity.type === "artist" ? <Mic2 className="h-4 w-4" /> : pendingEntity.type === "playlist" ? <ListMusic className="h-4 w-4" /> : <Disc3 className="h-4 w-4" />}
-                            </div>
-                          )}
+                          <ChatEntityVisual type={pendingEntity.type} image={pendingEntity.image} size={40} />
                           <div className="min-w-0 flex-1">
                             <p className="text-xs font-medium truncate">{pendingEntity.name}</p>
                             {pendingEntity.artist && <p className="text-[10px] text-muted-foreground truncate">{pendingEntity.artist}</p>}
@@ -950,7 +1069,7 @@ export default function FriendsPage() {
                                     <div className="px-3 pt-2 pb-1"><p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Tracks</p></div>
                                     {entityResults.tracks.map((t) => (
                                       <button key={t.id} type="button" onClick={() => attachEntity("track", t)} className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-hover transition-colors">
-                                        {t.image ? <img src={t.image} alt="" className="h-9 w-9 rounded-md ring-1 ring-border shrink-0" /> : <div className="h-9 w-9 rounded-md bg-surface-hover ring-1 ring-border flex items-center justify-center text-muted shrink-0"><Music className="h-3.5 w-3.5" /></div>}
+                                        <ChatVinyl image={t.image} size={36} />
                                         <div className="min-w-0 flex-1">
                                           <p className="text-xs font-medium truncate">{t.name}</p>
                                           <p className="text-[10px] text-muted-foreground truncate">{t.artist}</p>
@@ -964,7 +1083,7 @@ export default function FriendsPage() {
                                     <div className="px-3 pt-2 pb-1"><p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Artists</p></div>
                                     {entityResults.artists.map((a) => (
                                       <button key={a.id} type="button" onClick={() => attachEntity("artist", a)} className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-hover transition-colors">
-                                        {a.image ? <img src={a.image} alt="" className="h-9 w-9 rounded-full ring-1 ring-border shrink-0" /> : <div className="h-9 w-9 rounded-full bg-surface-hover ring-1 ring-border flex items-center justify-center text-muted shrink-0"><Mic2 className="h-3.5 w-3.5" /></div>}
+                                        <ChatEntityVisual type="artist" image={a.image} size={36} />
                                         <p className="text-xs font-medium truncate">{a.name}</p>
                                       </button>
                                     ))}
@@ -975,7 +1094,7 @@ export default function FriendsPage() {
                                     <div className="px-3 pt-2 pb-1"><p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Albums</p></div>
                                     {entityResults.albums.map((a) => (
                                       <button key={a.id} type="button" onClick={() => attachEntity("album", a)} className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-hover transition-colors">
-                                        {a.image ? <img src={a.image} alt="" className="h-9 w-9 rounded-md ring-1 ring-border shrink-0" /> : <div className="h-9 w-9 rounded-md bg-surface-hover ring-1 ring-border flex items-center justify-center text-muted shrink-0"><Disc3 className="h-3.5 w-3.5" /></div>}
+                                        <ChatAlbumSleeve image={a.image} size={36} />
                                         <div className="min-w-0 flex-1">
                                           <p className="text-xs font-medium truncate">{a.name}</p>
                                           <p className="text-[10px] text-muted-foreground truncate">{a.artist}</p>
@@ -989,7 +1108,7 @@ export default function FriendsPage() {
                                     <div className="px-3 pt-2 pb-1"><p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Playlists</p></div>
                                     {entityResults.playlists.map((p) => (
                                       <button key={p.id} type="button" onClick={() => attachEntity("playlist", p)} className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-hover transition-colors">
-                                        {p.image ? <img src={p.image} alt="" className="h-9 w-9 rounded-md ring-1 ring-border shrink-0" /> : <div className="h-9 w-9 rounded-md bg-surface-hover ring-1 ring-border flex items-center justify-center text-muted shrink-0"><ListMusic className="h-3.5 w-3.5" /></div>}
+                                        <ChatCassette image={p.image} size={56} />
                                         <div className="min-w-0 flex-1">
                                           <p className="text-xs font-medium truncate">{p.name}</p>
                                           {p.artist && <p className="text-[10px] text-muted-foreground truncate">{p.artist}</p>}
@@ -1163,13 +1282,7 @@ function MessageBubble({ msg, showSender }: { msg: MessageData; showSender: bool
         {msg.entityType && msg.entityName && (
           <div className="mb-1.5 max-w-xs">
             <div className="flex items-center gap-3 rounded-xl bg-surface ring-1 ring-border p-2.5 hover:ring-accent/30 transition-colors cursor-pointer">
-              {msg.entityImage ? (
-                <img src={msg.entityImage} alt="" className={`h-12 w-12 ring-1 ring-border shrink-0 ${msg.entityType === "artist" ? "rounded-full" : "rounded-lg"}`} />
-              ) : (
-                <div className={`flex h-12 w-12 items-center justify-center bg-surface-hover ring-1 ring-border text-muted shrink-0 ${msg.entityType === "artist" ? "rounded-full" : "rounded-lg"}`}>
-                  {msg.entityType === "track" ? <Music className="h-5 w-5" /> : msg.entityType === "artist" ? <Mic2 className="h-5 w-5" /> : msg.entityType === "playlist" ? <ListMusic className="h-5 w-5" /> : <Disc3 className="h-5 w-5" />}
-                </div>
-              )}
+              <ChatEntityVisual type={msg.entityType} image={msg.entityImage} size={48} />
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold truncate">{msg.entityName}</p>
                 {msg.entityArtist && <p className="text-[10px] text-muted-foreground truncate">{msg.entityArtist}</p>}
