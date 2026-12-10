@@ -316,10 +316,63 @@ export default function Home() {
           }}
         />
       )}
-      <div className="relative z-10 flex h-full min-h-0">
-        {/* Vertical album art timeline */}
+      <div className="relative z-10 flex flex-col sm:flex-row h-full min-h-0">
+        {/* Mobile: horizontal album art timeline */}
+        {(currentlyPlaying || history.length > 0) && (
+          <div className="flex sm:hidden items-center gap-2 px-3 py-2.5 overflow-x-auto scrollbar-hide shrink-0 border-b border-border/30">
+            {currentlyPlaying && (
+              <>
+                <div
+                  className="relative cursor-pointer shrink-0"
+                  onClick={() => { setPinnedId(null); setHoveredId(null); }}
+                >
+                  <div className={`relative transition-all duration-300 ${!pickedEntry ? "opacity-100" : "opacity-50"}`}>
+                    <div className="rounded-lg overflow-hidden ring-1 ring-border/50 h-11 w-11">
+                      {(currentlyPlaying.image ?? history.find((h) => h.image && h.track === currentlyPlaying.track && h.artist === currentlyPlaying.artist)?.image) ? (
+                        <img src={(currentlyPlaying.image ?? history.find((h) => h.image && h.track === currentlyPlaying.track && h.artist === currentlyPlaying.artist)?.image)!} alt="" className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="h-full w-full bg-surface flex items-center justify-center">
+                          <Music className="h-3.5 w-3.5 text-muted" />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
+                    <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-40 ${ytEntry ? "bg-[#FF0000]" : "bg-[#1DB954]"}`} />
+                    <span className={`relative inline-flex h-2 w-2 rounded-full ${ytEntry ? "bg-[#FF0000]" : "bg-[#1DB954]"}`} />
+                  </span>
+                </div>
+                {history.length > 0 && <div className="h-6 w-px bg-border/40 shrink-0" />}
+              </>
+            )}
+            {history.map((h) => (
+              <div
+                key={h.id}
+                className="relative cursor-pointer shrink-0"
+                onClick={() => setPinnedId(pinnedId === h.id ? null : h.id)}
+              >
+                <div className={`transition-all duration-300 ${activeId === h.id ? "opacity-100 scale-105" : "opacity-50"}`}>
+                  <div className="rounded-lg overflow-hidden ring-1 ring-border/50 h-10 w-10">
+                    {h.image ? (
+                      <img src={h.image} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="h-full w-full bg-surface flex items-center justify-center">
+                        <Music className="h-3.5 w-3.5 text-muted" />
+                      </div>
+                    )}
+                  </div>
+                </div>
+                {activeId === h.id && (
+                  <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-accent" />
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Desktop: vertical album art timeline */}
         <div
-          className="flex flex-col items-center gap-1.5 py-4 px-3 overflow-y-auto scrollbar-hide shrink-0 border-r border-border/30"
+          className="hidden sm:flex flex-col items-center gap-1.5 py-4 px-3 overflow-y-auto scrollbar-hide shrink-0 border-r border-border/30"
           onMouseLeave={() => setHoveredId(null)}
         >
           {/* Currently playing indicator */}
@@ -403,9 +456,9 @@ export default function Home() {
           {activeEntry ? (
             <div className="flex min-h-full">
               {/* Left column: hero + lyrics */}
-              <div className={`flex-1 min-w-0 px-8 py-8 sm:px-12 ${showVideo ? "max-w-2xl" : "max-w-2xl"}`}>
+              <div className={`flex-1 min-w-0 px-4 py-4 sm:px-12 sm:py-8 ${showVideo ? "max-w-2xl" : "max-w-2xl"}`}>
                 {/* Track header */}
-                <div className="flex gap-5 mb-8">
+                <div className="flex flex-col items-center sm:flex-row sm:items-start gap-4 sm:gap-5 mb-6 sm:mb-8">
                   <div className="shrink-0 relative group cursor-pointer" onClick={playActiveTrack}>
                     <MiniVinyl
                       image={activeEntry.image ?? null}
@@ -424,7 +477,7 @@ export default function Home() {
                       </div>
                     </div>
                   </div>
-                  <div className="min-w-0 flex-1 flex flex-col justify-center">
+                  <div className="min-w-0 flex-1 flex flex-col justify-center items-center sm:items-start text-center sm:text-left">
                     {isActivePlaying && (
                       <div className="flex items-center gap-1.5 mb-1.5">
                         <span className="relative flex h-2 w-2">

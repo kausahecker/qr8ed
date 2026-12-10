@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Menu, LogOut } from "lucide-react";
 import Sidebar from "@/components/sidebar";
+import BottomNav from "@/components/bottom-nav";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const { data: session, status } = useSession();
@@ -72,10 +73,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           activeTab={activeTab}
         />
 
-        <main className="flex-1 overflow-y-auto shadow-[inset_0_1px_0_0_rgba(255,255,255,0.03)]">
+        <main className="flex-1 overflow-y-auto pb-16 sm:pb-0 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.03)]">
           {children}
         </main>
       </div>
+
+      <BottomNav />
     </div>
   );
 }
