@@ -153,8 +153,8 @@ export async function GET(
   const BATCH = 10;
 
   // Step 0: Spotify albums (primary source — uses exact artist ID)
-  let spotifyAlbumsPopulated = false;
-  if (artist.spotifyId) {
+  let spotifyAlbumsPopulated = artist.albums.length > 0;
+  if (artist.spotifyId && !spotifyAlbumsPopulated) {
     const spotifyAlbums = await getSpotifyArtistAlbums(artist.spotifyId);
     if (spotifyAlbums.length > 0) {
       spotifyAlbumsPopulated = true;
