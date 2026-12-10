@@ -7,12 +7,13 @@ type EntityLinkProps = {
   track?: string;
   artist?: string;
   album?: string | null;
+  spotifyId?: string;
   type: "track" | "artist" | "album";
   className?: string;
   children: ReactNode;
 };
 
-export default function EntityLink({ track, artist, album, type, className, children }: EntityLinkProps) {
+export default function EntityLink({ track, artist, album, spotifyId, type, className, children }: EntityLinkProps) {
   const router = useRouter();
 
   const handleClick = useCallback(
@@ -22,6 +23,7 @@ export default function EntityLink({ track, artist, album, type, className, chil
       if (track) params.set("track", track);
       if (artist) params.set("artist", artist);
       if (album) params.set("album", album);
+      if (spotifyId) params.set("spotifyId", spotifyId);
       params.set("type", type);
 
       fetch(`/api/music/resolve?${params}`)
@@ -33,7 +35,7 @@ export default function EntityLink({ track, artist, album, type, className, chil
         })
         .catch(() => {});
     },
-    [track, artist, album, type, router]
+    [track, artist, album, spotifyId, type, router]
   );
 
   return (

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import {
   searchSpotifyArtist,
   getSpotifyArtist,
+  getSpotifyArtistAlbums,
   getItunesArtistAlbums,
   searchItunesAlbum,
   getDeezerArtist,
@@ -39,12 +40,21 @@ export async function GET(
 
   if (!artist) {
     const name = slug.replace(/-/g, " ");
-    const sp = await searchSpotifyArtist(name);
+    const { searchParams } = new URL(_request.url);
+    const hintSpotifyId = searchParams.get("spotifyId");
+
+    let sp;
+    if (hintSpotifyId) {
+      const full = await getSpotifyArtist(hintSpotifyId);
+      sp = full ? { id: hintSpotifyId, url: full.url, image: full.image, imageLarge: full.imageLarge, genres: full.genres } : await searchSpotifyArtist(name);
+    } else {
+      sp = await searchSpotifyArtist(name);
+    }
     if (sp.id) {
       await prisma.artist.upsert({
         where: { slug },
-        update: { spotifyId: sp.id, spotifyUrl: sp.url, ...(sp.image ? { image: sp.image } : {}), ...(sp.imageLarge ? { imageLarge: sp.imageLarge } : {}), ...(sp.genres.length > 0 ? { genres: sp.genres } : {}) },
-        create: { name, slug, spotifyId: sp.id, spotifyUrl: sp.url, image: sp.image, imageLarge: sp.imageLarge, genres: sp.genres },
+        update: { spotifyId: sp.id, spotifyUrl: sp.url, ...(sp.image ? { image: sp.image } : {}), ...(sp.imageLarge ? { imageLarge: sp.imageLarge } : {}), ...(sp.genres && sp.genres.length > 0 ? { genres: sp.genres } : {}) },
+        create: { name, slug, spotifyId: sp.id, spotifyUrl: sp.url, image: sp.image, imageLarge: sp.imageLarge, genres: sp.genres ?? [] },
       });
       artist = await prisma.artist.findUnique({
         where: { slug },
@@ -136,12 +146,49 @@ export async function GET(
     }
   }
 
-  // --- 3. Album enrichment: iTunes first, Deezer fallback ---
+  // --- 3. Album enrichment: Spotify first, iTunes fallback, then Deezer ---
   const BATCH = 10;
 
-  // Step A: Try iTunes artist albums
+  // Step 0: Spotify albums (primary source — uses exact artist ID)
+  let spotifyAlbumsPopulated = false;
+  if (artist.spotifyId) {
+    const spotifyAlbums = await getSpotifyArtistAlbums(artist.spotifyId);
+    if (spotifyAlbums.length > 0) {
+      spotifyAlbumsPopulated = true;
+      for (let i = 0; i < spotifyAlbums.length; i += BATCH) {
+        await Promise.all(spotifyAlbums.slice(i, i + BATCH).map((sa) => {
+          const albumSlug = makeAlbumSlug(sa.name, artist!.name);
+          return prisma.album.upsert({
+            where: { slug: albumSlug },
+            update: {
+              ...(sa.image ? { image: sa.image } : {}),
+              ...(sa.releaseDate ? { releaseDate: sa.releaseDate } : {}),
+              ...(sa.totalTracks ? { totalTracks: sa.totalTracks } : {}),
+              ...(sa.albumType ? { albumType: sa.albumType } : {}),
+              spotifyId: sa.id,
+              spotifyUrl: sa.url,
+            },
+            create: {
+              name: sa.name,
+              slug: albumSlug,
+              artistId: artist!.id,
+              image: sa.image,
+              releaseDate: sa.releaseDate,
+              totalTracks: sa.totalTracks,
+              albumType: sa.albumType,
+              spotifyId: sa.id,
+              spotifyUrl: sa.url,
+            },
+          }).catch(() => {});
+        }));
+      }
+    }
+  }
+
+  // Step A: Try iTunes artist albums (skip if Spotify already populated)
+  let itunesAlbums: Awaited<ReturnType<typeof getItunesArtistAlbums>> = [];
   let itunesArtistId = artist.itunesId ? parseInt(artist.itunesId) : null;
-  if (!itunesArtistId) {
+  if (!spotifyAlbumsPopulated && !itunesArtistId) {
     const itunesSearch = await searchItunes(artist.name, artist.name);
     if (itunesSearch.artistId) {
       itunesArtistId = itunesSearch.artistId;
@@ -152,12 +199,11 @@ export async function GET(
     }
   }
 
-  let itunesAlbums: Awaited<ReturnType<typeof getItunesArtistAlbums>> = [];
-  if (itunesArtistId) {
+  if (!spotifyAlbumsPopulated && itunesArtistId) {
     itunesAlbums = await getItunesArtistAlbums(itunesArtistId);
   }
 
-  if (itunesAlbums.length > 0) {
+  if (!spotifyAlbumsPopulated && itunesAlbums.length > 0) {
     for (let i = 0; i < itunesAlbums.length; i += BATCH) {
       await Promise.all(itunesAlbums.slice(i, i + BATCH).map((ia) => {
         const albumSlug = makeAlbumSlug(ia.name, artist!.name);
@@ -183,8 +229,8 @@ export async function GET(
     }
   }
 
-  // Step B: If iTunes returned nothing, fall back to Deezer
-  if (itunesAlbums.length === 0) {
+  // Step B: If neither Spotify nor iTunes returned albums, fall back to Deezer
+  if (!spotifyAlbumsPopulated && itunesAlbums.length === 0) {
     let deezerId = artist.deezerIdExt ? parseInt(artist.deezerIdExt) : null;
     if (!deezerId) {
       const search = await searchDeezer(artist.name, artist.name);

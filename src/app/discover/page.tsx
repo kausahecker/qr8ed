@@ -134,6 +134,7 @@ function DiscoverContent() {
                         <EntityLink
                           key={a.id}
                           artist={a.name}
+                          spotifyId={a.id}
                           type="artist"
                           className="group flex flex-col items-center gap-2.5 rounded-xl p-3 transition-all hover:bg-surface/80 text-left"
                         >
@@ -219,6 +220,7 @@ function DiscoverContent() {
                           key={a.id}
                           artist={a.artist}
                           album={a.name}
+                          spotifyId={a.id}
                           type="album"
                           className="group text-left"
                         >

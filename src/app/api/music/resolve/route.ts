@@ -11,6 +11,7 @@ export async function GET(request: NextRequest) {
   const track = request.nextUrl.searchParams.get("track");
   const artist = request.nextUrl.searchParams.get("artist");
   const album = request.nextUrl.searchParams.get("album");
+  const spotifyId = request.nextUrl.searchParams.get("spotifyId");
   const type = request.nextUrl.searchParams.get("type") ?? "track";
 
   if (type === "artist" && artist) {
@@ -18,8 +19,10 @@ export async function GET(request: NextRequest) {
     let existing = await prisma.artist.findUnique({ where: { slug } });
     if (!existing) {
       existing = await prisma.artist.create({
-        data: { name: artist, slug },
+        data: { name: artist, slug, ...(spotifyId ? { spotifyId } : {}) },
       });
+    } else if (spotifyId && !existing.spotifyId) {
+      await prisma.artist.update({ where: { id: existing.id }, data: { spotifyId } }).catch(() => {});
     }
     return NextResponse.json({ slug, type: "artist" });
   }
@@ -34,8 +37,10 @@ export async function GET(request: NextRequest) {
         artistRecord = await prisma.artist.create({ data: { name: artist, slug: artistSlug } });
       }
       existingAlbum = await prisma.album.create({
-        data: { name: album, slug, artistId: artistRecord.id },
+        data: { name: album, slug, artistId: artistRecord.id, ...(spotifyId ? { spotifyId } : {}) },
       });
+    } else if (spotifyId && !existingAlbum.spotifyId) {
+      await prisma.album.update({ where: { id: existingAlbum.id }, data: { spotifyId } }).catch(() => {});
     }
     return NextResponse.json({ slug, type: "album" });
   }
