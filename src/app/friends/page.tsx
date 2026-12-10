@@ -5,7 +5,7 @@ import Link from "next/link";
 import {
   Search, X, User, Users, Send, ArrowLeft, UserPlus,
   ChevronDown, MessageCircle, Bell, Music, Check, Library,
-  Plus, Smile, Disc3, Mic2,
+  Plus, Smile, Disc3, Mic2, ListMusic,
 } from "lucide-react";
 import AppShell from "@/components/app-shell";
 
@@ -29,7 +29,7 @@ type ConversationData = {
   lastMessage: { content: string; senderName: string | null; createdAt: string; senderId: string; entityType?: string | null; entityName?: string | null } | null;
   unread: boolean;
 };
-type EntityAttachment = { type: "track" | "artist" | "album"; id: string; name: string; image?: string; artist?: string };
+type EntityAttachment = { type: "track" | "artist" | "album" | "playlist" | "user"; id: string; name: string; image?: string; artist?: string };
 type SpotifySearchResult = { id: string; name: string; artist?: string; image?: string; album?: string };
 type TrackInfo = { name: string; artist: string; album?: string; image?: string };
 type FriendActivity = {
@@ -89,7 +89,7 @@ export default function FriendsPage() {
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [showEntitySearch, setShowEntitySearch] = useState(false);
   const [entityQuery, setEntityQuery] = useState("");
-  const [entityResults, setEntityResults] = useState<{ tracks: SpotifySearchResult[]; artists: SpotifySearchResult[]; albums: SpotifySearchResult[] }>({ tracks: [], artists: [], albums: [] });
+  const [entityResults, setEntityResults] = useState<{ tracks: SpotifySearchResult[]; artists: SpotifySearchResult[]; albums: SpotifySearchResult[]; playlists: SpotifySearchResult[]; users: SpotifySearchResult[] }>({ tracks: [], artists: [], albums: [], playlists: [], users: [] });
   const [entitySearching, setEntitySearching] = useState(false);
   const [pendingEntity, setPendingEntity] = useState<EntityAttachment | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -273,22 +273,31 @@ export default function FriendsPage() {
   function searchEntities(q: string) {
     setEntityQuery(q);
     if (entitySearchTimeout.current) clearTimeout(entitySearchTimeout.current);
-    if (q.trim().length < 2) { setEntityResults({ tracks: [], artists: [], albums: [] }); return; }
+    if (q.trim().length < 2) { setEntityResults({ tracks: [], artists: [], albums: [], playlists: [], users: [] }); return; }
     setEntitySearching(true);
     entitySearchTimeout.current = setTimeout(() => {
-      fetch(`/api/spotify/search?q=${encodeURIComponent(q.trim())}`)
-        .then((r) => r.json())
-        .then((d) => setEntityResults({ tracks: (d.tracks ?? []).slice(0, 5), artists: (d.artists ?? []).slice(0, 3), albums: (d.albums ?? []).slice(0, 3) }))
-        .catch(() => setEntityResults({ tracks: [], artists: [], albums: [] }))
+      const encoded = encodeURIComponent(q.trim());
+      Promise.all([
+        fetch(`/api/spotify/search?q=${encoded}`).then((r) => r.json()).catch(() => ({})),
+        fetch(`/api/friends/search?q=${encoded}`).then((r) => r.json()).catch(() => ({ users: [] })),
+      ]).then(([spotify, people]) => {
+        setEntityResults({
+          tracks: (spotify.tracks ?? []).slice(0, 5),
+          artists: (spotify.artists ?? []).slice(0, 3),
+          albums: (spotify.albums ?? []).slice(0, 3),
+          playlists: (spotify.playlists ?? []).slice(0, 3).map((p: { id: string; name: string; image?: string; owner?: string }) => ({ id: p.id, name: p.name, image: p.image, artist: p.owner })),
+          users: (people.users ?? []).slice(0, 5).map((u: { id: string; name: string; image?: string }) => ({ id: u.id, name: u.name ?? "User", image: u.image })),
+        });
+      }).catch(() => setEntityResults({ tracks: [], artists: [], albums: [], playlists: [], users: [] }))
         .finally(() => setEntitySearching(false));
     }, 300);
   }
 
-  function attachEntity(type: "track" | "artist" | "album", item: SpotifySearchResult) {
+  function attachEntity(type: "track" | "artist" | "album" | "playlist" | "user", item: SpotifySearchResult) {
     setPendingEntity({ type, id: item.id, name: item.name, image: item.image, artist: item.artist });
     setShowEntitySearch(false);
     setEntityQuery("");
-    setEntityResults({ tracks: [], artists: [], albums: [] });
+    setEntityResults({ tracks: [], artists: [], albums: [], playlists: [], users: [] });
   }
 
   async function openProfile(friend: UserInfo) {
@@ -890,10 +899,10 @@ export default function FriendsPage() {
                       <div className="px-4 pt-3 pb-1">
                         <div className="flex items-center gap-3 rounded-xl bg-surface ring-1 ring-border p-2.5">
                           {pendingEntity.image ? (
-                            <img src={pendingEntity.image} alt="" className="h-10 w-10 rounded-lg ring-1 ring-border shrink-0" />
+                            <img src={pendingEntity.image} alt="" className={`h-10 w-10 ring-1 ring-border shrink-0 ${pendingEntity.type === "artist" || pendingEntity.type === "user" ? "rounded-full" : "rounded-lg"}`} />
                           ) : (
-                            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface-hover ring-1 ring-border text-muted shrink-0">
-                              {pendingEntity.type === "track" ? <Music className="h-4 w-4" /> : pendingEntity.type === "artist" ? <Mic2 className="h-4 w-4" /> : <Disc3 className="h-4 w-4" />}
+                            <div className={`flex h-10 w-10 items-center justify-center bg-surface-hover ring-1 ring-border text-muted shrink-0 ${pendingEntity.type === "artist" || pendingEntity.type === "user" ? "rounded-full" : "rounded-lg"}`}>
+                              {pendingEntity.type === "track" ? <Music className="h-4 w-4" /> : pendingEntity.type === "artist" ? <Mic2 className="h-4 w-4" /> : pendingEntity.type === "playlist" ? <ListMusic className="h-4 w-4" /> : pendingEntity.type === "user" ? <User className="h-4 w-4" /> : <Disc3 className="h-4 w-4" />}
                             </div>
                           )}
                           <div className="min-w-0 flex-1">
@@ -926,7 +935,7 @@ export default function FriendsPage() {
                                   <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted pointer-events-none" />
                                   <input
                                     type="text"
-                                    placeholder="Search tracks, artists, albums..."
+                                    placeholder="Search tracks, artists, albums, playlists, people..."
                                     value={entityQuery}
                                     onChange={(e) => searchEntities(e.target.value)}
                                     className="w-full rounded-lg ring-1 ring-border bg-background py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted outline-none focus:ring-accent"
@@ -936,7 +945,7 @@ export default function FriendsPage() {
                               </div>
                               <div className="max-h-72 overflow-y-auto">
                                 {entitySearching && <div className="flex justify-center py-6"><div className="h-5 w-5 animate-spin rounded-full border-2 border-muted border-t-accent" /></div>}
-                                {!entitySearching && entityQuery.trim().length >= 2 && entityResults.tracks.length === 0 && entityResults.artists.length === 0 && entityResults.albums.length === 0 && (
+                                {!entitySearching && entityQuery.trim().length >= 2 && entityResults.tracks.length === 0 && entityResults.artists.length === 0 && entityResults.albums.length === 0 && entityResults.playlists.length === 0 && entityResults.users.length === 0 && (
                                   <div className="px-3 py-6 text-center text-xs text-muted-foreground">No results</div>
                                 )}
                                 {entityResults.tracks.length > 0 && (
@@ -974,6 +983,31 @@ export default function FriendsPage() {
                                           <p className="text-xs font-medium truncate">{a.name}</p>
                                           <p className="text-[10px] text-muted-foreground truncate">{a.artist}</p>
                                         </div>
+                                      </button>
+                                    ))}
+                                  </>
+                                )}
+                                {entityResults.playlists.length > 0 && (
+                                  <>
+                                    <div className="px-3 pt-2 pb-1"><p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Playlists</p></div>
+                                    {entityResults.playlists.map((p) => (
+                                      <button key={p.id} type="button" onClick={() => attachEntity("playlist", p)} className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-hover transition-colors">
+                                        {p.image ? <img src={p.image} alt="" className="h-9 w-9 rounded-md ring-1 ring-border shrink-0" /> : <div className="h-9 w-9 rounded-md bg-surface-hover ring-1 ring-border flex items-center justify-center text-muted shrink-0"><ListMusic className="h-3.5 w-3.5" /></div>}
+                                        <div className="min-w-0 flex-1">
+                                          <p className="text-xs font-medium truncate">{p.name}</p>
+                                          {p.artist && <p className="text-[10px] text-muted-foreground truncate">{p.artist}</p>}
+                                        </div>
+                                      </button>
+                                    ))}
+                                  </>
+                                )}
+                                {entityResults.users.length > 0 && (
+                                  <>
+                                    <div className="px-3 pt-2 pb-1"><p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">People</p></div>
+                                    {entityResults.users.map((u) => (
+                                      <button key={u.id} type="button" onClick={() => attachEntity("user", u)} className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-hover transition-colors">
+                                        {u.image ? <img src={u.image} alt="" className="h-9 w-9 rounded-full ring-1 ring-border shrink-0" /> : <div className="h-9 w-9 rounded-full bg-surface-hover ring-1 ring-border flex items-center justify-center text-muted shrink-0"><User className="h-3.5 w-3.5" /></div>}
+                                        <p className="text-xs font-medium truncate">{u.name}</p>
                                       </button>
                                     ))}
                                   </>
@@ -1144,10 +1178,10 @@ function MessageBubble({ msg, showSender }: { msg: MessageData; showSender: bool
           <div className="mb-1.5 max-w-xs">
             <div className="flex items-center gap-3 rounded-xl bg-surface ring-1 ring-border p-2.5 hover:ring-accent/30 transition-colors cursor-pointer">
               {msg.entityImage ? (
-                <img src={msg.entityImage} alt="" className={`h-12 w-12 ring-1 ring-border shrink-0 ${msg.entityType === "artist" ? "rounded-full" : "rounded-lg"}`} />
+                <img src={msg.entityImage} alt="" className={`h-12 w-12 ring-1 ring-border shrink-0 ${msg.entityType === "artist" || msg.entityType === "user" ? "rounded-full" : "rounded-lg"}`} />
               ) : (
-                <div className={`flex h-12 w-12 items-center justify-center bg-surface-hover ring-1 ring-border text-muted shrink-0 ${msg.entityType === "artist" ? "rounded-full" : "rounded-lg"}`}>
-                  {msg.entityType === "track" ? <Music className="h-5 w-5" /> : msg.entityType === "artist" ? <Mic2 className="h-5 w-5" /> : <Disc3 className="h-5 w-5" />}
+                <div className={`flex h-12 w-12 items-center justify-center bg-surface-hover ring-1 ring-border text-muted shrink-0 ${msg.entityType === "artist" || msg.entityType === "user" ? "rounded-full" : "rounded-lg"}`}>
+                  {msg.entityType === "track" ? <Music className="h-5 w-5" /> : msg.entityType === "artist" ? <Mic2 className="h-5 w-5" /> : msg.entityType === "playlist" ? <ListMusic className="h-5 w-5" /> : msg.entityType === "user" ? <User className="h-5 w-5" /> : <Disc3 className="h-5 w-5" />}
                 </div>
               )}
               <div className="min-w-0 flex-1">
