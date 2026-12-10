@@ -113,7 +113,7 @@ export async function searchSpotifyTrack(
       let score = 0;
       const trackArtists = item.artists.map((a) => a.name.toLowerCase());
       if (trackArtists.some((a) => a === lowerArtist)) score += 10;
-      else if (trackArtists.some((a) => a.includes(lowerArtist) || lowerArtist.includes(a))) score += 5;
+      else if (trackArtists.some((a) => a.includes(lowerArtist) || lowerArtist.includes(a))) score += 2;
       if (JUNK_PATTERNS.test(item.name) || trackArtists.some((a) => JUNK_PATTERNS.test(a))) score -= 20;
       if (JUNK_PATTERNS.test(item.album?.name ?? "")) score -= 15;
       return { item, score };
@@ -210,18 +210,34 @@ export async function searchSpotifyAlbum(
   };
   const empty = { id: null, url: null, image: null, releaseDate: null, totalTracks: null, albumType: null, artists: [] };
 
+  type AlbumItem = NonNullable<NonNullable<SpotifyAlbumSearchResult["albums"]>["items"]>[number];
+  function pickBestAlbum(items: AlbumItem[], artistHint: string): AlbumItem | null {
+    if (!items.length) return null;
+    if (!artistHint) return items[0];
+    const lower = artistHint.toLowerCase().trim();
+    // Prefer exact artist match
+    const exact = items.find(a => a.artists.some(ar => ar.name.toLowerCase().trim() === lower));
+    if (exact) return exact;
+    return null;
+  }
+
   // Try structured search first
   const q = artistName
     ? encodeURIComponent(`album:${albumName} artist:${artistName}`)
     : encodeURIComponent(`album:${albumName}`);
-  let data = (await spotifyFetch(`/search?q=${q}&type=album&limit=1`)) as SpotifyAlbumSearchResult | null;
-  let al = data?.albums?.items?.[0];
+  let data = (await spotifyFetch(`/search?q=${q}&type=album&limit=10`)) as SpotifyAlbumSearchResult | null;
+  let al = pickBestAlbum(data?.albums?.items ?? [], artistName);
 
   // Fall back to free-text search if structured search found nothing
   if (!al) {
     const freeQ = encodeURIComponent(artistName ? `${albumName} ${artistName}` : albumName);
-    data = (await spotifyFetch(`/search?q=${freeQ}&type=album&limit=1`)) as SpotifyAlbumSearchResult | null;
-    al = data?.albums?.items?.[0];
+    data = (await spotifyFetch(`/search?q=${freeQ}&type=album&limit=10`)) as SpotifyAlbumSearchResult | null;
+    al = pickBestAlbum(data?.albums?.items ?? [], artistName);
+  }
+
+  // Last resort: return first result if no artist hint
+  if (!al && !artistName) {
+    al = data?.albums?.items?.[0] ?? null;
   }
 
   if (!al) return empty;
