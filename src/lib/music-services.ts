@@ -1150,42 +1150,54 @@ const YOUTUBE_DATA_API = "https://www.googleapis.com/youtube/v3";
 export async function searchYouTubeVideo(
   trackName: string,
   artistName: string,
-  durationMs?: number | null
+  _durationMs?: number | null
 ): Promise<string | null> {
   const apiKey = process.env.YOUTUBE_API_KEY;
   if (!apiKey) return null;
 
   const query = `${artistName} ${trackName}`;
-  const videoId = await youtubeSearch(apiKey, query);
-  if (!videoId) return null;
+  const results = await youtubeSearch(apiKey, query);
+  if (results.length === 0) return null;
 
-  // Validate duration if we have it — reject if off by more than 15 seconds
-  if (durationMs && durationMs > 0) {
-    const videoDuration = await getYouTubeVideoDuration(apiKey, videoId);
-    if (videoDuration && Math.abs(videoDuration - durationMs) > 15000) {
-      return videoId; // still return it, but could flag as uncertain
-    }
-  }
+  const LYRICS_CHANNELS = /lyric|letra|camp|karaoke/i;
+  const OFFICIAL_CHANNELS = /official|vevo|- topic$/i;
+  const LYRICS_TITLES = /\(lyric|lyric\)|lyrics\b|\blyric\b|letra/i;
 
-  return videoId;
+  const scored = results.map((r) => {
+    let score = 0;
+    if (OFFICIAL_CHANNELS.test(r.channelTitle)) score += 10;
+    if (LYRICS_CHANNELS.test(r.channelTitle)) score -= 5;
+    if (LYRICS_TITLES.test(r.title)) score -= 3;
+    if (/official\s*(audio|video|music)/i.test(r.title)) score += 5;
+    return { ...r, score };
+  });
+  scored.sort((a, b) => b.score - a.score);
+
+  return scored[0].videoId;
 }
 
-async function youtubeSearch(apiKey: string, query: string): Promise<string | null> {
+type YTResult = { videoId: string; title: string; channelTitle: string };
+
+async function youtubeSearch(apiKey: string, query: string): Promise<YTResult[]> {
   try {
     const params = new URLSearchParams({
       part: "snippet",
       q: query,
       type: "video",
       videoCategoryId: "10",
-      maxResults: "1",
+      maxResults: "5",
       key: apiKey,
     });
     const res = await fetch(`${YOUTUBE_DATA_API}/search?${params}`);
-    if (!res.ok) return null;
-    const data = await res.json() as { items?: { id: { videoId: string } }[] };
-    return data.items?.[0]?.id?.videoId ?? null;
+    if (!res.ok) return [];
+    const data = await res.json() as { items?: { id: { videoId: string }; snippet: { title: string; channelTitle: string } }[] };
+    return (data.items ?? []).map((item) => ({
+      videoId: item.id.videoId,
+      title: item.snippet.title,
+      channelTitle: item.snippet.channelTitle,
+    }));
   } catch {
-    return null;
+    return [];
   }
 }
 
