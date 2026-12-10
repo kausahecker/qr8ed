@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import Sidebar from "@/components/sidebar";
 import { useImageColors } from "@/lib/use-image-color";
 import { useYouTubePlayer, type QueueItem } from "@/lib/youtube-player-context";
+import { pauseExternalPlayer } from "@/lib/pause-external";
 
 type PlaylistInfo = {
   id: string;
@@ -155,6 +156,7 @@ export default function PlaylistContent() {
       })
       .filter((x): x is QueueItem => x !== null);
     if (items.length === 0) return;
+    pauseExternalPlayer();
     const queueIdx = items.findIndex((it) => it.videoId === videoId);
     yt.playQueue(items, queueIdx >= 0 ? queueIdx : 0);
   };
@@ -178,6 +180,7 @@ export default function PlaylistContent() {
       })
       .filter((x): x is QueueItem => x !== null);
     if (items.length === 0) { toast("Songs currently unavailable"); return; }
+    pauseExternalPlayer();
     yt.playQueue(items, 0);
   };
 

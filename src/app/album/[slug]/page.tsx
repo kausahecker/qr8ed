@@ -11,6 +11,7 @@ import AppShell from "@/components/app-shell";
 import ExternalLinksBar, { buildExternalLinks } from "@/components/external-links";
 import { useImageColors } from "@/lib/use-image-color";
 import { useYouTubePlayer, type QueueItem } from "@/lib/youtube-player-context";
+import { pauseExternalPlayer } from "@/lib/pause-external";
 
 type AlbumData = {
   id: string;
@@ -152,6 +153,7 @@ function AlbumContent() {
     if (!album) return;
     audio?.pause();
     setPlayingTrack(null);
+    pauseExternalPlayer();
     yt.play(videoId, {
       name: trackData.name,
       artistName: trackData.artist.name,
@@ -185,6 +187,7 @@ function AlbumContent() {
     }
     audio?.pause();
     setPlayingTrack(null);
+    pauseExternalPlayer();
     const adjustedIndex = Math.min(startIndex, items.length - 1);
     yt.playQueue(items, adjustedIndex);
   };
@@ -215,6 +218,7 @@ function AlbumContent() {
       setPlayingTrack(null);
       return;
     }
+    pauseExternalPlayer();
     const a = new Audio(url);
     a.addEventListener("ended", () => { setPlayingTrack(null); setProgress(0); });
     a.addEventListener("timeupdate", () => {

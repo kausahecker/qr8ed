@@ -13,6 +13,7 @@ import ReportButton from "@/components/report-button";
 
 
 import SyncedLyrics from "@/components/synced-lyrics";
+import { pauseExternalPlayer } from "@/lib/pause-external";
 import { useMediaSSE } from "@/lib/use-media-sse";
 import { useYouTubePlayer } from "@/lib/youtube-player-context";
 
@@ -319,6 +320,7 @@ function TrackContent() {
   const startYoutubePlayback = () => {
     if (!youtubeVideoId) { toast("Song currently unavailable"); return; }
     if (!track) return;
+    pauseExternalPlayer();
     yt.play(youtubeVideoId, {
       name: track.name,
       artistName: track.artist.name,
@@ -349,8 +351,9 @@ function TrackContent() {
     if (!track?.previewUrl) return;
     if (audio) {
       if (playing) { audio.pause(); setPlaying(false); }
-      else { audio.play().catch(() => setPlaying(false)); setPlaying(true); }
+      else { pauseExternalPlayer(); audio.play().catch(() => setPlaying(false)); setPlaying(true); }
     } else {
+      pauseExternalPlayer();
       const a = new Audio(track.previewUrl);
       a.addEventListener("ended", () => setPlaying(false));
       a.addEventListener("error", () => setPlaying(false));
