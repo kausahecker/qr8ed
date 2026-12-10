@@ -94,6 +94,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
   const playerRef = useRef<YT.Player | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pushRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const scrobbledRef = useRef(false);
   const pendingVideoRef = useRef<{ videoId: string; track: TrackInfo } | null>(null);
   const stateRef = useRef(state);
@@ -123,12 +124,21 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
 
   const startPolling = useCallback(() => {
     if (pollRef.current) clearInterval(pollRef.current);
+    if (pushRef.current) clearInterval(pushRef.current);
+    // Fast position polling (500ms) for smooth lyrics sync
     pollRef.current = setInterval(() => {
       const p = playerRef.current;
       if (!p?.getCurrentTime || !p?.getDuration) return;
       const pos = p.getCurrentTime();
       const dur = p.getDuration();
       setState((s) => ({ ...s, position: pos, duration: dur > 0 ? dur : s.duration }));
+    }, 500);
+    // Slower media status push + scrobble check (2s)
+    pushRef.current = setInterval(() => {
+      const p = playerRef.current;
+      if (!p?.getCurrentTime || !p?.getDuration) return;
+      const pos = p.getCurrentTime();
+      const dur = p.getDuration();
       pushMediaStatus("playing", pos, dur);
 
       if (!scrobbledRef.current && dur > 0 && pos > dur * 0.5 && stateRef.current.track) {
@@ -147,11 +157,12 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
           }),
         }).catch(() => {});
       }
-    }, 1000);
+    }, 2000);
   }, [pushMediaStatus]);
 
   const stopPolling = useCallback(() => {
     if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+    if (pushRef.current) { clearInterval(pushRef.current); pushRef.current = null; }
   }, []);
 
   const createPlayer = useCallback((videoId: string, track: TrackInfo) => {

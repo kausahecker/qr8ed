@@ -301,7 +301,8 @@ export default function SyncedLyrics({
   const lines = parseLrc(syncedLyrics);
   const ssePlayback = usePlaybackPosition(trackName, artistName, isLive);
   const hasYoutubeOverride = youtubePosition !== undefined;
-  const position = hasYoutubeOverride ? youtubePosition : ssePlayback.position;
+  // Add small lookahead to compensate for YT iframe API polling delay
+  const position = hasYoutubeOverride ? youtubePosition + 0.5 : ssePlayback.position;
   const isPlaying = hasYoutubeOverride ? (youtubeIsPlaying ?? false) : ssePlayback.isPlaying;
   const isCurrentTrack = hasYoutubeOverride ? true : ssePlayback.isCurrentTrack;
   const containerRef = useRef<HTMLDivElement>(null);
