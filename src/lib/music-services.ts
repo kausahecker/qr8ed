@@ -55,7 +55,10 @@ async function spotifyFetch(path: string): Promise<unknown | null> {
     const res = await fetch(`https://api.spotify.com/v1${path}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      console.error("[spotifyFetch] not ok:", res.status, res.statusText, "path:", path);
+      return null;
+    }
     return await res.json();
   } catch {
     return null;
@@ -258,6 +261,7 @@ export async function getSpotifyArtistAlbums(spotifyId: string): Promise<
 
   while (url) {
     const data = (await spotifyFetch(url)) as SpotifyAlbumsResponse | null;
+    console.log("[getSpotifyArtistAlbums]", spotifyId, "url:", url, "data:", JSON.stringify(data)?.slice(0, 500));
     if (!data?.items) break;
     allItems.push(...data.items);
     // Spotify returns full URL in `next`, extract the path
