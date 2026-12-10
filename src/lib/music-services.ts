@@ -62,7 +62,8 @@ async function spotifyFetch(path: string): Promise<unknown | null> {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!res.ok) {
-      console.error(`[spotifyFetch] ${res.status} ${res.statusText} for ${path.slice(0, 100)}`);
+      const body = await res.text().catch(() => "");
+      console.error(`[spotifyFetch] ${res.status} ${res.statusText} for ${path.slice(0, 100)} body: ${body.slice(0, 300)}`);
       return null;
     }
     return await res.json();
@@ -264,7 +265,7 @@ export async function getSpotifyArtistAlbums(spotifyId: string): Promise<
   type SpotifyAlbumsResponse = { items?: SpotifyAlbumItem[]; next?: string | null; total?: number };
 
   const allItems: SpotifyAlbumItem[] = [];
-  let url: string | null = `/artists/${spotifyId}/albums?include_groups=album%2Csingle%2Ccompilation`;
+  let url: string | null = `/artists/${spotifyId}/albums`;
 
   while (url) {
     const data = (await spotifyFetch(url)) as SpotifyAlbumsResponse | null;
