@@ -13,6 +13,8 @@ import {
   searchDeezer,
   searchItunes,
   searchGenius,
+  searchGeniusArtist,
+  getGeniusArtistAlbums,
   getGeniusArtistSongs,
   makeTrackSlug,
   makeAlbumSlug,
@@ -147,17 +149,51 @@ export async function GET(
     }
   }
 
-  // --- 2b. Backfill iTunes + Genius artist URLs (only use already-linked IDs) ---
+  // --- 2b. Backfill Genius artist link ---
+  if (!artist.geniusId) {
+    const ga = await searchGeniusArtist(artist.name);
+    if (ga.id) {
+      await prisma.artist.update({ where: { id: artist.id }, data: { geniusId: String(ga.id), geniusUrl: ga.url } }).catch(() => {});
+      Object.assign(artist, { geniusId: String(ga.id), geniusUrl: ga.url });
+    }
+  }
 
-  // --- 3. Album enrichment: Spotify first, iTunes fallback, then Deezer ---
+  // --- 3. Album enrichment: Genius primary, Spotify backup, then iTunes/Deezer ---
   const BATCH = 10;
+  let albumsPopulated = artist.albums.length > 0;
 
-  // Step 0: Spotify albums (primary source — uses exact artist ID)
-  let spotifyAlbumsPopulated = artist.albums.length > 0;
-  if (artist.spotifyId && !spotifyAlbumsPopulated) {
+  // Step 0: Genius albums (primary — no rate limiting issues)
+  if (!albumsPopulated && artist.geniusId) {
+    const geniusAlbums = await getGeniusArtistAlbums(parseInt(artist.geniusId));
+    if (geniusAlbums.length > 0) {
+      albumsPopulated = true;
+      for (let i = 0; i < geniusAlbums.length; i += BATCH) {
+        await Promise.all(geniusAlbums.slice(i, i + BATCH).map((ga) => {
+          const albumSlug = makeAlbumSlug(ga.name, artist!.name);
+          return prisma.album.upsert({
+            where: { slug: albumSlug },
+            update: {
+              ...(ga.image ? { image: ga.image } : {}),
+              ...(ga.releaseDate ? { releaseDate: ga.releaseDate } : {}),
+            },
+            create: {
+              name: ga.name,
+              slug: albumSlug,
+              artistId: artist!.id,
+              image: ga.image,
+              releaseDate: ga.releaseDate,
+            },
+          }).catch(() => {});
+        }));
+      }
+    }
+  }
+
+  // Step 1: Spotify albums (backup — enrich with spotifyId, images, track counts)
+  if (artist.spotifyId) {
     const spotifyAlbums = await getSpotifyArtistAlbums(artist.spotifyId);
     if (spotifyAlbums.length > 0) {
-      spotifyAlbumsPopulated = true;
+      albumsPopulated = true;
       for (let i = 0; i < spotifyAlbums.length; i += BATCH) {
         await Promise.all(spotifyAlbums.slice(i, i + BATCH).map((sa) => {
           const albumSlug = makeAlbumSlug(sa.name, artist!.name);
@@ -188,42 +224,39 @@ export async function GET(
     }
   }
 
-  // Step A: Try iTunes artist albums (skip if Spotify already populated, only use existing itunesId)
-  let itunesAlbums: Awaited<ReturnType<typeof getItunesArtistAlbums>> = [];
-  const itunesArtistId = artist.itunesId ? parseInt(artist.itunesId) : null;
-
-  if (!spotifyAlbumsPopulated && itunesArtistId) {
-    itunesAlbums = await getItunesArtistAlbums(itunesArtistId);
-  }
-
-  if (!spotifyAlbumsPopulated && itunesAlbums.length > 0) {
-    for (let i = 0; i < itunesAlbums.length; i += BATCH) {
-      await Promise.all(itunesAlbums.slice(i, i + BATCH).map((ia) => {
-        const albumSlug = makeAlbumSlug(ia.name, artist!.name);
-        return prisma.album.upsert({
-          where: { slug: albumSlug },
-          update: {
-            ...(ia.artworkUrl ? { image: ia.artworkUrl } : {}),
-            ...(ia.releaseDate ? { releaseDate: ia.releaseDate } : {}),
-            ...(ia.trackCount ? { totalTracks: ia.trackCount } : {}),
-            itunesId: String(ia.collectionId),
-          },
-          create: {
-            name: ia.name,
-            slug: albumSlug,
-            artistId: artist!.id,
-            image: ia.artworkUrl,
-            releaseDate: ia.releaseDate,
-            totalTracks: ia.trackCount,
-            itunesId: String(ia.collectionId),
-          },
-        }).catch(() => {});
-      }));
+  // Step 2: iTunes fallback (only use existing itunesId)
+  if (!albumsPopulated && artist.itunesId) {
+    const itunesAlbums = await getItunesArtistAlbums(parseInt(artist.itunesId));
+    if (itunesAlbums.length > 0) {
+      albumsPopulated = true;
+      for (let i = 0; i < itunesAlbums.length; i += BATCH) {
+        await Promise.all(itunesAlbums.slice(i, i + BATCH).map((ia) => {
+          const albumSlug = makeAlbumSlug(ia.name, artist!.name);
+          return prisma.album.upsert({
+            where: { slug: albumSlug },
+            update: {
+              ...(ia.artworkUrl ? { image: ia.artworkUrl } : {}),
+              ...(ia.releaseDate ? { releaseDate: ia.releaseDate } : {}),
+              ...(ia.trackCount ? { totalTracks: ia.trackCount } : {}),
+              itunesId: String(ia.collectionId),
+            },
+            create: {
+              name: ia.name,
+              slug: albumSlug,
+              artistId: artist!.id,
+              image: ia.artworkUrl,
+              releaseDate: ia.releaseDate,
+              totalTracks: ia.trackCount,
+              itunesId: String(ia.collectionId),
+            },
+          }).catch(() => {});
+        }));
+      }
     }
   }
 
-  // Step B: If neither Spotify nor iTunes returned albums, fall back to Deezer (only if already linked)
-  if (!spotifyAlbumsPopulated && itunesAlbums.length === 0 && artist.deezerIdExt) {
+  // Step 3: Deezer fallback (only if already linked)
+  if (!albumsPopulated && artist.deezerIdExt) {
     const deezerId = parseInt(artist.deezerIdExt);
     if (deezerId) {
       const deezerAlbums = await getDeezerArtistAlbums(deezerId);
@@ -253,24 +286,6 @@ export async function GET(
             },
           }).catch(() => {});
         }));
-      }
-    }
-  }
-
-  // Step C: Genius fallback for release dates (only if already linked)
-  if (artist.geniusId) {
-    const albumsMissingDates = await prisma.album.findMany({
-      where: { artistId: artist.id, releaseDate: null },
-      select: { id: true, name: true },
-    });
-    if (albumsMissingDates.length > 0) {
-      const geniusSongs = await getGeniusArtistSongs(parseInt(artist.geniusId));
-      for (const album of albumsMissingDates) {
-        const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
-        const match = geniusSongs.find((s) => s.albumName && normalize(s.albumName) === normalize(album.name));
-        if (match?.releaseDate) {
-          await prisma.album.update({ where: { id: album.id }, data: { releaseDate: match.releaseDate } }).catch(() => {});
-        }
       }
     }
   }

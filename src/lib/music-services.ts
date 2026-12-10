@@ -918,6 +918,55 @@ export async function getGeniusArtistSongs(artistId: number): Promise<
   }));
 }
 
+export async function searchGeniusArtist(
+  artistName: string
+): Promise<{ id: number | null; url: string | null; image: string | null }> {
+  const empty = { id: null, url: null, image: null };
+  const data = (await geniusFetch(
+    `/search?q=${encodeURIComponent(artistName)}`
+  )) as { hits?: { result: { primary_artist: { id: number; url: string; name: string; image_url?: string } } }[] } | null;
+  if (!data?.hits?.length) return empty;
+  const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const target = normalize(artistName);
+  for (const hit of data.hits) {
+    const a = hit.result.primary_artist;
+    if (a && normalize(a.name) === target) {
+      return { id: a.id, url: a.url, image: a.image_url ?? null };
+    }
+  }
+  return empty;
+}
+
+export async function getGeniusArtistAlbums(artistId: number): Promise<
+  { name: string; image: string | null; releaseDate: string | null }[]
+> {
+  const allSongs: { album?: { name: string; cover_art_url?: string }; release_date_for_display?: string }[] = [];
+  let page = 1;
+  while (page <= 3) {
+    const data = (await geniusFetch(`/artists/${artistId}/songs?sort=release_date&per_page=50&page=${page}`)) as {
+      songs?: { album?: { name: string; cover_art_url?: string }; release_date_for_display?: string }[];
+      next_page?: number | null;
+    } | null;
+    if (!data?.songs?.length) break;
+    allSongs.push(...data.songs);
+    if (!data.next_page) break;
+    page = data.next_page;
+  }
+  const seen = new Map<string, { name: string; image: string | null; releaseDate: string | null }>();
+  for (const s of allSongs) {
+    if (!s.album?.name) continue;
+    const key = s.album.name.toLowerCase().trim();
+    if (!seen.has(key)) {
+      seen.set(key, {
+        name: s.album.name,
+        image: s.album.cover_art_url ?? null,
+        releaseDate: s.release_date_for_display ?? null,
+      });
+    }
+  }
+  return Array.from(seen.values());
+}
+
 // --- Genius lyrics scraping ---
 
 export async function getLrcLibLyrics(track: string, artist: string): Promise<{ plain: string | null; synced: string | null }> {
