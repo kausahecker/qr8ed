@@ -142,13 +142,13 @@ export async function GET(
           if (artist) primaryArtistId = artist.id;
         }
 
-        const existing = await prisma.track.findUnique({ where: { slug: trackSlug } });
-        if (existing) {
-          if (!existing.albumId || existing.albumId !== album.id) {
-            await prisma.track.update({ where: { id: existing.id }, data: { albumId: album.id } }).catch(() => {});
+        let trackRecord = await prisma.track.findUnique({ where: { slug: trackSlug } });
+        if (trackRecord) {
+          if (!trackRecord.albumId || trackRecord.albumId !== album.id) {
+            await prisma.track.update({ where: { id: trackRecord.id }, data: { albumId: album.id } }).catch(() => {});
           }
         } else {
-          await prisma.track.create({
+          trackRecord = await prisma.track.create({
             data: {
               name: st.name,
               slug: trackSlug,
@@ -160,6 +160,32 @@ export async function GET(
               spotifyUrl: st.url,
             },
           }).catch(() => null);
+        }
+
+        // Create TrackArtist entries for all artists on this track
+        if (trackRecord && st.artists.length > 0) {
+          await prisma.trackArtist.upsert({
+            where: { trackId_artistId: { trackId: trackRecord.id, artistId: primaryArtistId } },
+            update: {},
+            create: { trackId: trackRecord.id, artistId: primaryArtistId, role: "primary" },
+          }).catch(() => {});
+          for (const spArtist of st.artists.slice(1)) {
+            const featSlug = makeArtistSlug(spArtist.name);
+            let featArtist = await prisma.artist.findUnique({ where: { slug: featSlug } });
+            if (!featArtist) {
+              featArtist = await prisma.artist.create({
+                data: { name: spArtist.name, slug: featSlug, spotifyId: spArtist.id, spotifyUrl: spArtist.url },
+              }).catch(() => null);
+              if (!featArtist) featArtist = await prisma.artist.findUnique({ where: { slug: featSlug } });
+            }
+            if (featArtist) {
+              await prisma.trackArtist.upsert({
+                where: { trackId_artistId: { trackId: trackRecord.id, artistId: featArtist.id } },
+                update: {},
+                create: { trackId: trackRecord.id, artistId: featArtist.id, role: "featured" },
+              }).catch(() => {});
+            }
+          }
         }
       }
       populated = true;
