@@ -1,4 +1,5 @@
 const { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, shell } = require("electron");
+const { autoUpdater } = require("electron-updater");
 const path = require("path");
 const { exec } = require("child_process");
 const { promisify } = require("util");
@@ -24,6 +25,92 @@ const store = new Store();
 let mainWindow = null;
 let tray = null;
 let scrobbler = null;
+let updateWindow = null;
+
+function setupAutoUpdater() {
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+
+  autoUpdater.on("update-available", (info) => {
+    console.log(`Update available: v${info.version}`);
+    showUpdateOverlay(`Downloading update v${info.version}...`, 0);
+  });
+
+  autoUpdater.on("download-progress", (progress) => {
+    const pct = Math.round(progress.percent);
+    if (updateWindow && !updateWindow.isDestroyed()) {
+      updateWindow.webContents.executeJavaScript(
+        `document.getElementById('progress').style.width='${pct}%';` +
+        `document.getElementById('status').textContent='Downloading... ${pct}%';`
+      );
+    }
+  });
+
+  autoUpdater.on("update-downloaded", (info) => {
+    console.log(`Update downloaded: v${info.version}`);
+    if (updateWindow && !updateWindow.isDestroyed()) {
+      updateWindow.webContents.executeJavaScript(
+        `document.getElementById('progress').style.width='100%';` +
+        `document.getElementById('status').textContent='Installing update...';`
+      );
+    }
+    setTimeout(() => {
+      app.isQuitting = true;
+      autoUpdater.quitAndInstall(false, true);
+    }, 1500);
+  });
+
+  autoUpdater.on("error", (err) => {
+    console.error("Auto-update error:", err.message);
+    if (updateWindow && !updateWindow.isDestroyed()) {
+      updateWindow.close();
+      updateWindow = null;
+    }
+  });
+
+  autoUpdater.checkForUpdates();
+}
+
+function showUpdateOverlay(statusText) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.hide();
+  }
+
+  updateWindow = new BrowserWindow({
+    width: 420,
+    height: 220,
+    resizable: false,
+    movable: true,
+    minimizable: false,
+    maximizable: false,
+    closable: false,
+    alwaysOnTop: true,
+    frame: false,
+    transparent: true,
+    icon: path.join(__dirname, "..", "assets", "icon.png"),
+    webPreferences: { contextIsolation: true, nodeIntegration: false },
+  });
+
+  const html = `<!DOCTYPE html>
+<html><head><style>
+  body { margin:0; font-family:'Segoe UI',sans-serif; background:rgba(10,10,12,0.95);
+         color:#fff; display:flex; flex-direction:column; align-items:center;
+         justify-content:center; height:100vh; border-radius:16px;
+         border:1px solid rgba(255,255,255,0.1); -webkit-app-region:drag; }
+  h2 { margin:0 0 4px; font-size:18px; font-weight:700; }
+  .sub { color:rgba(255,255,255,0.5); font-size:12px; margin-bottom:20px; }
+  #status { font-size:14px; margin-bottom:12px; color:rgba(255,255,255,0.8); }
+  .bar { width:280px; height:6px; background:rgba(255,255,255,0.1); border-radius:3px; overflow:hidden; }
+  #progress { height:100%; width:0%; background:#e11d48; border-radius:3px; transition:width 0.3s; }
+</style></head><body>
+  <h2>qr8ed Update</h2>
+  <p class="sub">A required update is being installed</p>
+  <p id="status">${statusText}</p>
+  <div class="bar"><div id="progress"></div></div>
+</body></html>`;
+
+  updateWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+}
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -267,6 +354,7 @@ app.whenReady().then(() => {
   createWindow();
   createTray();
   startScrobbler();
+  setupAutoUpdater();
 
   app.on("activate", () => {
     if (mainWindow) {

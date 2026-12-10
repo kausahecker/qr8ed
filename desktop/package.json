@@ -16,6 +16,13 @@
   "build": {
     "appId": "com.qr8ed.device-connector",
     "productName": "qr8ed Device Connector",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "kausahecker",
+        "repo": "qr8ed"
+      }
+    ],
     "directories": {
       "output": "dist"
     },
@@ -52,6 +59,7 @@
   "dependencies": {
     "@eisland/windows-smtc-helper": "^26.0.6",
     "electron-store": "^8.2.0",
+    "electron-updater": "^6.8.11",
     "koffi": "^3.4.1"
   },
   "devDependencies": {
