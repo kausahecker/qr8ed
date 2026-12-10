@@ -54,7 +54,7 @@ async function getSpotifyToken(): Promise<string | null> {
   }
 }
 
-async function spotifyFetch(path: string, retries = 2): Promise<unknown | null> {
+async function spotifyFetch(path: string, retries = 1): Promise<unknown | null> {
   const token = await getSpotifyToken();
   if (!token) return null;
   try {
@@ -62,7 +62,7 @@ async function spotifyFetch(path: string, retries = 2): Promise<unknown | null> 
       headers: { Authorization: `Bearer ${token}` },
     });
     if (res.status === 429 && retries > 0) {
-      const retryAfter = parseInt(res.headers.get("Retry-After") || "2", 10);
+      const retryAfter = Math.min(parseInt(res.headers.get("Retry-After") || "1", 10), 3);
       await new Promise((r) => setTimeout(r, retryAfter * 1000));
       return spotifyFetch(path, retries - 1);
     }
