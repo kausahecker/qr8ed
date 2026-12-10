@@ -34,7 +34,7 @@ export default function AlbumPage() {
   return <Suspense><AlbumContent /></Suspense>;
 }
 
-function AlbumSleeve({ image, spinning }: { image: string | null; spinning?: boolean }) {
+function AlbumSleeve({ image, spinning, onPlay }: { image: string | null; spinning?: boolean; onPlay?: () => void }) {
   return (
     <div className="relative mx-auto sm:mx-0 w-56 h-56 sm:w-64 sm:h-64 mr-16 sm:mr-20">
       {/* Vinyl disc — sits behind the sleeve, pokes out right */}
@@ -69,13 +69,23 @@ function AlbumSleeve({ image, spinning }: { image: string | null; spinning?: boo
       </div>
 
       {/* Album sleeve — square cover art on top */}
-      <div className="relative h-56 w-56 sm:h-64 sm:w-64 rounded-lg overflow-hidden ring-1 ring-border shadow-xl z-10">
+      <div className="group/art relative h-56 w-56 sm:h-64 sm:w-64 rounded-lg overflow-hidden ring-1 ring-border shadow-xl z-10">
         {image ? (
           <img src={image} alt="" className="h-full w-full object-cover" />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-surface">
             <Music className="h-12 w-12 text-muted" />
           </div>
+        )}
+        {onPlay && (
+          <button
+            onClick={onPlay}
+            className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 group-hover/art:opacity-100 transition-opacity cursor-pointer"
+          >
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-red-500 shadow-xl shadow-red-500/30">
+              <Play className="h-6 w-6 ml-0.5 text-white" fill="white" />
+            </div>
+          </button>
         )}
       </div>
     </div>
@@ -257,7 +267,7 @@ function AlbumContent() {
           </button>
           {/* Header: Vinyl + Info */}
           <div className="flex flex-col sm:flex-row gap-4 items-center sm:items-start mb-12 group/sleeve">
-            <AlbumSleeve image={album.image} spinning={!!playingTrack || (yt.active && yt.playing && album.tracks.some((t) => yt.track?.slug === t.slug))} />
+            <AlbumSleeve image={album.image} spinning={!!playingTrack || (yt.active && yt.playing && album.tracks.some((t) => yt.track?.slug === t.slug))} onPlay={hasAnyYtVideo ? () => playAllYt(0) : undefined} />
 
             <div className="flex-1 text-center sm:text-left sm:pt-4 transition-all duration-500 ease-out sm:group-hover/sleeve:pl-12">
               <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-2">{album.name}</h1>
@@ -277,17 +287,8 @@ function AlbumContent() {
                 <span>{trackCount} track{trackCount !== 1 && "s"}</span>
               </div>
 
-              {/* Play All + Save + External links */}
+              {/* Save + External links */}
               <div className="mt-5 flex flex-wrap items-center gap-3">
-                {hasAnyYtVideo && (
-                  <button
-                    onClick={() => playAllYt(0)}
-                    className="inline-flex items-center gap-2 rounded-full bg-red-500 px-5 py-2.5 text-sm font-medium text-white shadow-lg shadow-red-500/20 transition-all hover:shadow-red-500/30 hover:scale-[1.02]"
-                  >
-                    <Play className="h-4 w-4" fill="white" />
-                    Play All
-                  </button>
-                )}
                 <SaveButton
                   type="album"
                   entityId={album.id}
