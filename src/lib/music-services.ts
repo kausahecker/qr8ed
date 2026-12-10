@@ -61,9 +61,13 @@ async function spotifyFetch(path: string): Promise<unknown | null> {
     const res = await fetch(`https://api.spotify.com/v1${path}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      console.error(`[spotifyFetch] ${res.status} ${res.statusText} for ${path.slice(0, 100)}`);
+      return null;
+    }
     return await res.json();
-  } catch {
+  } catch (e) {
+    console.error(`[spotifyFetch] error for ${path.slice(0, 100)}:`, e);
     return null;
   }
 }
