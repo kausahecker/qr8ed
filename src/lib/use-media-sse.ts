@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 export interface MediaSSEState {
   track: string | null;
@@ -22,51 +22,57 @@ type Listener = () => void;
 let state: MediaSSEState | null = null;
 let listeners = new Set<Listener>();
 let refCount = 0;
-let es: EventSource | null = null;
-let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let pollTimer: ReturnType<typeof setTimeout> | null = null;
 
 function notify() {
   for (const l of listeners) l();
 }
 
-function connect() {
+async function poll() {
+  try {
+    const res = await fetch("/api/media-status");
+    if (!res.ok) return;
+    const data = await res.json();
+    const next = data.state as MediaSSEState | null;
+    if (!next) {
+      if (state !== null) {
+        state = null;
+        notify();
+      }
+      return;
+    }
+    if (state && state.ts === next.ts && state.playbackStatus === next.playbackStatus) return;
+    state = next;
+    notify();
+  } catch {}
+}
+
+function startPolling() {
   if (typeof window === "undefined") return;
   if ((window as unknown as { deviceConnector?: unknown }).deviceConnector) return;
 
-  es = new EventSource("/api/media-stream?channel=state");
+  poll();
+  pollTimer = setInterval(poll, 3000);
+}
 
-  es.addEventListener("media-state", (e) => {
-    try {
-      const next = JSON.parse(e.data);
-      if (state && state.ts === next.ts && state.playbackStatus === next.playbackStatus) return;
-      state = next;
-      notify();
-    } catch {}
-  });
-
-  es.onerror = () => {
-    es?.close();
-    es = null;
-    reconnectTimer = setTimeout(connect, 3000);
-  };
+function stopPolling() {
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
 }
 
 function subscribe(listener: Listener): () => void {
   listeners.add(listener);
   refCount++;
-  if (refCount === 1 && !es) {
-    connect();
+  if (refCount === 1 && !pollTimer) {
+    startPolling();
   }
   return () => {
     listeners.delete(listener);
     refCount--;
     if (refCount === 0) {
-      es?.close();
-      es = null;
-      if (reconnectTimer) {
-        clearTimeout(reconnectTimer);
-        reconnectTimer = null;
-      }
+      stopPolling();
     }
   };
 }
