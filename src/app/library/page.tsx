@@ -40,179 +40,337 @@ function isOwnPlaylist(p: SavedPlaylist, userId: string): boolean {
   return p.ownerId === userId;
 }
 
-/* ─── Wood & Cabinet Styling Constants ─── */
+/* ─── Shared: dark green striped wallpaper + corner ambient occlusion ─── */
 
-const WOOD_SHELF = "bg-gradient-to-br from-[#7A5C1A] via-[#6B4F12] to-[#5A3E0E]";
-const COMPARTMENT_BG = "bg-gradient-to-b from-[#1a1208] via-[#1f150a] to-[#15100a]";
-const COMPARTMENT_SHADOW = "shadow-[inset_0_4px_12px_rgba(0,0,0,0.7),inset_0_1px_3px_rgba(0,0,0,0.5)]";
+function CompartmentBack() {
+  return (
+    <>
+      {/* Dark green striped wallpaper */}
+      <div className="absolute inset-0" style={{
+        background: "linear-gradient(180deg, #1a2614 0%, #182312 50%, #141e10 100%)",
+      }} />
+      <div className="absolute inset-0 opacity-30" style={{
+        backgroundImage: "repeating-linear-gradient(90deg, rgba(0,0,0,0.25) 0px, rgba(0,0,0,0.25) 1px, transparent 1px, transparent 6px)",
+        backgroundSize: "6px 100%",
+      }} />
+      {/* Corner ambient occlusion shadows */}
+      <div className="absolute inset-0 pointer-events-none" style={{
+        boxShadow: "inset 0 8px 20px rgba(0,0,0,0.6), inset 0 -4px 12px rgba(0,0,0,0.3), inset 8px 0 16px rgba(0,0,0,0.4), inset -8px 0 16px rgba(0,0,0,0.4)",
+      }} />
+      {/* Warm top spotlight */}
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[90%] h-[50%] pointer-events-none" style={{
+        background: "radial-gradient(ellipse 70% 60% at 50% 0%, rgba(255,200,100,0.07), transparent 70%)",
+      }} />
+    </>
+  );
+}
+
+/* ─── Realistic wood shelf plank (horizontal) ─── */
+
+function WoodShelf() {
+  return (
+    <div className="relative w-full" style={{ height: 14 }}>
+      {/* Main wood body */}
+      <div className="absolute inset-0 rounded-[1px]" style={{
+        background: "linear-gradient(180deg, #A07828 0%, #8B6820 15%, #7A5A18 40%, #6B4E14 70%, #5C4210 100%)",
+        boxShadow: "0 3px 8px rgba(0,0,0,0.5), 0 1px 2px rgba(0,0,0,0.3)",
+      }} />
+      {/* Top edge highlight */}
+      <div className="absolute top-0 left-0 right-0 h-[2px] rounded-t-[1px]" style={{
+        background: "linear-gradient(90deg, rgba(200,160,80,0.3), rgba(220,180,100,0.5) 50%, rgba(200,160,80,0.3))",
+      }} />
+      {/* Bottom edge shadow */}
+      <div className="absolute bottom-0 left-0 right-0 h-[2px]" style={{
+        background: "linear-gradient(90deg, rgba(0,0,0,0.3), rgba(0,0,0,0.15) 50%, rgba(0,0,0,0.3))",
+      }} />
+      {/* Wood grain lines */}
+      <div className="absolute inset-0 opacity-[0.12]" style={{
+        backgroundImage: "repeating-linear-gradient(180deg, transparent 0px, transparent 2px, rgba(0,0,0,0.3) 2px, rgba(0,0,0,0.3) 3px, transparent 3px, transparent 5px)",
+      }} />
+    </div>
+  );
+}
 
 /* ─── Cabinet Compartment Components ─── */
 
 function CassetteCompartment({ count, onClick }: { count: number; onClick: () => void }) {
+  const tapeColors = [
+    { body: "#C23B6B", label: "#E8A0B8", reel: "#2a1520" },
+    { body: "#8B4F3E", label: "#D4A88A", reel: "#2a1a14" },
+    { body: "#3E5F8B", label: "#8AAED4", reel: "#14202a" },
+    { body: "#6B8B3E", label: "#A8D48A", reel: "#1a2a14" },
+  ];
   return (
-    <button onClick={onClick} className="group relative w-full h-full cursor-pointer">
-      <div className={`absolute inset-0 ${COMPARTMENT_BG} ${COMPARTMENT_SHADOW} flex flex-col items-center justify-center gap-2 p-4 transition-all duration-300`}>
-        {/* Warm spotlight */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[80%] h-[40%] bg-[radial-gradient(ellipse_at_top,rgba(255,200,100,0.06),transparent_70%)] pointer-events-none" />
-
-        {/* Cassette tapes stacked */}
-        <div className="relative flex flex-col gap-1.5 w-full max-w-[140px]">
-          {[0, 1, 2].map((row) => {
-            const hasTape = row < Math.min(Math.ceil(count / 4), 3);
+    <button onClick={onClick} className="group relative w-full h-full cursor-pointer overflow-hidden">
+      <CompartmentBack />
+      <div className="relative z-10 flex flex-col h-full p-3 sm:p-5">
+        {/* Cassette tapes sitting on the shelf bottom */}
+        <div className="flex-1 flex flex-col justify-end gap-2 items-center">
+          {Array.from({ length: Math.min(Math.max(Math.ceil(count / 3), 1), 4) }).map((_, i) => {
+            const c = tapeColors[i % tapeColors.length];
+            const filled = i < Math.ceil(count / 3);
+            if (!filled && count > 0) return null;
             return (
-              <div key={row} className={`h-7 rounded-sm transition-all duration-300 ${
-                hasTape
-                  ? `${["bg-gradient-to-r from-[#8B2252] via-[#A0325F] to-[#8B2252]",
-                       "bg-gradient-to-r from-[#6B3A2E] via-[#8B4F3E] to-[#6B3A2E]",
-                       "bg-gradient-to-r from-[#2E4B6B] via-[#3E5F8B] to-[#2E4B6B]"][row]} ring-1 ring-black/40`
-                  : "bg-[#0d0a06]/60"
-              }`}>
-                {hasTape && (
-                  <div className="flex items-center justify-center h-full gap-2 px-2">
-                    <div className="h-3.5 w-3.5 rounded-full bg-black/50 ring-1 ring-white/5" />
-                    <div className="flex-1 h-2 bg-black/30 rounded-sm" />
-                    <div className="h-3.5 w-3.5 rounded-full bg-black/50 ring-1 ring-white/5" />
-                  </div>
+              <div key={i} className="relative w-[80%] max-w-[160px]" style={{ height: 32 }}>
+                {/* Tape body */}
+                <div className="absolute inset-0 rounded-[3px]" style={{
+                  background: count === 0 ? "#1a1510" : `linear-gradient(180deg, ${c.body} 0%, ${c.body}cc 100%)`,
+                  boxShadow: count === 0 ? "none" : `0 2px 4px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.15), inset 0 -1px 0 rgba(0,0,0,0.3)`,
+                }} />
+                {count > 0 && (
+                  <>
+                    {/* Label area */}
+                    <div className="absolute top-[4px] left-[12%] right-[12%] h-[14px] rounded-[2px]" style={{
+                      background: `linear-gradient(180deg, ${c.label} 0%, ${c.label}bb 100%)`,
+                      boxShadow: "inset 0 1px 0 rgba(255,255,255,0.3), inset 0 -1px 0 rgba(0,0,0,0.1)",
+                    }}>
+                      {/* Label text lines */}
+                      <div className="flex flex-col justify-center h-full px-2 gap-[2px]">
+                        <div className="h-[1.5px] w-[60%] bg-black/20 rounded-full" />
+                        <div className="h-[1.5px] w-[40%] bg-black/15 rounded-full" />
+                      </div>
+                    </div>
+                    {/* Reel windows */}
+                    <div className="absolute bottom-[3px] left-[18%] h-[10px] w-[10px] rounded-full" style={{
+                      background: `radial-gradient(circle, ${c.reel} 40%, rgba(0,0,0,0.6) 100%)`,
+                      boxShadow: "inset 0 1px 2px rgba(0,0,0,0.5)",
+                    }}>
+                      <div className="absolute inset-[3px] rounded-full border border-white/10" />
+                    </div>
+                    <div className="absolute bottom-[3px] right-[18%] h-[10px] w-[10px] rounded-full" style={{
+                      background: `radial-gradient(circle, ${c.reel} 40%, rgba(0,0,0,0.6) 100%)`,
+                      boxShadow: "inset 0 1px 2px rgba(0,0,0,0.5)",
+                    }}>
+                      <div className="absolute inset-[3px] rounded-full border border-white/10" />
+                    </div>
+                    {/* Screw holes */}
+                    <div className="absolute top-[4px] left-[4px] h-[3px] w-[3px] rounded-full bg-black/40" />
+                    <div className="absolute top-[4px] right-[4px] h-[3px] w-[3px] rounded-full bg-black/40" />
+                  </>
                 )}
               </div>
             );
           })}
         </div>
 
-        {/* Label */}
-        <div className="mt-auto pt-1">
-          <p className="text-[11px] font-medium text-[#C4A45A]/80 group-hover:text-[#C4A45A] transition-colors tracking-wide">Playlists</p>
-          <p className="text-[9px] text-[#C4A45A]/40 text-center">{count}</p>
+        {/* Brass label plate */}
+        <div className="relative mx-auto mt-2 px-4 py-1 rounded-[2px]" style={{
+          background: "linear-gradient(180deg, #C4A45A 0%, #A08040 50%, #8B7030 100%)",
+          boxShadow: "0 1px 3px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,230,150,0.4)",
+        }}>
+          <p className="text-[9px] font-bold text-[#2a2010] tracking-[0.15em] uppercase text-center">Playlists</p>
+          <div className="absolute top-1 left-1 h-[2px] w-[2px] rounded-full bg-[#2a2010]/30" />
+          <div className="absolute top-1 right-1 h-[2px] w-[2px] rounded-full bg-[#2a2010]/30" />
         </div>
+        <p className="text-[9px] text-[#C4A45A]/30 text-center mt-0.5">{count}</p>
       </div>
-      <div className="absolute inset-0 bg-[#C4A45A]/0 group-hover:bg-[#C4A45A]/[0.03] transition-colors pointer-events-none" />
+      <div className="absolute inset-0 bg-amber-200/0 group-hover:bg-amber-200/[0.03] transition-colors pointer-events-none z-20" />
     </button>
   );
 }
 
 function VinylCompartment({ count, onClick }: { count: number; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="group relative w-full h-full cursor-pointer">
-      <div className={`absolute inset-0 ${COMPARTMENT_BG} ${COMPARTMENT_SHADOW} flex flex-col items-center justify-center gap-2 p-4 transition-all duration-300`}>
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[80%] h-[40%] bg-[radial-gradient(ellipse_at_top,rgba(255,200,100,0.06),transparent_70%)] pointer-events-none" />
-
-        {/* Vinyl records hanging on wall pegs */}
-        <div className="flex gap-3 items-end">
-          {Array.from({ length: Math.min(count, 3) }).map((_, i) => (
-            <div key={i} className="flex flex-col items-center">
-              <div className="w-[1px] h-2 bg-[#C4A45A]/20" />
-              <div className={`${[
-                "h-10 w-10", "h-12 w-12", "h-9 w-9"
-              ][i]} rounded-full ring-1 ring-white/5`}
-                style={{
-                  background: `radial-gradient(circle at center, #0a0a0a 20%, ${
-                    ["#1a0a0a", "#0a0a1a", "#0a1a0a"][i]
-                  } 50%, #111 100%)`,
-                }}
-              >
-                <div className="h-full w-full rounded-full flex items-center justify-center">
-                  <div className="h-2 w-2 rounded-full bg-[#C4A45A]/15 ring-1 ring-[#C4A45A]/10" />
-                </div>
-              </div>
-            </div>
-          ))}
-          {count === 0 && (
-            <div className="text-[#C4A45A]/10">
-              <svg className="h-12 w-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="0.5">
-                <circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="3" />
+    <button onClick={onClick} className="group relative w-full h-full cursor-pointer overflow-hidden">
+      <CompartmentBack />
+      <div className="relative z-10 flex flex-col h-full p-3 sm:p-5">
+        <div className="flex-1 flex items-center justify-center">
+          {count === 0 ? (
+            <div className="opacity-10">
+              <svg className="h-16 w-16" viewBox="0 0 100 100" fill="none">
+                <circle cx="50" cy="50" r="45" stroke="#C4A45A" strokeWidth="1" />
+                <circle cx="50" cy="50" r="30" stroke="#C4A45A" strokeWidth="0.5" />
+                <circle cx="50" cy="50" r="15" stroke="#C4A45A" strokeWidth="0.5" />
+                <circle cx="50" cy="50" r="5" fill="#C4A45A" fillOpacity="0.2" />
               </svg>
+            </div>
+          ) : (
+            <div className="relative flex items-end justify-center gap-1">
+              {/* Vinyl records leaning against each other like in a crate */}
+              {Array.from({ length: Math.min(count, 5) }).map((_, i) => {
+                const size = [72, 68, 64, 60, 56][i];
+                const tilt = [-8, -3, 2, 6, 10][i];
+                const colors = ["#8B2252", "#2E4B8B", "#4B8B2E", "#8B6B2E", "#6B2E8B"];
+                return (
+                  <div key={i} className="relative" style={{
+                    width: size, height: size,
+                    transform: `rotate(${tilt}deg)`,
+                    marginLeft: i > 0 ? -size * 0.55 : 0,
+                    zIndex: 5 - i,
+                  }}>
+                    {/* Record sleeve */}
+                    <div className="absolute inset-0 rounded-[2px]" style={{
+                      background: `linear-gradient(135deg, ${colors[i]}90 0%, ${colors[i]}60 100%)`,
+                      boxShadow: "2px 2px 6px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,255,255,0.08)",
+                    }} />
+                    {/* Vinyl peeking out */}
+                    <div className="absolute rounded-full" style={{
+                      width: size * 0.6, height: size * 0.6,
+                      top: size * 0.1, right: -size * 0.08,
+                      background: `radial-gradient(circle, #0a0a0a 25%, #1a1a1a 45%, #111 60%, #0a0a0a 100%)`,
+                      boxShadow: "1px 1px 4px rgba(0,0,0,0.6)",
+                    }}>
+                      {/* Grooves */}
+                      <div className="absolute inset-[20%] rounded-full border border-white/[0.03]" />
+                      <div className="absolute inset-[35%] rounded-full border border-white/[0.03]" />
+                      {/* Center hole */}
+                      <div className="absolute inset-[42%] rounded-full bg-[#C4A45A]/10" />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
 
-        <div className="mt-auto pt-1">
-          <p className="text-[11px] font-medium text-[#C4A45A]/80 group-hover:text-[#C4A45A] transition-colors tracking-wide">Tracks</p>
-          <p className="text-[9px] text-[#C4A45A]/40 text-center">{count}</p>
+        <div className="relative mx-auto mt-2 px-4 py-1 rounded-[2px]" style={{
+          background: "linear-gradient(180deg, #C4A45A 0%, #A08040 50%, #8B7030 100%)",
+          boxShadow: "0 1px 3px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,230,150,0.4)",
+        }}>
+          <p className="text-[9px] font-bold text-[#2a2010] tracking-[0.15em] uppercase text-center">Tracks</p>
+          <div className="absolute top-1 left-1 h-[2px] w-[2px] rounded-full bg-[#2a2010]/30" />
+          <div className="absolute top-1 right-1 h-[2px] w-[2px] rounded-full bg-[#2a2010]/30" />
         </div>
+        <p className="text-[9px] text-[#C4A45A]/30 text-center mt-0.5">{count}</p>
       </div>
-      <div className="absolute inset-0 bg-[#C4A45A]/0 group-hover:bg-[#C4A45A]/[0.03] transition-colors pointer-events-none" />
+      <div className="absolute inset-0 bg-amber-200/0 group-hover:bg-amber-200/[0.03] transition-colors pointer-events-none z-20" />
     </button>
   );
 }
 
 function AlbumCompartment({ count, onClick }: { count: number; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="group relative w-full h-full cursor-pointer">
-      <div className={`absolute inset-0 ${COMPARTMENT_BG} ${COMPARTMENT_SHADOW} flex flex-col items-center justify-center gap-2 p-4 transition-all duration-300`}>
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[80%] h-[40%] bg-[radial-gradient(ellipse_at_top,rgba(255,200,100,0.06),transparent_70%)] pointer-events-none" />
-
-        {/* Album sleeves standing upright like books on a shelf */}
-        <div className="flex items-end gap-[3px] h-16">
-          {Array.from({ length: Math.min(count, 7) }).map((_, i) => (
-            <div
-              key={i}
-              className={`rounded-t-[1px] ring-1 ring-black/30 w-4 ${
-                ["h-14 bg-gradient-to-b from-[#8B2252]/60 to-[#5A1535]/80",
-                 "h-12 bg-gradient-to-b from-[#6B3A2E]/60 to-[#4A2A1E]/80",
-                 "h-[52px] bg-gradient-to-b from-[#2E4B6B]/60 to-[#1E3550]/80",
-                 "h-[50px] bg-gradient-to-b from-[#4B6B2E]/60 to-[#354F1E]/80",
-                 "h-[54px] bg-gradient-to-b from-[#6B2E6B]/60 to-[#4A1E4A]/80",
-                 "h-[48px] bg-gradient-to-b from-[#2E6B6B]/60 to-[#1E4F4F]/80",
-                 "h-[53px] bg-gradient-to-b from-[#6B6B2E]/60 to-[#4F4F1E]/80"][i]
-              }`}
-            />
-          ))}
-          {count === 0 && (
-            <div className="text-[#C4A45A]/10 pb-2">
-              <svg className="h-10 w-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="0.5">
-                <circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="3" />
+    <button onClick={onClick} className="group relative w-full h-full cursor-pointer overflow-hidden">
+      <CompartmentBack />
+      <div className="relative z-10 flex flex-col h-full p-3 sm:p-5">
+        <div className="flex-1 flex items-end justify-center pb-1">
+          {count === 0 ? (
+            <div className="opacity-10 pb-4">
+              <svg className="h-14 w-14" viewBox="0 0 100 100" fill="none">
+                <rect x="10" y="5" width="30" height="90" rx="2" stroke="#C4A45A" strokeWidth="1" />
+                <rect x="45" y="10" width="30" height="85" rx="2" stroke="#C4A45A" strokeWidth="0.5" />
               </svg>
+            </div>
+          ) : (
+            <div className="flex items-end gap-[2px]">
+              {/* Books / album sleeves standing upright */}
+              {Array.from({ length: Math.min(count, 9) }).map((_, i) => {
+                const heights = [85, 78, 90, 72, 82, 76, 88, 74, 80];
+                const colors = [
+                  "linear-gradient(90deg, #8B2252 0%, #A03068 50%, #8B2252 100%)",
+                  "linear-gradient(90deg, #2E4B6B 0%, #3E5F8B 50%, #2E4B6B 100%)",
+                  "linear-gradient(90deg, #6B3A2E 0%, #8B5040 50%, #6B3A2E 100%)",
+                  "linear-gradient(90deg, #4B6B2E 0%, #5F8B3E 50%, #4B6B2E 100%)",
+                  "linear-gradient(90deg, #6B2E6B 0%, #8B3E8B 50%, #6B2E6B 100%)",
+                  "linear-gradient(90deg, #8B6B2E 0%, #A88540 50%, #8B6B2E 100%)",
+                  "linear-gradient(90deg, #2E6B6B 0%, #3E8B8B 50%, #2E6B6B 100%)",
+                  "linear-gradient(90deg, #6B6B2E 0%, #8B8B3E 50%, #6B6B2E 100%)",
+                  "linear-gradient(90deg, #5A2E6B 0%, #7A3E8B 50%, #5A2E6B 100%)",
+                ];
+                return (
+                  <div key={i} className="relative" style={{
+                    width: 14, height: `${heights[i]}%`, minHeight: 40, maxHeight: 80,
+                  }}>
+                    {/* Spine */}
+                    <div className="absolute inset-0 rounded-t-[1px]" style={{
+                      background: colors[i],
+                      boxShadow: "1px 0 2px rgba(0,0,0,0.3), inset 1px 0 0 rgba(255,255,255,0.1), inset -1px 0 0 rgba(0,0,0,0.2)",
+                    }} />
+                    {/* Spine title line */}
+                    <div className="absolute left-1/2 -translate-x-1/2 top-[15%] bottom-[15%] w-[2px] rounded-full bg-white/10" />
+                    {/* Top/bottom bands */}
+                    <div className="absolute top-0 left-0 right-0 h-[3px] bg-black/20 rounded-t-[1px]" />
+                    <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-black/15" />
+                  </div>
+                );
+              })}
+              {/* Bookend */}
+              {count > 0 && (
+                <div className="relative ml-1" style={{ width: 6, height: 50 }}>
+                  <div className="absolute inset-0 rounded-[1px]" style={{
+                    background: "linear-gradient(90deg, #5A4A20 0%, #4A3A18 100%)",
+                    boxShadow: "1px 1px 3px rgba(0,0,0,0.4)",
+                  }} />
+                  <div className="absolute bottom-0 left-0 right-0 h-3 bg-gradient-to-t from-[#4A3A18] to-transparent" style={{ width: 16, marginLeft: -5 }} />
+                </div>
+              )}
             </div>
           )}
         </div>
-        {/* Shelf board */}
-        <div className="w-full h-1.5 bg-gradient-to-b from-[#5A3E0E]/40 to-[#3A280A]/60 rounded-sm shadow-[0_2px_4px_rgba(0,0,0,0.5)]" />
+        {/* Inner shelf board */}
+        <WoodShelf />
 
-        <div className="mt-auto">
-          <p className="text-[11px] font-medium text-[#C4A45A]/80 group-hover:text-[#C4A45A] transition-colors tracking-wide">Albums</p>
-          <p className="text-[9px] text-[#C4A45A]/40 text-center">{count}</p>
+        <div className="relative mx-auto mt-2 px-4 py-1 rounded-[2px]" style={{
+          background: "linear-gradient(180deg, #C4A45A 0%, #A08040 50%, #8B7030 100%)",
+          boxShadow: "0 1px 3px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,230,150,0.4)",
+        }}>
+          <p className="text-[9px] font-bold text-[#2a2010] tracking-[0.15em] uppercase text-center">Albums</p>
+          <div className="absolute top-1 left-1 h-[2px] w-[2px] rounded-full bg-[#2a2010]/30" />
+          <div className="absolute top-1 right-1 h-[2px] w-[2px] rounded-full bg-[#2a2010]/30" />
         </div>
+        <p className="text-[9px] text-[#C4A45A]/30 text-center mt-0.5">{count}</p>
       </div>
-      <div className="absolute inset-0 bg-[#C4A45A]/0 group-hover:bg-[#C4A45A]/[0.03] transition-colors pointer-events-none" />
+      <div className="absolute inset-0 bg-amber-200/0 group-hover:bg-amber-200/[0.03] transition-colors pointer-events-none z-20" />
     </button>
   );
 }
 
 function ArtistCompartment({ count, onClick }: { count: number; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="group relative w-full h-full cursor-pointer">
-      <div className={`absolute inset-0 ${COMPARTMENT_BG} ${COMPARTMENT_SHADOW} flex flex-col items-center justify-center gap-2 p-4 transition-all duration-300`}>
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[80%] h-[40%] bg-[radial-gradient(ellipse_at_top,rgba(255,200,100,0.06),transparent_70%)] pointer-events-none" />
-
-        {/* File folders in a drawer */}
-        <div className="w-full max-w-[120px]">
-          <div className="rounded-sm bg-[#0d0a06]/80 ring-1 ring-[#C4A45A]/5 p-1.5 space-y-1">
-            {[0, 1, 2].map((row) => {
-              const hasFile = row < Math.min(Math.ceil(count / 2), 3);
-              return (
-                <div key={row} className={`h-5 rounded-[2px] flex items-center px-1.5 ${
-                  hasFile
-                    ? `${["bg-[#8B7430]/20", "bg-[#7A6428]/20", "bg-[#6B5820]/20"][row]} ring-1 ring-[#C4A45A]/10`
-                    : "bg-[#0a0806]/40"
-                }`}>
-                  {hasFile && (
-                    <>
-                      <div className="h-[3px] w-5 rounded-full bg-[#C4A45A]/15" />
-                      <div className="ml-auto h-1 w-1 rounded-full bg-[#C4A45A]/10" />
-                    </>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+    <button onClick={onClick} className="group relative w-full h-full cursor-pointer overflow-hidden">
+      <CompartmentBack />
+      <div className="relative z-10 flex flex-col h-full p-3 sm:p-5">
+        <div className="flex-1 flex items-end justify-center pb-1">
+          {count === 0 ? (
+            <div className="opacity-10 pb-4">
+              <svg className="h-14 w-14" viewBox="0 0 100 100" fill="none">
+                <rect x="15" y="20" width="70" height="55" rx="3" stroke="#C4A45A" strokeWidth="1" />
+                <rect x="30" y="10" width="40" height="12" rx="2" stroke="#C4A45A" strokeWidth="0.5" />
+              </svg>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-1">
+              {/* Manila folder stack */}
+              {Array.from({ length: Math.min(Math.ceil(count / 2), 3) }).map((_, i) => {
+                const folderColors = ["#C4A45A", "#B89840", "#A88830"];
+                return (
+                  <div key={i} className="relative" style={{
+                    width: 100, height: 28,
+                    transform: `translateX(${(i - 1) * 4}px)`,
+                  }}>
+                    {/* Folder tab */}
+                    <div className="absolute -top-[8px] left-[15%] w-[35%] h-[10px] rounded-t-[3px]" style={{
+                      background: `linear-gradient(180deg, ${folderColors[i]}ee 0%, ${folderColors[i]}cc 100%)`,
+                      boxShadow: "0 -1px 2px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.15)",
+                    }} />
+                    {/* Folder body */}
+                    <div className="absolute inset-0 rounded-[2px] rounded-tl-none" style={{
+                      background: `linear-gradient(180deg, ${folderColors[i]}dd 0%, ${folderColors[i]}bb 50%, ${folderColors[i]}99 100%)`,
+                      boxShadow: "0 2px 4px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.12), inset 0 -1px 0 rgba(0,0,0,0.15)",
+                    }}>
+                      {/* Label line */}
+                      <div className="absolute top-[8px] left-[10px] right-[10px] h-[2px] bg-black/10 rounded-full" />
+                      <div className="absolute top-[13px] left-[10px] w-[40%] h-[1.5px] bg-black/8 rounded-full" />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
+        <WoodShelf />
 
-        <div className="mt-auto pt-1">
-          <p className="text-[11px] font-medium text-[#C4A45A]/80 group-hover:text-[#C4A45A] transition-colors tracking-wide">Artists</p>
-          <p className="text-[9px] text-[#C4A45A]/40 text-center">{count}</p>
+        <div className="relative mx-auto mt-2 px-4 py-1 rounded-[2px]" style={{
+          background: "linear-gradient(180deg, #C4A45A 0%, #A08040 50%, #8B7030 100%)",
+          boxShadow: "0 1px 3px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,230,150,0.4)",
+        }}>
+          <p className="text-[9px] font-bold text-[#2a2010] tracking-[0.15em] uppercase text-center">Artists</p>
+          <div className="absolute top-1 left-1 h-[2px] w-[2px] rounded-full bg-[#2a2010]/30" />
+          <div className="absolute top-1 right-1 h-[2px] w-[2px] rounded-full bg-[#2a2010]/30" />
         </div>
+        <p className="text-[9px] text-[#C4A45A]/30 text-center mt-0.5">{count}</p>
       </div>
-      <div className="absolute inset-0 bg-[#C4A45A]/0 group-hover:bg-[#C4A45A]/[0.03] transition-colors pointer-events-none" />
+      <div className="absolute inset-0 bg-amber-200/0 group-hover:bg-amber-200/[0.03] transition-colors pointer-events-none z-20" />
     </button>
   );
 }
@@ -576,80 +734,90 @@ export default function LibraryPage() {
               <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#C4A45A]/20 border-t-[#C4A45A]/60" />
             </div>
           ) : (
-            <div
-              className="relative w-full max-w-2xl"
-              style={{
-                filter: "drop-shadow(0 20px 60px rgba(0,0,0,0.6)) drop-shadow(0 4px 12px rgba(0,0,0,0.4))",
-              }}
-            >
-              {/* Outer wood frame */}
-              <div
-                className="relative rounded-lg overflow-hidden"
-                style={{
-                  background: "linear-gradient(180deg, #8B6914 0%, #7A5C10 10%, #6B4F12 50%, #5A3E0E 90%, #4A300A 100%)",
-                  padding: "14px",
-                  boxShadow: "inset 0 1px 0 rgba(255,220,130,0.15), inset 0 -2px 0 rgba(0,0,0,0.3), 0 0 0 1px rgba(0,0,0,0.4)",
-                }}
-              >
-                {/* Wood grain texture */}
-                <div className="absolute inset-0 opacity-[0.08] pointer-events-none" style={{
-                  backgroundImage: "repeating-linear-gradient(90deg, transparent, transparent 8px, rgba(0,0,0,0.1) 8px, rgba(0,0,0,0.1) 9px, transparent 9px, transparent 20px)",
+            <div className="relative w-full max-w-2xl" style={{
+              filter: "drop-shadow(0 25px 60px rgba(0,0,0,0.7)) drop-shadow(0 8px 20px rgba(0,0,0,0.5))",
+            }}>
+              {/* Outer wood frame — thick, beveled, with grain */}
+              <div className="relative rounded-[6px] overflow-hidden" style={{
+                background: "linear-gradient(180deg, #A07828 0%, #8B6820 8%, #7A5A18 25%, #6B4E14 50%, #5C4210 75%, #4A3608 100%)",
+                padding: "18px",
+                boxShadow: "inset 0 2px 0 rgba(255,220,130,0.2), inset 0 -3px 0 rgba(0,0,0,0.4), inset 2px 0 0 rgba(255,220,130,0.08), inset -2px 0 0 rgba(0,0,0,0.2), 0 0 0 2px rgba(30,20,5,0.8)",
+              }}>
+                {/* Wood grain — horizontal lines across frame */}
+                <div className="absolute inset-0 opacity-[0.1] pointer-events-none" style={{
+                  backgroundImage: `
+                    repeating-linear-gradient(180deg, transparent 0px, transparent 3px, rgba(60,40,10,0.3) 3px, rgba(60,40,10,0.15) 4px, transparent 4px, transparent 7px),
+                    repeating-linear-gradient(180deg, transparent 0px, transparent 11px, rgba(60,40,10,0.2) 11px, rgba(60,40,10,0.1) 12px, transparent 12px, transparent 20px)
+                  `,
                 }} />
-                {/* Top edge highlight */}
-                <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#C4A45A]/20 to-transparent" />
+                {/* Top bevel highlight */}
+                <div className="absolute top-0 left-0 right-0 h-[3px]" style={{
+                  background: "linear-gradient(90deg, rgba(180,140,60,0.15) 0%, rgba(220,180,100,0.3) 30%, rgba(220,180,100,0.35) 50%, rgba(220,180,100,0.3) 70%, rgba(180,140,60,0.15) 100%)",
+                }} />
+                {/* Left bevel highlight */}
+                <div className="absolute top-0 left-0 bottom-0 w-[3px]" style={{
+                  background: "linear-gradient(180deg, rgba(220,180,100,0.2) 0%, rgba(200,160,80,0.15) 50%, rgba(160,120,50,0.08) 100%)",
+                }} />
 
-                {/* 2×2 compartment grid */}
-                <div className="relative grid grid-cols-2 gap-[12px]">
-                  {/* Horizontal divider (center) */}
-                  <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-[12px] -mx-[14px] px-[14px] z-10 pointer-events-none">
-                    <div className={`h-full w-full ${WOOD_SHELF} rounded-none`} style={{
-                      boxShadow: "0 2px 6px rgba(0,0,0,0.5), 0 -1px 0 rgba(255,220,130,0.1), inset 0 1px 0 rgba(255,220,130,0.08)",
-                    }}>
-                      <div className="absolute inset-0 opacity-[0.06]" style={{ backgroundImage: "repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(0,0,0,0.15) 3px, rgba(0,0,0,0.15) 4px)" }} />
-                    </div>
+                {/* 2×2 compartment grid with thick wood dividers */}
+                <div className="relative grid grid-cols-2" style={{ gap: 16 }}>
+
+                  {/* Horizontal divider — full-width realistic wood plank */}
+                  <div className="absolute left-[-18px] right-[-18px] top-1/2 z-10 pointer-events-none" style={{ height: 16, transform: "translateY(-50%)" }}>
+                    <div className="absolute inset-0" style={{
+                      background: "linear-gradient(180deg, #A07828 0%, #8B6820 20%, #7A5A18 50%, #6B4E14 80%, #5C4210 100%)",
+                      boxShadow: "0 4px 10px rgba(0,0,0,0.5), 0 -1px 0 rgba(255,220,130,0.12)",
+                    }} />
+                    <div className="absolute top-0 left-0 right-0 h-[2px]" style={{
+                      background: "linear-gradient(90deg, rgba(200,160,80,0.2), rgba(220,180,100,0.3) 50%, rgba(200,160,80,0.2))",
+                    }} />
+                    <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-black/20" />
+                    <div className="absolute inset-0 opacity-[0.08]" style={{
+                      backgroundImage: "repeating-linear-gradient(180deg, transparent 0px, transparent 2px, rgba(0,0,0,0.25) 2px, rgba(0,0,0,0.12) 3px, transparent 3px, transparent 5px)",
+                    }} />
                   </div>
 
-                  {/* Vertical divider (center) */}
-                  <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[12px] -my-[14px] py-[14px] z-10 pointer-events-none">
-                    <div className={`h-full w-full ${WOOD_SHELF}`} style={{
-                      boxShadow: "2px 0 6px rgba(0,0,0,0.5), -1px 0 0 rgba(255,220,130,0.1), inset 1px 0 0 rgba(255,220,130,0.08)",
-                    }}>
-                      <div className="absolute inset-0 opacity-[0.06]" style={{ backgroundImage: "repeating-linear-gradient(90deg, transparent, transparent 3px, rgba(0,0,0,0.15) 3px, rgba(0,0,0,0.15) 4px)" }} />
-                    </div>
+                  {/* Vertical divider — full-height realistic wood plank */}
+                  <div className="absolute top-[-18px] bottom-[-18px] left-1/2 z-10 pointer-events-none" style={{ width: 16, transform: "translateX(-50%)" }}>
+                    <div className="absolute inset-0" style={{
+                      background: "linear-gradient(90deg, #A07828 0%, #8B6820 20%, #7A5A18 50%, #6B4E14 80%, #5C4210 100%)",
+                      boxShadow: "4px 0 10px rgba(0,0,0,0.5), -1px 0 0 rgba(255,220,130,0.12)",
+                    }} />
+                    <div className="absolute top-0 left-0 bottom-0 w-[2px]" style={{
+                      background: "linear-gradient(180deg, rgba(220,180,100,0.3), rgba(200,160,80,0.2) 50%, rgba(180,140,60,0.15))",
+                    }} />
+                    <div className="absolute top-0 right-0 bottom-0 w-[2px] bg-black/20" />
+                    <div className="absolute inset-0 opacity-[0.08]" style={{
+                      backgroundImage: "repeating-linear-gradient(90deg, transparent 0px, transparent 2px, rgba(0,0,0,0.25) 2px, rgba(0,0,0,0.12) 3px, transparent 3px, transparent 5px)",
+                    }} />
                   </div>
 
                   {/* Top-left: Playlists */}
-                  <div className="relative aspect-square rounded-sm overflow-hidden">
+                  <div className="relative aspect-square rounded-[2px] overflow-hidden">
                     <CassetteCompartment count={allPlaylists.length} onClick={() => setActiveView("cassettes")} />
                   </div>
 
                   {/* Top-right: Tracks */}
-                  <div className="relative aspect-square rounded-sm overflow-hidden">
+                  <div className="relative aspect-square rounded-[2px] overflow-hidden">
                     <VinylCompartment count={savedTracks.length} onClick={() => setActiveView("vinyl")} />
                   </div>
 
                   {/* Bottom-left: Albums */}
-                  <div className="relative aspect-square rounded-sm overflow-hidden">
+                  <div className="relative aspect-square rounded-[2px] overflow-hidden">
                     <AlbumCompartment count={savedAlbums.length} onClick={() => setActiveView("records")} />
                   </div>
 
                   {/* Bottom-right: Artists */}
-                  <div className="relative aspect-square rounded-sm overflow-hidden">
+                  <div className="relative aspect-square rounded-[2px] overflow-hidden">
                     <ArtistCompartment count={savedArtists.length} onClick={() => setActiveView("folders")} />
                   </div>
                 </div>
               </div>
 
-              {/* Shadow beneath cabinet */}
-              <div className="mx-8 h-6 rounded-b-[50%] bg-black/30 blur-xl -mt-2" />
+              {/* Shadow beneath cabinet on the wall */}
+              <div className="mx-6 h-8 rounded-b-[50%] bg-black/40 blur-2xl -mt-3" />
             </div>
           )}
-        </div>
-
-        {/* Wall hooks decoration */}
-        <div className="relative z-10 flex justify-center gap-20 mt-2 mb-8 opacity-20">
-          <div className="h-[1px] w-8 bg-[#C4A45A]/30" />
-          <div className="h-[1px] w-8 bg-[#C4A45A]/30" />
         </div>
       </div>
 
