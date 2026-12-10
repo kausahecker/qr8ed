@@ -71,8 +71,6 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab }: Side
           {navItem("/", "home", <Home className="h-4 w-4 shrink-0" />, "Home")}
           {navItem("/library", "library", <Library className="h-4 w-4 shrink-0" />, "Library")}
           {navItem("/discover", "discover", <Compass className="h-4 w-4 shrink-0" />, "Discover")}
-
-          <div className="mt-2" />
           {navItem("/friends", "friends", <Users className="h-4 w-4 shrink-0" />, "Friends")}
           {navItem("/connections", "connections", <Link2 className="h-4 w-4 shrink-0" />, "Connections")}
 
