@@ -91,8 +91,11 @@ export async function GET(
 
   // --- 2b. Re-verify against Spotify and populate tracks ---
   let spotifyAlbum: Awaited<ReturnType<typeof getSpotifyAlbum>> = null;
-  if (album.spotifyId) {
-    spotifyAlbum = await getSpotifyAlbum(album.spotifyId);
+  const needsSpotifyVerify = album.spotifyId && (
+    album.tracks.length === 0 || !album.image || (album.totalTracks > 0 && album.tracks.length < album.totalTracks)
+  );
+  if (needsSpotifyVerify) {
+    spotifyAlbum = await getSpotifyAlbum(album.spotifyId!);
     if (spotifyAlbum) {
       const verifyUpdates: Record<string, string | number> = {};
       if (spotifyAlbum.totalTracks > album.totalTracks) {
