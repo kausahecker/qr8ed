@@ -294,23 +294,15 @@ export default function Home() {
                     !pickedEntry ? "opacity-100" : "opacity-50"
                   }`}
                 >
-                  {!pickedEntry ? (
-                    <MiniVinyl
-                      image={currentlyPlaying.image ?? history.find((h) => h.image && h.track === currentlyPlaying.track && h.artist === currentlyPlaying.artist)?.image ?? null}
-                      size={56}
-                      spinning
-                    />
-                  ) : (
-                    <div className="rounded-lg overflow-hidden ring-1 ring-border/50" style={{ width: 44, height: 44 }}>
-                      {(currentlyPlaying.image ?? history.find((h) => h.image && h.track === currentlyPlaying.track && h.artist === currentlyPlaying.artist)?.image) ? (
-                        <img src={(currentlyPlaying.image ?? history.find((h) => h.image && h.track === currentlyPlaying.track && h.artist === currentlyPlaying.artist)?.image)!} alt="" className="h-full w-full object-cover" />
-                      ) : (
-                        <div className="h-full w-full bg-surface flex items-center justify-center">
-                          <Music className="h-4 w-4 text-muted" />
-                        </div>
-                      )}
-                    </div>
-                  )}
+                  <div className="rounded-lg overflow-hidden ring-1 ring-border/50" style={{ width: !pickedEntry ? 52 : 44, height: !pickedEntry ? 52 : 44 }}>
+                    {(currentlyPlaying.image ?? history.find((h) => h.image && h.track === currentlyPlaying.track && h.artist === currentlyPlaying.artist)?.image) ? (
+                      <img src={(currentlyPlaying.image ?? history.find((h) => h.image && h.track === currentlyPlaying.track && h.artist === currentlyPlaying.artist)?.image)!} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="h-full w-full bg-surface flex items-center justify-center">
+                        <Music className="h-4 w-4 text-muted" />
+                      </div>
+                    )}
+                  </div>
                 </div>
                 <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
                   <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-40 ${ytEntry ? "bg-[#FF0000]" : "bg-[#1DB954]"}`} />
@@ -339,19 +331,15 @@ export default function Home() {
                     : "opacity-60 hover:opacity-80"
                 }`}
               >
-                {activeId === h.id ? (
-                  <MiniVinyl image={h.image} size={56} />
-                ) : (
-                  <div className="rounded-lg overflow-hidden ring-1 ring-border/50" style={{ width: 44, height: 44 }}>
-                    {h.image ? (
-                      <img src={h.image} alt="" className="h-full w-full object-cover" />
-                    ) : (
-                      <div className="h-full w-full bg-surface flex items-center justify-center">
-                        <Music className="h-4 w-4 text-muted" />
-                      </div>
-                    )}
-                  </div>
-                )}
+                <div className="rounded-lg overflow-hidden ring-1 ring-border/50" style={{ width: activeId === h.id ? 52 : 44, height: activeId === h.id ? 52 : 44 }}>
+                  {h.image ? (
+                    <img src={h.image} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="h-full w-full bg-surface flex items-center justify-center">
+                      <Music className="h-4 w-4 text-muted" />
+                    </div>
+                  )}
+                </div>
               </div>
               {h.device && (
                 <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-surface ring-1 ring-border/50 text-muted-foreground">
@@ -375,13 +363,13 @@ export default function Home() {
             <div className="px-8 py-8 sm:px-12 max-w-2xl">
               {/* Track header */}
               <div className="flex gap-5 mb-8">
-                {activeEntry.image && (
-                  <img
-                    src={activeEntry.image}
-                    alt=""
-                    className="w-24 h-24 rounded-lg object-cover ring-1 ring-border shadow-lg shrink-0"
+                <div className="shrink-0">
+                  <MiniVinyl
+                    image={activeEntry.image ?? null}
+                    size={96}
+                    spinning={isActivePlaying}
                   />
-                )}
+                </div>
                 <div className="min-w-0 flex-1 flex flex-col justify-center">
                   {isActivePlaying && (
                     <div className="flex items-center gap-1.5 mb-1.5">
