@@ -230,7 +230,7 @@ function usePlaybackPosition(trackName: string | null, artistName: string | null
   useEffect(() => {
     if (window.deviceConnector?.mediaTimestamp) {
       poll();
-      const interval = setInterval(poll, 2000);
+      const interval = setInterval(poll, 1000);
       return () => clearInterval(interval);
     }
   }, [poll]);
@@ -301,8 +301,8 @@ export default function SyncedLyrics({
   const lines = parseLrc(syncedLyrics);
   const ssePlayback = usePlaybackPosition(trackName, artistName, isLive);
   const hasYoutubeOverride = youtubePosition !== undefined;
-  // Add small lookahead to compensate for YT iframe API polling delay
-  const position = hasYoutubeOverride ? youtubePosition + 0.5 : ssePlayback.position;
+  // Add small lookahead to compensate for API polling delay
+  const position = hasYoutubeOverride ? youtubePosition + 0.5 : (ssePlayback.position != null ? ssePlayback.position + 0.3 : null);
   const isPlaying = hasYoutubeOverride ? (youtubeIsPlaying ?? false) : ssePlayback.isPlaying;
   const isCurrentTrack = hasYoutubeOverride ? true : ssePlayback.isCurrentTrack;
   const containerRef = useRef<HTMLDivElement>(null);
