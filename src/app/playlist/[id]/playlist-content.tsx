@@ -446,9 +446,9 @@ export default function PlaylistContent() {
                     style={{
                       top: "14%", left: "18%", right: "18%", height: "42%",
                       borderRadius: "6px",
-                      background: "linear-gradient(180deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%)",
-                      boxShadow: "inset 0 2px 4px rgba(0,0,0,0.6), inset 0 -0.5px 0 rgba(255,255,255,0.04)",
-                      border: "1px solid rgba(255,255,255,0.04)",
+                      background: "linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.03) 100%)",
+                      boxShadow: "inset 0 2px 4px rgba(0,0,0,0.5), inset 0 -0.5px 0 rgba(255,255,255,0.06)",
+                      border: "1px solid rgba(255,255,255,0.08)",
                     }}
                   >
                     {/* Left reel hub */}
@@ -458,18 +458,18 @@ export default function PlaylistContent() {
                         top: "12%", left: "6%",
                         width: "38%", height: "76%",
                         background: `
-                          radial-gradient(circle, #000 12%, transparent 13%),
-                          radial-gradient(circle, transparent 14%, #0d0d0d 15%, #0d0d0d 20%, transparent 21%),
-                          radial-gradient(circle, transparent 28%, #111 29%, #111 32%, transparent 33%),
-                          radial-gradient(circle, transparent 42%, #0d0d0d 43%, #0d0d0d 46%, transparent 47%),
-                          radial-gradient(circle, transparent 58%, #111 59%, #111 61%, transparent 62%),
-                          radial-gradient(circle, transparent 74%, #0d0d0d 75%, #0d0d0d 77%, transparent 78%),
-                          radial-gradient(circle, #090909 100%, transparent 100%)
+                          radial-gradient(circle, #111 12%, transparent 13%),
+                          radial-gradient(circle, transparent 14%, #1a1a1a 15%, #1a1a1a 20%, transparent 21%),
+                          radial-gradient(circle, transparent 28%, #1e1e1e 29%, #1e1e1e 32%, transparent 33%),
+                          radial-gradient(circle, transparent 42%, #1a1a1a 43%, #1a1a1a 46%, transparent 47%),
+                          radial-gradient(circle, transparent 58%, #1e1e1e 59%, #1e1e1e 61%, transparent 62%),
+                          radial-gradient(circle, transparent 74%, #1a1a1a 75%, #1a1a1a 77%, transparent 78%),
+                          radial-gradient(circle, #151515 100%, transparent 100%)
                         `,
-                        boxShadow: "0 0 4px rgba(0,0,0,0.5)",
+                        boxShadow: "0 0 4px rgba(0,0,0,0.4), 0 0 1px rgba(255,255,255,0.05)",
                       }}
                     >
-                      <div className="absolute inset-[20%] rounded-full" style={{ background: "conic-gradient(from 0deg, transparent 0deg, #1a1a1a 2deg, transparent 4deg, transparent 56deg, #1a1a1a 58deg, transparent 60deg, transparent 116deg, #1a1a1a 118deg, transparent 120deg, transparent 176deg, #1a1a1a 178deg, transparent 180deg, transparent 236deg, #1a1a1a 238deg, transparent 240deg, transparent 296deg, #1a1a1a 298deg, transparent 300deg, transparent 360deg)" }} />
+                      <div className="absolute inset-[20%] rounded-full" style={{ background: "conic-gradient(from 0deg, transparent 0deg, #2a2a2a 2deg, transparent 4deg, transparent 56deg, #2a2a2a 58deg, transparent 60deg, transparent 116deg, #2a2a2a 118deg, transparent 120deg, transparent 176deg, #2a2a2a 178deg, transparent 180deg, transparent 236deg, #2a2a2a 238deg, transparent 240deg, transparent 296deg, #2a2a2a 298deg, transparent 300deg, transparent 360deg)" }} />
                     </div>
                     {/* Right reel hub */}
                     <div
@@ -478,26 +478,26 @@ export default function PlaylistContent() {
                         top: "12%", right: "6%",
                         width: "38%", height: "76%",
                         background: `
-                          radial-gradient(circle, #000 12%, transparent 13%),
-                          radial-gradient(circle, transparent 14%, #0d0d0d 15%, #0d0d0d 20%, transparent 21%),
-                          radial-gradient(circle, transparent 28%, #111 29%, #111 32%, transparent 33%),
-                          radial-gradient(circle, transparent 42%, #0d0d0d 43%, #0d0d0d 46%, transparent 47%),
-                          radial-gradient(circle, transparent 58%, #111 59%, #111 61%, transparent 62%),
-                          radial-gradient(circle, transparent 74%, #0d0d0d 75%, #0d0d0d 77%, transparent 78%),
-                          radial-gradient(circle, #090909 100%, transparent 100%)
+                          radial-gradient(circle, #111 12%, transparent 13%),
+                          radial-gradient(circle, transparent 14%, #1a1a1a 15%, #1a1a1a 20%, transparent 21%),
+                          radial-gradient(circle, transparent 28%, #1e1e1e 29%, #1e1e1e 32%, transparent 33%),
+                          radial-gradient(circle, transparent 42%, #1a1a1a 43%, #1a1a1a 46%, transparent 47%),
+                          radial-gradient(circle, transparent 58%, #1e1e1e 59%, #1e1e1e 61%, transparent 62%),
+                          radial-gradient(circle, transparent 74%, #1a1a1a 75%, #1a1a1a 77%, transparent 78%),
+                          radial-gradient(circle, #151515 100%, transparent 100%)
                         `,
-                        boxShadow: "0 0 4px rgba(0,0,0,0.5)",
+                        boxShadow: "0 0 4px rgba(0,0,0,0.4), 0 0 1px rgba(255,255,255,0.05)",
                       }}
                     >
-                      <div className="absolute inset-[20%] rounded-full" style={{ background: "conic-gradient(from 0deg, transparent 0deg, #1a1a1a 2deg, transparent 4deg, transparent 56deg, #1a1a1a 58deg, transparent 60deg, transparent 116deg, #1a1a1a 118deg, transparent 120deg, transparent 176deg, #1a1a1a 178deg, transparent 180deg, transparent 236deg, #1a1a1a 238deg, transparent 240deg, transparent 296deg, #1a1a1a 298deg, transparent 300deg, transparent 360deg)" }} />
+                      <div className="absolute inset-[20%] rounded-full" style={{ background: "conic-gradient(from 0deg, transparent 0deg, #2a2a2a 2deg, transparent 4deg, transparent 56deg, #2a2a2a 58deg, transparent 60deg, transparent 116deg, #2a2a2a 118deg, transparent 120deg, transparent 176deg, #2a2a2a 178deg, transparent 180deg, transparent 236deg, #2a2a2a 238deg, transparent 240deg, transparent 296deg, #2a2a2a 298deg, transparent 300deg, transparent 360deg)" }} />
                     </div>
-                    {/* Black tape path between reels */}
-                    <div className="absolute" style={{ top: "44%", left: "25%", right: "25%", height: "2px", background: "linear-gradient(90deg, transparent 0%, #0a0a0a 10%, #111 50%, #0a0a0a 90%, transparent 100%)" }} />
+                    {/* Tape path between reels */}
+                    <div className="absolute" style={{ top: "44%", left: "25%", right: "25%", height: "2px", background: "linear-gradient(90deg, transparent 0%, #1a1a1a 10%, #222 50%, #1a1a1a 90%, transparent 100%)" }} />
                     {/* Tape curves */}
-                    <div className="absolute" style={{ top: "46%", left: "2%", width: "24%", height: "50%", borderBottom: "2px solid #0d0d0d", borderLeft: "2px solid #0d0d0d", borderRadius: "0 0 0 50%", borderRight: "none", borderTop: "none" }} />
-                    <div className="absolute" style={{ top: "46%", right: "2%", width: "24%", height: "50%", borderBottom: "2px solid #0d0d0d", borderRight: "2px solid #0d0d0d", borderRadius: "0 0 50% 0", borderLeft: "none", borderTop: "none" }} />
+                    <div className="absolute" style={{ top: "46%", left: "2%", width: "24%", height: "50%", borderBottom: "2px solid #1e1e1e", borderLeft: "2px solid #1e1e1e", borderRadius: "0 0 0 50%", borderRight: "none", borderTop: "none" }} />
+                    <div className="absolute" style={{ top: "46%", right: "2%", width: "24%", height: "50%", borderBottom: "2px solid #1e1e1e", borderRight: "2px solid #1e1e1e", borderRadius: "0 0 50% 0", borderLeft: "none", borderTop: "none" }} />
                     {/* Head guide */}
-                    <div className="absolute" style={{ bottom: "2%", left: "32%", right: "32%", height: "12%", background: "#0a0a0a", borderRadius: "3px 3px 0 0", boxShadow: "inset 0 0.5px 1px rgba(255,255,255,0.03)" }} />
+                    <div className="absolute" style={{ bottom: "2%", left: "32%", right: "32%", height: "12%", background: "#181818", borderRadius: "3px 3px 0 0", boxShadow: "inset 0 0.5px 1px rgba(255,255,255,0.06)" }} />
                   </div>
 
                   {/* Cover art — square, left-aligned, full uncropped */}
