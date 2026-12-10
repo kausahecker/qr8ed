@@ -6,6 +6,7 @@ import {
   makeArtistSlug,
   makeAlbumSlug,
   extractPrimaryArtist,
+  isLikelyNonMusic,
 } from "@/lib/music-services";
 
 export async function GET(request: NextRequest) {
@@ -54,6 +55,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "track and artist are required" }, { status: 400 });
   }
 
+  if (isLikelyNonMusic(track, artist)) {
+    return NextResponse.json({ error: "non_music_content" }, { status: 422 });
+  }
+
   const primaryArtistName = extractPrimaryArtist(artist);
   const slug = makeTrackSlug(track, primaryArtistName);
   let existingTrack = await prisma.track.findUnique({ where: { slug } });
@@ -77,6 +82,10 @@ export async function GET(request: NextRequest) {
     }
 
     const enriched = await enrichTrack(track, artist);
+
+    if (!enriched.spotifyId && !enriched.itunesId && !enriched.deezerIdExt && !enriched.geniusId) {
+      return NextResponse.json({ error: "unverified_content", detail: "No music service recognizes this track" }, { status: 422 });
+    }
 
     existingTrack = await prisma.track.upsert({
       where: { slug },

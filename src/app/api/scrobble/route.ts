@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-helpers";
 import { fetchItunesArt } from "@/lib/spotify-public";
-import { searchDeezer } from "@/lib/music-services";
+import { searchDeezer, isLikelyNonMusic, validateMusicContent } from "@/lib/music-services";
 
 export async function POST(request: NextRequest) {
   const user = await getAuthUser();
@@ -32,6 +32,18 @@ export async function POST(request: NextRequest) {
 
   if (duplicate) {
     return NextResponse.json({ status: "duplicate_skipped" }, { status: 200 });
+  }
+
+  if (isLikelyNonMusic(body.track, body.artist)) {
+    return NextResponse.json({ status: "rejected", reason: "non_music_content" }, { status: 200 });
+  }
+
+  const isBrowserSource = body.source === "device-connector" || body.source === "youtube";
+  if (isBrowserSource) {
+    const validation = await validateMusicContent(body.track, body.artist);
+    if (!validation.isMusic) {
+      return NextResponse.json({ status: "rejected", reason: validation.reason }, { status: 200 });
+    }
   }
 
   const existing = await prisma.scrobble.findFirst({

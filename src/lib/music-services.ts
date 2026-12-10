@@ -1253,6 +1253,106 @@ export async function enrichTrack(
   };
 }
 
+// --- Music content validation ---
+
+const NON_MUSIC_TITLE_PATTERNS = [
+  /\bprank\b/i,
+  /\bvlog\b/i,
+  /\btutorial\b/i,
+  /\breview\b/i,
+  /\bunboxing\b/i,
+  /\breaction\b/i,
+  /\bgameplay\b/i,
+  /\bwalkthrough\b/i,
+  /\blet'?s\s+play\b/i,
+  /\bpodcast\b/i,
+  /\binterview\b/i,
+  /\bnews\b/i,
+  /\bcooking\b/i,
+  /\brecipe\b/i,
+  /\bhow\s+to\b/i,
+  /\bdiy\b/i,
+  /\basmr\b/i,
+  /\bcompilation\b/i,
+  /\bfails?\b/i,
+  /\bfunny\b/i,
+  /\bmeme\b/i,
+  /\bchallenge\b/i,
+  /\bstorytime\b/i,
+  /\bhaul\b/i,
+  /\bgrwm\b/i,
+  /\bget ready with me\b/i,
+  /\bmukbang\b/i,
+  /\btimelapse\b/i,
+  /\bstream\s*(highlight|clip)/i,
+  /\btwitch\b/i,
+  /\bfortnite\b/i,
+  /\bminecraft\b/i,
+  /\broblox\b/i,
+  /\bgta\b/i,
+  /\bcall\s*of\s*duty\b/i,
+  /\bfyp\b/i,
+  /\btiktok\b/i,
+  /\bshorts?\b/i,
+  /\bsubscribe\b/i,
+  /\blike\s+and\b/i,
+  /\bpart\s+\d+\b.*\b(prank|vlog|challenge|reaction)\b/i,
+  /\b#\w*prank\w*\b/i,
+  /\b#\w*funny\w*\b/i,
+  /\b#\w*viral\w*\b/i,
+  /\b#fyp\b/i,
+  /\b(ep\.?|episode)\s*\d+\b/i,
+  /\bclips?\b.*\bchannel\b/i,
+];
+
+const NON_MUSIC_ARTIST_PATTERNS = [
+  /\bgaming\b/i,
+  /\bclips?\b/i,
+  /\bstreamer\b/i,
+  /\bhighlights?\b/i,
+  /\bcompilations?\b/i,
+  /\bfunnytaker\b/i,
+  /\breacts?\b/i,
+  /\bpranks?\b/i,
+];
+
+export function isLikelyNonMusic(track: string, artist: string): boolean {
+  if (NON_MUSIC_TITLE_PATTERNS.some((p) => p.test(track))) return true;
+  if (NON_MUSIC_ARTIST_PATTERNS.some((p) => p.test(artist))) return true;
+
+  const hashtagCount = (track.match(/#\w+/g) || []).length;
+  if (hashtagCount >= 2) return true;
+
+  if (track.length > 120) return true;
+
+  const emojiPattern = /[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{1F1E0}-\u{1F1FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
+  const emojiCount = (track.match(new RegExp(emojiPattern.source, "gu")) || []).length;
+  if (emojiCount >= 3) return true;
+
+  return false;
+}
+
+export async function validateMusicContent(
+  track: string,
+  artist: string
+): Promise<{ isMusic: boolean; confidence: "high" | "medium" | "low"; reason?: string }> {
+  if (isLikelyNonMusic(track, artist)) {
+    return { isMusic: false, confidence: "high", reason: "title_pattern_match" };
+  }
+
+  const itunes = await searchItunes(track, artist);
+  if (itunes.artworkUrl || itunes.trackViewUrl) {
+    return { isMusic: true, confidence: "high" };
+  }
+
+  const deezer = await searchDeezer(track, artist);
+  if (deezer.id) {
+    return { isMusic: true, confidence: "high" };
+  }
+
+  return { isMusic: false, confidence: "medium", reason: "no_music_service_match" };
+}
+
 // --- YouTube Music search (for playback) ---
 
 const YOUTUBE_DATA_API = "https://www.googleapis.com/youtube/v3";

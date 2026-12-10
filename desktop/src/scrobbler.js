@@ -38,7 +38,21 @@ const ALLOWED_SOURCES = new Set([
 const BLOCKED_TITLES = new Set([
   "qr8ed", "qr8ed.", "new tab", "google", "youtube",
   "settings", "extensions", "downloads", "history",
+  "home", "watch later", "liked videos", "subscriptions",
 ]);
+
+const NON_MUSIC_PATTERNS = [
+  /\bprank\b/i, /\bvlog\b/i, /\btutorial\b/i, /\breview\b/i,
+  /\bunboxing\b/i, /\breaction\b/i, /\bgameplay\b/i, /\bwalkthrough\b/i,
+  /\blet'?s\s+play\b/i, /\bpodcast\b/i, /\binterview\b/i, /\bcooking\b/i,
+  /\bhow\s+to\b/i, /\bdiy\b/i, /\basmr\b/i, /\bcompilation\b/i,
+  /\bfails?\b/i, /\bfunny\b/i, /\bmeme\b/i, /\bchallenge\b/i,
+  /\bstorytime\b/i, /\bhaul\b/i, /\bmukbang\b/i, /\bgrwm\b/i,
+  /\bfortnite\b/i, /\bminecraft\b/i, /\broblox\b/i, /\bgta\b/i,
+  /\b#fyp\b/i, /\b#\w*prank/i, /\b#\w*funny/i, /\btiktok\b/i,
+  /\bshorts?\b/i, /\bsubscribe\b/i, /\bstream\b/i, /\btwitch\b/i,
+  /\bep\.?\s*\d+\b/i, /\bepisode\s+\d+\b/i,
+];
 
 function friendlyAppName(appId) {
   if (!appId) return "Unknown";
@@ -173,9 +187,13 @@ class Scrobbler {
       const app = friendlyAppName(status.sourceAppUserModelId);
 
       const isBrowser = app !== "Spotify" && ALLOWED_SOURCES.has(app);
+      const titleLower = (status.title || "").toLowerCase().trim();
       const blocked = !ALLOWED_SOURCES.has(app)
-        || (isBrowser && BLOCKED_TITLES.has(status.title.toLowerCase().trim()))
-        || (isBrowser && !status.artist);
+        || (isBrowser && BLOCKED_TITLES.has(titleLower))
+        || (isBrowser && !status.artist)
+        || (isBrowser && NON_MUSIC_PATTERNS.some((p) => p.test(status.title)))
+        || (isBrowser && (status.title.match(/#\w+/g) || []).length >= 2)
+        || (isBrowser && status.title.length > 120);
 
       if (blocked) {
         if (this.currentSessions.length > 0 || this.currentDisplay !== "Nothing playing") {
@@ -238,7 +256,8 @@ class Scrobbler {
       const app = friendlyAppName(status.sourceAppUserModelId);
       if (!ALLOWED_SOURCES.has(app)) return null;
       const isBrowser = app !== "Spotify" && ALLOWED_SOURCES.has(app);
-      if (isBrowser && (!status.artist || BLOCKED_TITLES.has((status.title || "").toLowerCase().trim()))) return null;
+      const statusTitle = status.title || "";
+      if (isBrowser && (!status.artist || BLOCKED_TITLES.has(statusTitle.toLowerCase().trim()) || NON_MUSIC_PATTERNS.some((p) => p.test(statusTitle)) || (statusTitle.match(/#\w+/g) || []).length >= 2 || statusTitle.length > 120)) return null;
       return {
         title: status.title,
         artist: status.artist,
