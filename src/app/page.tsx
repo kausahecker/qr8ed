@@ -500,20 +500,17 @@ export default function Home() {
 
               {/* Right column: YouTube video (sticky) */}
               {showVideo && (
-                <div className="hidden lg:block w-80 xl:w-96 shrink-0 py-8 pr-6">
+                <div className="hidden lg:block w-[420px] xl:w-[480px] 2xl:w-[540px] shrink-0 py-8 pr-6">
                   <div className="sticky top-8">
-                    <div className="rounded-xl overflow-hidden ring-1 ring-white/[0.08] shadow-2xl aspect-video">
+                    <div className="rounded-xl overflow-hidden ring-1 ring-white/[0.08] shadow-2xl aspect-video pointer-events-none">
                       <iframe
                         key={yt.videoId}
-                        src={`https://www.youtube.com/embed/${yt.videoId}?autoplay=1&mute=1&controls=0&modestbranding=1&showinfo=0&rel=0&disablekb=1&fs=0&loop=1&playlist=${yt.videoId}`}
+                        src={`https://www.youtube.com/embed/${yt.videoId}?autoplay=1&mute=1&controls=0&modestbranding=1&showinfo=0&rel=0&disablekb=1&fs=0&iv_load_policy=3&loop=1&playlist=${yt.videoId}`}
                         className="w-full h-full"
                         allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
                         tabIndex={-1}
                       />
                     </div>
-                    <p className="text-[10px] text-muted/30 text-center mt-2 font-mono">
-                      Playing via YouTube
-                    </p>
                   </div>
                 </div>
               )}
