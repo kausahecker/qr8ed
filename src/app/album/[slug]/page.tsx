@@ -5,6 +5,7 @@ import { useParams, useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Disc, Music, Play, Pause, ArrowLeft } from "lucide-react";
 import SaveButton from "@/components/save-button";
+import ReportButton from "@/components/report-button";
 import AppShell from "@/components/app-shell";
 import ExternalLinksBar, { buildExternalLinks } from "@/components/external-links";
 import { useImageColors } from "@/lib/use-image-color";
@@ -232,6 +233,21 @@ function AlbumContent() {
                 />
               </div>
               <ExternalLinksBar links={externalLinks} className="mt-3" />
+              <div className="mt-4">
+                <ReportButton
+                  entityType="album"
+                  entityId={album.id}
+                  entityName={album.name}
+                  fields={[
+                    { value: "name", label: "Name" },
+                    { value: "artist", label: "Artist" },
+                    { value: "image", label: "Image" },
+                    { value: "releaseDate", label: "Release date" },
+                    { value: "tracks", label: "Tracks" },
+                    { value: "albumType", label: "Type" },
+                  ]}
+                />
+              </div>
             </div>
           </div>
 

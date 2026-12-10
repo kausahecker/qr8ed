@@ -27,6 +27,7 @@ model User {
   conversations     ConversationMember[]
   messages          Message[]
   accounts          Account[]
+  reports           Report[]
 }
 
 model Account {
@@ -282,5 +283,24 @@ model TrackArtist {
   @@unique([trackId, artistId])
   @@index([trackId])
   @@index([artistId])
+}
+
+model Report {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entityType  String   // "track", "artist", "album"
+  entityId    String
+  field       String?  // specific field being reported, e.g. "name", "image", "lyrics", "artist", "album", "genres"
+  reason      String   // "wrong_data", "wrong_match", "missing_data", "duplicate", "other"
+  description String?
+  status      String   @default("open") // "open", "resolved", "dismissed"
+  adminNote   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([status])
+  @@index([entityType, entityId])
+  @@index([userId])
 }
 

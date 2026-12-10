@@ -8,6 +8,7 @@ import ExternalLinksBar, { buildExternalLinks } from "@/components/external-link
 import { useImageColors } from "@/lib/use-image-color";
 import { Disc, ArrowLeft } from "lucide-react";
 import SaveButton from "@/components/save-button";
+import ReportButton from "@/components/report-button";
 
 type ArtistData = {
   id: string;
@@ -156,6 +157,20 @@ function ArtistContent() {
                 />
               </div>
               <ExternalLinksBar links={externalLinks} className="mt-3" />
+              <div className="mt-4">
+                <ReportButton
+                  entityType="artist"
+                  entityId={artist.id}
+                  entityName={artist.name}
+                  fields={[
+                    { value: "name", label: "Name" },
+                    { value: "image", label: "Image" },
+                    { value: "bio", label: "Bio" },
+                    { value: "genres", label: "Genres" },
+                    { value: "albums", label: "Albums" },
+                  ]}
+                />
+              </div>
             </div>
           </div>
 
