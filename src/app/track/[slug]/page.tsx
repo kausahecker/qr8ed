@@ -563,27 +563,41 @@ function TrackContent() {
 
               {youtubeVideoId && showYoutubePlayer && (
                 <div className="space-y-3">
-                  <div className="relative rounded-2xl overflow-hidden ring-1 ring-border bg-black aspect-video">
+                  {/* Hidden iframe — audio plays, video not visible */}
+                  <div className="h-0 w-0 overflow-hidden absolute">
                     <iframe
-                      src={`https://www.youtube.com/embed/${youtubeVideoId}?rel=0`}
+                      src={`https://www.youtube.com/embed/${youtubeVideoId}?autoplay=1&rel=0`}
                       allow="autoplay; encrypted-media"
-                      allowFullScreen
-                      className="absolute inset-0 w-full h-full"
+                      className="w-[1px] h-[1px]"
                     />
                   </div>
-                  <div className="flex items-center justify-between">
+                  {/* Now-playing bar */}
+                  <div className="rounded-2xl bg-surface ring-1 ring-border p-4 flex items-center gap-4">
+                    <div className="h-10 w-10 rounded-xl bg-red-500/10 flex items-center justify-center ring-1 ring-red-500/20">
+                      <div className="flex items-end gap-[3px] h-4">
+                        <div className="w-[3px] bg-red-500 rounded-full animate-pulse h-2" style={{ animationDelay: "0ms" }} />
+                        <div className="w-[3px] bg-red-500 rounded-full animate-pulse h-4" style={{ animationDelay: "150ms" }} />
+                        <div className="w-[3px] bg-red-500 rounded-full animate-pulse h-3" style={{ animationDelay: "300ms" }} />
+                      </div>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-foreground">Now playing</p>
+                      <p className="text-xs text-muted mt-0.5">via YouTube</p>
+                    </div>
+                    <button
+                      onClick={() => setShowYoutubePlayer(false)}
+                      className="text-muted hover:text-foreground transition-colors p-1.5 rounded-lg hover:bg-white/[0.04]"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-4">
                     <button
                       onClick={() => setShowYoutubeCorrect(!showYoutubeCorrect)}
                       className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-foreground transition-colors"
                     >
                       <AlertCircle className="h-3 w-3" />
                       Wrong track?
-                    </button>
-                    <button
-                      onClick={() => setShowYoutubePlayer(false)}
-                      className="text-xs text-muted hover:text-foreground transition-colors"
-                    >
-                      Collapse
                     </button>
                   </div>
 
