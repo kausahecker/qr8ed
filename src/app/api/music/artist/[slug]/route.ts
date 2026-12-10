@@ -332,20 +332,6 @@ export async function GET(
     }
   }
 
-  // --- 5. Validate album ownership: only remove albums with a wrong itunesId ---
-  if (itunesAlbums.length > 3) {
-    const validItunesIds = new Set(itunesAlbums.map((a) => String(a.collectionId)));
-    const dbAlbums = await prisma.album.findMany({
-      where: { artistId: artist.id },
-      select: { id: true, slug: true, itunesId: true },
-    });
-    for (const dbAlbum of dbAlbums) {
-      if (dbAlbum.itunesId && !validItunesIds.has(dbAlbum.itunesId)) {
-        await prisma.album.delete({ where: { id: dbAlbum.id } }).catch(() => {});
-      }
-    }
-  }
-
   } catch (e) {
     console.error("Artist enrichment error:", e);
   }
