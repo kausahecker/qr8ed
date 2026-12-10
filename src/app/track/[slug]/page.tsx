@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import AppShell from "@/components/app-shell";
@@ -18,6 +18,36 @@ function YoutubeIcon({ className }: { className?: string }) {
 }
 import SyncedLyrics from "@/components/synced-lyrics";
 import { useMediaSSE } from "@/lib/use-media-sse";
+
+declare global {
+  interface Window {
+    YT: typeof YT;
+    onYouTubeIframeAPIReady?: () => void;
+  }
+  namespace YT {
+    class Player {
+      constructor(el: HTMLElement | string, opts: PlayerOptions);
+      destroy(): void;
+      getCurrentTime(): number;
+      getDuration(): number;
+      pauseVideo(): void;
+      playVideo(): void;
+      getPlayerState(): number;
+    }
+    interface PlayerOptions {
+      videoId?: string;
+      width?: string | number;
+      height?: string | number;
+      playerVars?: Record<string, number | string>;
+      events?: {
+        onReady?: (e: { target: Player }) => void;
+        onStateChange?: (e: OnStateChangeEvent) => void;
+      };
+    }
+    interface OnStateChangeEvent { data: number; target: Player; }
+    const PlayerState: { UNSTARTED: -1; ENDED: 0; PLAYING: 1; PAUSED: 2; BUFFERING: 3; CUED: 5 };
+  }
+}
 
 type TrackData = {
   id: string;
@@ -151,6 +181,7 @@ function TrackContent() {
   const router = useRouter();
   const [track, setTrack] = useState<TrackData | null>(null);
   const [loading, setLoading] = useState(true);
+  const prevSlug = useRef<string | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
@@ -185,6 +216,13 @@ function TrackContent() {
   const [showYoutubeCorrect, setShowYoutubeCorrect] = useState(false);
   const [youtubeCorrectUrl, setYoutubeCorrectUrl] = useState("");
   const [youtubeSaving, setYoutubeSaving] = useState(false);
+  const [ytPlaying, setYtPlaying] = useState(false);
+  const [ytPosition, setYtPosition] = useState(0);
+  const [ytDuration, setYtDuration] = useState(0);
+  const ytPlayerRef = useRef<YT.Player | null>(null);
+  const ytContainerRef = useRef<HTMLDivElement>(null);
+  const ytPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const ytScrobbled = useRef(false);
   const openPlaylistPicker = async () => {
     setShowPlaylistPicker(true);
     if (customPlaylists.length > 0) return;
@@ -248,6 +286,12 @@ function TrackContent() {
   };
 
   useEffect(() => {
+    if (track && prevSlug.current === slug) {
+      setLoading(false);
+      return;
+    }
+    prevSlug.current = slug;
+
     const trackName = searchParams.get("track");
     const artistName = searchParams.get("artist");
     const albumName = searchParams.get("album");
@@ -311,6 +355,137 @@ function TrackContent() {
       .catch(() => {})
       .finally(() => setYoutubeLoading(false));
   }, [track?.id]);
+
+  // YouTube IFrame Player API — provides playback position for lyrics, media status, scrobbling
+  const pushMediaStatus = useCallback((state: "playing" | "paused" | "stopped", pos: number, dur: number) => {
+    if (!track) return;
+    fetch("/api/media-status", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        track: track.name,
+        artist: track.artist.name,
+        album: track.album?.name ?? null,
+        image: track.image ?? track.album?.image ?? null,
+        playbackStatus: state,
+        position: pos,
+        duration: dur,
+        volume: null,
+        controls: null,
+        app: "YouTube",
+        audioDevice: null,
+      }),
+    }).catch(() => {});
+  }, [track]);
+
+  useEffect(() => {
+    if (!youtubeVideoId || !showYoutubePlayer || !ytContainerRef.current) return;
+
+    // Load YT IFrame API script if not already loaded
+    const loadApi = (): Promise<void> => {
+      if (window.YT?.Player) return Promise.resolve();
+      return new Promise((resolve) => {
+        if (document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+          const check = setInterval(() => { if (window.YT?.Player) { clearInterval(check); resolve(); } }, 100);
+          return;
+        }
+        const prev = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => { prev?.(); resolve(); };
+        const tag = document.createElement("script");
+        tag.src = "https://www.youtube.com/iframe_api";
+        document.head.appendChild(tag);
+      });
+    };
+
+    let player: YT.Player | null = null;
+    let destroyed = false;
+
+    loadApi().then(() => {
+      if (destroyed || !ytContainerRef.current) return;
+      player = new window.YT.Player(ytContainerRef.current, {
+        videoId: youtubeVideoId,
+        height: "1",
+        width: "1",
+        playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1 },
+        events: {
+          onStateChange: (e: YT.OnStateChangeEvent) => {
+            if (destroyed) return;
+            const s = e.data;
+            if (s === window.YT.PlayerState.PLAYING) {
+              setYtPlaying(true);
+              const dur = player?.getDuration?.() ?? 0;
+              if (dur > 0) setYtDuration(dur);
+            } else if (s === window.YT.PlayerState.PAUSED) {
+              setYtPlaying(false);
+            } else if (s === window.YT.PlayerState.ENDED) {
+              setYtPlaying(false);
+              pushMediaStatus("stopped", 0, 0);
+            }
+          },
+          onReady: () => {
+            if (destroyed || !player) return;
+            const dur = player.getDuration?.() ?? 0;
+            if (dur > 0) setYtDuration(dur);
+            ytPlayerRef.current = player;
+          },
+        },
+      });
+    });
+
+    return () => {
+      destroyed = true;
+      if (ytPollRef.current) { clearInterval(ytPollRef.current); ytPollRef.current = null; }
+      try { player?.destroy(); } catch {}
+      ytPlayerRef.current = null;
+      setYtPlaying(false);
+      setYtPosition(0);
+      setYtDuration(0);
+      pushMediaStatus("stopped", 0, 0);
+    };
+  }, [youtubeVideoId, showYoutubePlayer]);
+
+  // Poll YT player position every second
+  useEffect(() => {
+    if (ytPollRef.current) { clearInterval(ytPollRef.current); ytPollRef.current = null; }
+    if (!ytPlaying || !ytPlayerRef.current) return;
+
+    ytPollRef.current = setInterval(() => {
+      const p = ytPlayerRef.current;
+      if (!p?.getCurrentTime || !p?.getDuration) return;
+      const pos = p.getCurrentTime();
+      const dur = p.getDuration();
+      setYtPosition(pos);
+      if (dur > 0) setYtDuration(dur);
+      pushMediaStatus("playing", pos, dur);
+
+      // Scrobble after 50% played
+      if (!ytScrobbled.current && dur > 0 && pos > dur * 0.5 && track) {
+        ytScrobbled.current = true;
+        fetch("/api/scrobble", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            track: track.name,
+            artist: track.artist.name,
+            album: track.album?.name ?? null,
+            image: track.image ?? track.album?.image ?? null,
+            duration: Math.round(dur * 1000),
+            source: "youtube",
+          }),
+        }).catch(() => {});
+      }
+    }, 1000);
+
+    return () => { if (ytPollRef.current) { clearInterval(ytPollRef.current); ytPollRef.current = null; } };
+  }, [ytPlaying, track, pushMediaStatus]);
+
+  // Reset scrobble flag when video changes
+  useEffect(() => { ytScrobbled.current = false; }, [youtubeVideoId]);
+
+  const stopYoutubePlayer = useCallback(() => {
+    try { ytPlayerRef.current?.pauseVideo(); } catch {}
+    setShowYoutubePlayer(false);
+  }, []);
 
   const handleYoutubeCorrect = async () => {
     if (!track || !youtubeCorrectUrl.trim()) return;
@@ -570,35 +745,51 @@ function TrackContent() {
                 </div>
               )}
 
+              {/* Hidden YT Player API container — always present when playing */}
+              {youtubeVideoId && showYoutubePlayer && (
+                <div className="h-0 w-0 overflow-hidden absolute pointer-events-none">
+                  <div ref={ytContainerRef} />
+                </div>
+              )}
+
               {youtubeVideoId && showYoutubePlayer && (
                 <div className="space-y-3">
-                  {/* Hidden iframe — audio plays, video not visible */}
-                  <div className="h-0 w-0 overflow-hidden absolute">
-                    <iframe
-                      src={`https://www.youtube.com/embed/${youtubeVideoId}?autoplay=1&rel=0`}
-                      allow="autoplay; encrypted-media"
-                      className="w-[1px] h-[1px]"
-                    />
-                  </div>
-                  {/* Now-playing bar */}
-                  <div className="rounded-2xl bg-surface ring-1 ring-border p-4 flex items-center gap-4">
-                    <div className="h-10 w-10 rounded-xl bg-red-500/10 flex items-center justify-center ring-1 ring-red-500/20">
-                      <div className="flex items-end gap-[3px] h-4">
-                        <div className="w-[3px] bg-red-500 rounded-full animate-pulse h-2" style={{ animationDelay: "0ms" }} />
-                        <div className="w-[3px] bg-red-500 rounded-full animate-pulse h-4" style={{ animationDelay: "150ms" }} />
-                        <div className="w-[3px] bg-red-500 rounded-full animate-pulse h-3" style={{ animationDelay: "300ms" }} />
+                  {/* Now-playing bar with progress */}
+                  <div className="rounded-2xl bg-surface ring-1 ring-border overflow-hidden">
+                    <div className="p-4 flex items-center gap-4">
+                      <button
+                        onClick={() => { try { ytPlaying ? ytPlayerRef.current?.pauseVideo() : ytPlayerRef.current?.playVideo(); } catch {} }}
+                        className="h-10 w-10 rounded-xl bg-red-500/10 flex items-center justify-center ring-1 ring-red-500/20 hover:bg-red-500/20 transition-colors shrink-0"
+                      >
+                        {ytPlaying ? (
+                          <Pause className="h-4 w-4 text-red-500" fill="currentColor" />
+                        ) : (
+                          <Play className="h-4 w-4 text-red-500 ml-0.5" fill="currentColor" />
+                        )}
+                      </button>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-foreground">{ytPlaying ? "Now playing" : "Paused"}</p>
+                        <p className="text-xs text-muted mt-0.5">
+                          {ytDuration > 0
+                            ? `${Math.floor(ytPosition / 60)}:${String(Math.floor(ytPosition % 60)).padStart(2, "0")} / ${Math.floor(ytDuration / 60)}:${String(Math.floor(ytDuration % 60)).padStart(2, "0")}`
+                            : "via YouTube"}
+                        </p>
                       </div>
+                      <button
+                        onClick={stopYoutubePlayer}
+                        className="text-muted hover:text-foreground transition-colors p-1.5 rounded-lg hover:bg-white/[0.04]"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-foreground">Now playing</p>
-                      <p className="text-xs text-muted mt-0.5">via YouTube</p>
-                    </div>
-                    <button
-                      onClick={() => setShowYoutubePlayer(false)}
-                      className="text-muted hover:text-foreground transition-colors p-1.5 rounded-lg hover:bg-white/[0.04]"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
+                    {ytDuration > 0 && (
+                      <div className="h-1 bg-white/[0.06]">
+                        <div
+                          className="h-full bg-red-500 transition-[width] duration-1000 ease-linear"
+                          style={{ width: `${(ytPosition / ytDuration) * 100}%` }}
+                        />
+                      </div>
+                    )}
                   </div>
                   <div className="flex items-center gap-4">
                     <button
