@@ -54,6 +54,10 @@ function slugify(text: string): string {
     .slice(0, 200);
 }
 
+function primaryArtist(name: string): string {
+  return name.split(/\s*(?:&|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i)[0].trim();
+}
+
 function formatDuration(ms: number) {
   const mins = Math.floor(ms / 60000);
   const secs = Math.floor((ms % 60000) / 1000);
@@ -405,156 +409,239 @@ export default function PlaylistContent() {
         <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
 
         <main className="flex-1 overflow-y-auto">
-          {/* Playlist hero — record sleeve style */}
+          {/* Playlist hero — cassette tape style */}
           {playlist && (
-            <div className="relative overflow-hidden">
+            <div className="relative p-6 sm:p-8 pb-4">
               {/* Art-derived gradient background */}
               {artColors && (
                 <div
                   className="absolute inset-0 pointer-events-none"
                   style={{
                     background: [
-                      `radial-gradient(ellipse 80% 80% at 20% 0%, rgba(${artColors.primary}, 0.35) 0%, transparent 70%)`,
-                      `radial-gradient(ellipse 70% 70% at 80% 0%, rgba(${artColors.secondary}, 0.3) 0%, transparent 70%)`,
-                      `radial-gradient(ellipse 60% 60% at 50% 10%, rgba(${artColors.tertiary}, 0.2) 0%, transparent 60%)`,
+                      `radial-gradient(ellipse 80% 80% at 20% 0%, rgba(${artColors.primary}, 0.2) 0%, transparent 70%)`,
+                      `radial-gradient(ellipse 70% 70% at 80% 0%, rgba(${artColors.secondary}, 0.15) 0%, transparent 70%)`,
                     ].join(", "),
                   }}
                 />
               )}
-              {!artColors && (
-                <div className="absolute inset-0 bg-gradient-to-b from-accent/[0.06] via-transparent to-transparent pointer-events-none" />
-              )}
 
-              <div className="relative flex flex-col sm:flex-row items-center sm:items-end gap-6 p-6 sm:p-8 pb-6">
-                {/* Album cover */}
-                <div className="shrink-0 relative group/img">
-                  <div className="h-40 w-40 sm:h-52 sm:w-52 rounded-xl overflow-hidden shadow-2xl ring-1 ring-white/[0.08] relative">
+              <div className="relative group mx-auto max-w-xl">
+                {/* Cassette tape body */}
+                <div
+                  className="relative overflow-hidden rounded-xl transition-all duration-300"
+                  style={{
+                    aspectRatio: "1.6 / 1",
+                    background: `linear-gradient(180deg, ${isYouTube ? "#2a1a1e" : (playlist.source === "spotify" || !isDbPlaylist) ? "#1a2a1e" : "#2a2a2e"} 0%, #1a1a1e 100%)`,
+                    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.1), inset 0 -2px 0 rgba(0,0,0,0.4), 0 8px 32px rgba(0,0,0,0.6), 0 2px 8px rgba(0,0,0,0.4)",
+                  }}
+                >
+                  {/* Top screw holes */}
+                  <div className="absolute top-[5%] left-[6%] h-[5%] w-[3%] rounded-full bg-black/40 ring-1 ring-white/[0.06]" />
+                  <div className="absolute top-[5%] right-[6%] h-[5%] w-[3%] rounded-full bg-black/40 ring-1 ring-white/[0.06]" />
+
+                  {/* Label area — playlist cover art */}
+                  <div
+                    className="absolute overflow-hidden group/img"
+                    style={{
+                      top: "10%", left: "6%", right: "6%", height: "54%",
+                      borderRadius: "6px",
+                      border: "1px solid rgba(255,255,255,0.1)",
+                    }}
+                  >
                     {playlist.image ? (
                       <>
-                        <img src={playlist.image} alt="" className="absolute inset-0 h-full w-full object-cover scale-110 blur-2xl saturate-150 opacity-80" />
+                        <img src={playlist.image} alt="" className="absolute inset-0 h-full w-full object-cover scale-110 blur-xl saturate-150 opacity-60" />
                         <img src={playlist.image} alt="" className="relative h-full w-full object-cover" />
                       </>
                     ) : (
-                      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-surface via-surface to-accent/10">
-                        <Music className="h-16 w-16 text-muted" />
+                      <div className="flex h-full w-full items-center justify-center" style={{ background: "linear-gradient(135deg, #2a2a2e, #444)" }}>
+                        <Music className="h-12 w-12 opacity-30 text-white" />
                       </div>
                     )}
-                  </div>
+                    {/* Label text overlay */}
+                    <div className="absolute inset-0 flex flex-col justify-end p-3 sm:p-4" style={{ background: "linear-gradient(0deg, rgba(0,0,0,0.8) 0%, rgba(0,0,0,0.3) 40%, transparent 70%)" }}>
+                      <p className="truncate text-sm sm:text-lg font-bold text-white leading-tight">{decodeHtml(playlist.name)}</p>
+                      <p className="truncate text-xs sm:text-sm text-white/60 leading-tight mt-0.5">
+                        {playlist.owner}{trackTotal > 0 ? ` · ${trackTotal} track${trackTotal !== 1 ? "s" : ""}` : ""}
+                      </p>
+                    </div>
+                    {/* Source badge on label */}
+                    {(playlist.source === "spotify" || !isDbPlaylist) && (
+                      <div className="absolute top-2 right-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#1DB954] shadow-lg">
+                        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="white">
+                          <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
+                        </svg>
+                      </div>
+                    )}
+                    {isYouTube && (
+                      <div className="absolute top-2 right-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#FF0000] shadow-lg">
+                        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="white">
+                          <path d="M10 15l5.19-3L10 9v6m11.56-7.83c.13.47.22 1.1.28 1.9.07.8.1 1.49.1 2.09L22 12c0 2.19-.16 3.8-.44 4.83-.25.9-.83 1.48-1.73 1.73-.47.13-1.33.22-2.65.28-1.3.07-2.49.1-3.59.1L12 19c-4.19 0-6.8-.16-7.83-.44-.9-.25-1.48-.83-1.73-1.73-.13-.47-.22-1.1-.28-1.9-.07-.8-.1-1.49-.1-2.09L2 12c0-2.19.16-3.8.44-4.83.25-.9.83-1.48 1.73-1.73.47-.13 1.33-.22 2.65-.28 1.3-.07 2.49-.1 3.59-.1L12 5c4.19 0 6.8.16 7.83.44.9.25 1.48.83 1.73 1.73z"/>
+                        </svg>
+                      </div>
+                    )}
 
-                  {isCustomResolved && (
-                    <>
+                    {isCustomResolved && (
                       <button
-                        onClick={() => imageInputRef.current?.click()}
-                        className="absolute inset-0 z-20 flex items-center justify-center rounded-xl bg-black/60 opacity-0 group-hover/img:opacity-100 transition-opacity cursor-pointer backdrop-blur-sm"
+                        onClick={(e) => { e.preventDefault(); imageInputRef.current?.click(); }}
+                        className="absolute inset-0 z-20 flex items-center justify-center rounded-md bg-black/60 opacity-0 group-hover/img:opacity-100 transition-opacity cursor-pointer backdrop-blur-sm"
                       >
                         <div className="flex flex-col items-center gap-1.5 text-white">
                           <Camera className="h-6 w-6" />
                           <span className="text-xs font-medium">Change cover</span>
                         </div>
                       </button>
-                      <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
-                    </>
-                  )}
+                    )}
+                  </div>
+
+                  {/* Tape window — transparent window showing the reels */}
+                  <div
+                    className="absolute overflow-hidden"
+                    style={{
+                      bottom: "8%", left: "12%", right: "12%", height: "24%",
+                      borderRadius: "6px 6px 14px 14px",
+                      background: "linear-gradient(180deg, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0.85) 100%)",
+                      border: "1px solid rgba(255,255,255,0.08)",
+                    }}
+                  >
+                    {/* Left reel */}
+                    <div
+                      className="absolute rounded-full transition-transform duration-[2s] group-hover:rotate-180"
+                      style={{
+                        top: "12%", left: "10%",
+                        width: "30%", height: "80%",
+                        background: "radial-gradient(circle, #111 22%, #60a5fa 23%, #60a5fa 32%, #333 33%, #333 42%, #222 43%, #222 52%, #111 53%)",
+                        boxShadow: "inset 0 0 6px rgba(0,0,0,0.6)",
+                      }}
+                    />
+                    {/* Right reel */}
+                    <div
+                      className="absolute rounded-full transition-transform duration-[2s] group-hover:-rotate-180"
+                      style={{
+                        top: "12%", right: "10%",
+                        width: "30%", height: "80%",
+                        background: "radial-gradient(circle, #111 22%, #60a5fa 23%, #60a5fa 32%, #333 33%, #333 42%, #222 43%, #222 52%, #111 53%)",
+                        boxShadow: "inset 0 0 6px rgba(0,0,0,0.6)",
+                      }}
+                    />
+                    {/* Tape line between reels */}
+                    <div className="absolute" style={{ top: "45%", left: "25%", right: "25%", height: "2px", background: "linear-gradient(90deg, transparent, rgba(139,92,46,0.5), rgba(139,92,46,0.7), rgba(139,92,46,0.5), transparent)" }} />
+                    {/* Guide teeth */}
+                    <div className="absolute" style={{ top: "35%", left: "40%", width: "4%", height: "30%", background: "rgba(255,255,255,0.06)", borderRadius: "1px" }} />
+                    <div className="absolute" style={{ top: "35%", right: "40%", width: "4%", height: "30%", background: "rgba(255,255,255,0.06)", borderRadius: "1px" }} />
+                  </div>
+
+                  {/* Grip lines at bottom */}
+                  <div className="absolute bottom-[3%] left-[25%] right-[25%] flex justify-between">
+                    {[...Array(5)].map((_, i) => (
+                      <div key={i} className="h-[2px] w-[12%] rounded-full bg-white/[0.06]" />
+                    ))}
+                  </div>
                 </div>
+              </div>
 
-                {/* Record label info */}
-                <div className="min-w-0 flex-1 text-center sm:text-left pb-1">
-                  {isCustomResolved && editingName ? (
-                    <input
-                      type="text"
-                      value={draftName}
-                      onChange={(e) => setDraftName(e.target.value)}
-                      onBlur={handleNameSave}
-                      onKeyDown={(e) => { if (e.key === "Enter") handleNameSave(); if (e.key === "Escape") setEditingName(false); }}
-                      autoFocus
-                      className="text-3xl font-bold tracking-tight sm:text-5xl bg-transparent border-b-2 border-accent outline-none w-full text-foreground"
-                    />
-                  ) : (
-                    <h2
-                      className={`text-3xl font-bold tracking-tight sm:text-5xl truncate ${isCustomResolved ? "cursor-pointer hover:opacity-70 transition-opacity" : ""}`}
-                      onClick={() => { if (isCustomResolved) { setDraftName(playlist.name); setEditingName(true); } }}
-                    >
-                      {decodeHtml(playlist.name)}
-                    </h2>
-                  )}
+              {isCustomResolved && (
+                <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
+              )}
 
-                  {isCustomResolved && editingDesc ? (
-                    <textarea
-                      value={draftDesc}
-                      onChange={(e) => setDraftDesc(e.target.value)}
-                      onBlur={handleDescSave}
-                      onKeyDown={(e) => { if (e.key === "Escape") setEditingDesc(false); }}
-                      autoFocus
-                      rows={2}
-                      className="mt-2 w-full text-sm bg-transparent border-b border-accent/50 outline-none text-muted-foreground resize-none"
-                      placeholder="Add liner notes..."
-                    />
-                  ) : (
+              {/* Info + actions below cassette */}
+              <div className="mt-5 text-center">
+                {isCustomResolved && editingName ? (
+                  <input
+                    type="text"
+                    value={draftName}
+                    onChange={(e) => setDraftName(e.target.value)}
+                    onBlur={handleNameSave}
+                    onKeyDown={(e) => { if (e.key === "Enter") handleNameSave(); if (e.key === "Escape") setEditingName(false); }}
+                    autoFocus
+                    className="text-2xl font-bold tracking-tight sm:text-3xl bg-transparent border-b-2 border-accent outline-none w-full max-w-md mx-auto text-foreground text-center"
+                  />
+                ) : (
+                  <h2
+                    className={`text-2xl font-bold tracking-tight sm:text-3xl ${isCustomResolved ? "cursor-pointer hover:opacity-70 transition-opacity" : ""}`}
+                    onClick={() => { if (isCustomResolved) { setDraftName(playlist.name); setEditingName(true); } }}
+                  >
+                    {decodeHtml(playlist.name)}
+                  </h2>
+                )}
+
+                {isCustomResolved && editingDesc ? (
+                  <textarea
+                    value={draftDesc}
+                    onChange={(e) => setDraftDesc(e.target.value)}
+                    onBlur={handleDescSave}
+                    onKeyDown={(e) => { if (e.key === "Escape") setEditingDesc(false); }}
+                    autoFocus
+                    rows={2}
+                    className="mt-2 w-full max-w-md mx-auto text-sm bg-transparent border-b border-accent/50 outline-none text-muted-foreground resize-none text-center"
+                    placeholder="Add liner notes..."
+                  />
+                ) : (
+                  playlist.description ? (
                     <p
-                      className={`mt-2 text-sm text-muted-foreground line-clamp-2 ${isCustomResolved ? "cursor-pointer hover:opacity-70 transition-opacity italic" : "italic"}`}
+                      className={`mt-1.5 text-sm text-muted-foreground italic ${isCustomResolved ? "cursor-pointer hover:opacity-70 transition-opacity" : ""}`}
                       onClick={() => { if (isCustomResolved) { setDraftDesc(playlist.description ?? ""); setEditingDesc(true); } }}
                     >
-                      {playlist.description ? decodeHtml(playlist.description) : (isCustomResolved ? "Add liner notes..." : "")}
+                      {decodeHtml(playlist.description)}
                     </p>
+                  ) : isCustomResolved ? (
+                    <p
+                      className="mt-1.5 text-sm text-muted cursor-pointer hover:opacity-70 transition-opacity italic"
+                      onClick={() => { setDraftDesc(""); setEditingDesc(true); }}
+                    >
+                      Add liner notes...
+                    </p>
+                  ) : null
+                )}
+
+                <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-muted">
+                  {playlist.owner && <span className="font-medium text-muted-foreground">{playlist.owner}</span>}
+                  {trackTotal > 0 && <span>{trackTotal} track{trackTotal !== 1 && "s"}</span>}
+                  {!isDbPlaylist && playlist.followers > 0 && <span>{playlist.followers.toLocaleString()} follower{playlist.followers !== 1 && "s"}</span>}
+                </div>
+
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+                  {!isDbPlaylist && playlist.url && (
+                    <a href={playlist.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#1DB954] px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-[#1DB954]/20 transition-all hover:shadow-[#1DB954]/30 hover:scale-[1.02]">
+                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="white"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z" /></svg>
+                      Open in Spotify
+                    </a>
                   )}
-
-                  {/* Catalog info */}
-                  <div className="mt-3 flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-1 text-xs text-muted">
-                    {playlist.owner && (
-                      <span className="font-medium text-muted-foreground">{playlist.owner}</span>
-                    )}
-                    {trackTotal > 0 && (
-                      <span>{trackTotal} track{trackTotal !== 1 && "s"}</span>
-                    )}
-                    {!isDbPlaylist && playlist.followers > 0 && (
-                      <span>{playlist.followers.toLocaleString()} follower{playlist.followers !== 1 && "s"}</span>
-                    )}
-                  </div>
-
-                  {/* Actions */}
-                  <div className="mt-4 flex flex-wrap items-center justify-center sm:justify-start gap-3">
-                    {!isDbPlaylist && playlist.url && (
-                      <a href={playlist.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#1DB954] px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-[#1DB954]/20 transition-all hover:shadow-[#1DB954]/30 hover:scale-[1.02]">
-                        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="white"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z" /></svg>
-                        Open in Spotify
-                      </a>
-                    )}
-                    {isYouTube && playlist.youtubeId && (
-                      <a href={`https://music.youtube.com/playlist?list=${playlist.youtubeId}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#FF0000] px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-[#FF0000]/20 transition-all hover:shadow-[#FF0000]/30 hover:scale-[1.02]">
-                        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="white"><path d="M12 0C5.376 0 0 5.376 0 12s5.376 12 12 12 12-5.376 12-12S18.624 0 12 0zm0 19.104c-3.924 0-7.104-3.18-7.104-7.104S8.076 4.896 12 4.896s7.104 3.18 7.104 7.104-3.18 7.104-7.104 7.104zm0-12.408c-2.928 0-5.304 2.376-5.304 5.304s2.376 5.304 5.304 5.304 5.304-2.376 5.304-5.304-2.376-5.304-5.304-5.304zM10.2 15.3V8.7l5.1 3.3-5.1 3.3z" /></svg>
-                        Open in YouTube Music
-                      </a>
-                    )}
-                    {isCustomResolved && (
-                      <button
-                        onClick={() => setShowAddTrack(!showAddTrack)}
-                        className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-accent/20 transition-all hover:shadow-accent/30 hover:scale-[1.02]"
-                      >
-                        <Plus className="h-4 w-4" />
-                        Add Tracks
-                      </button>
-                    )}
-                    {inLibrary === true && (
-                      <button
-                        onClick={handleDelete}
-                        disabled={deleting}
-                        className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] ring-1 ring-white/10 px-5 py-2.5 text-xs font-medium text-muted-foreground transition-all hover:bg-destructive/20 hover:text-destructive hover:ring-destructive/30 hover:scale-[1.02] disabled:opacity-50"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        {deleting ? "Deleting..." : "Delete"}
-                      </button>
-                    )}
-                    {inLibrary === false && !isDbPlaylist && (
-                      <button
-                        onClick={handleSaveToLibrary}
-                        disabled={saving}
-                        className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] ring-1 ring-white/10 px-5 py-2.5 text-xs font-medium text-muted-foreground transition-all hover:bg-accent/20 hover:text-accent hover:ring-accent/30 hover:scale-[1.02] disabled:opacity-50"
-                      >
-                        <BookmarkPlus className="h-3.5 w-3.5" />
-                        {saving ? "Saving..." : "Save to Library"}
-                      </button>
-                    )}
-                  </div>
+                  {isYouTube && playlist.youtubeId && (
+                    <a href={`https://music.youtube.com/playlist?list=${playlist.youtubeId}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#FF0000] px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-[#FF0000]/20 transition-all hover:shadow-[#FF0000]/30 hover:scale-[1.02]">
+                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="white"><path d="M12 0C5.376 0 0 5.376 0 12s5.376 12 12 12 12-5.376 12-12S18.624 0 12 0zm0 19.104c-3.924 0-7.104-3.18-7.104-7.104S8.076 4.896 12 4.896s7.104 3.18 7.104 7.104-3.18 7.104-7.104 7.104zm0-12.408c-2.928 0-5.304 2.376-5.304 5.304s2.376 5.304 5.304 5.304 5.304-2.376 5.304-5.304-2.376-5.304-5.304-5.304zM10.2 15.3V8.7l5.1 3.3-5.1 3.3z" /></svg>
+                      Open in YouTube Music
+                    </a>
+                  )}
+                  {isCustomResolved && (
+                    <button
+                      onClick={() => setShowAddTrack(!showAddTrack)}
+                      className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-accent/20 transition-all hover:shadow-accent/30 hover:scale-[1.02]"
+                    >
+                      <Plus className="h-4 w-4" />
+                      Add Tracks
+                    </button>
+                  )}
+                  {inLibrary === true && (
+                    <button
+                      onClick={handleDelete}
+                      disabled={deleting}
+                      className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] ring-1 ring-white/10 px-5 py-2.5 text-xs font-medium text-muted-foreground transition-all hover:bg-destructive/20 hover:text-destructive hover:ring-destructive/30 hover:scale-[1.02] disabled:opacity-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      {deleting ? "Deleting..." : "Delete"}
+                    </button>
+                  )}
+                  {inLibrary === false && !isDbPlaylist && (
+                    <button
+                      onClick={handleSaveToLibrary}
+                      disabled={saving}
+                      className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] ring-1 ring-white/10 px-5 py-2.5 text-xs font-medium text-muted-foreground transition-all hover:bg-accent/20 hover:text-accent hover:ring-accent/30 hover:scale-[1.02] disabled:opacity-50"
+                    >
+                      <BookmarkPlus className="h-3.5 w-3.5" />
+                      {saving ? "Saving..." : "Save to Library"}
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -694,11 +781,11 @@ export default function PlaylistContent() {
                   </div>
                 )}
                 <div className="min-w-0 flex-1">
-                  <Link href={`/track/${slugify(`${track.artists.split(",")[0].trim()}-${track.name}`)}?track=${encodeURIComponent(track.name)}&artist=${encodeURIComponent(track.artists.split(",")[0].trim())}${track.album ? `&album=${encodeURIComponent(track.album)}` : ""}`} className="truncate text-sm font-medium group-hover:text-accent transition-colors block">{track.name}</Link>
-                  <Link href={`/artist/${slugify(track.artists.split(",")[0].trim())}?name=${encodeURIComponent(track.artists.split(",")[0].trim())}`} className="truncate text-xs text-muted hover:text-accent transition-colors block">{track.artists}</Link>
+                  <Link href={`/track/${slugify(`${primaryArtist(track.artists)}-${track.name}`)}?track=${encodeURIComponent(track.name)}&artist=${encodeURIComponent(primaryArtist(track.artists))}${track.album ? `&album=${encodeURIComponent(track.album)}` : ""}`} className="truncate text-sm font-medium group-hover:text-accent transition-colors block">{track.name}</Link>
+                  <Link href={`/artist/${slugify(primaryArtist(track.artists))}?name=${encodeURIComponent(primaryArtist(track.artists))}`} className="truncate text-xs text-muted hover:text-accent transition-colors block">{track.artists}</Link>
                 </div>
                 {tracks.some((t) => t.album) && (track.album ? (
-                  <Link href={`/album/${slugify(`${track.artists.split(",")[0].trim()}-${track.album}`)}?album=${encodeURIComponent(track.album)}&artist=${encodeURIComponent(track.artists.split(",")[0].trim())}`} className="hidden sm:block w-40 truncate text-xs text-muted hover:text-accent transition-colors">{track.album}</Link>
+                  <Link href={`/album/${slugify(`${primaryArtist(track.artists)}-${track.album}`)}?album=${encodeURIComponent(track.album)}&artist=${encodeURIComponent(primaryArtist(track.artists))}`} className="hidden sm:block w-40 truncate text-xs text-muted hover:text-accent transition-colors">{track.album}</Link>
                 ) : (
                   <span className="hidden sm:block w-40 truncate text-xs text-muted" />
                 ))}
