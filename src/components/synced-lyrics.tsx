@@ -286,6 +286,8 @@ export default function SyncedLyrics({
   artistName,
   annotations,
   isLive,
+  youtubePosition,
+  youtubeIsPlaying,
 }: {
   syncedLyrics: string;
   plainLyrics?: string | null;
@@ -293,9 +295,15 @@ export default function SyncedLyrics({
   artistName: string;
   annotations?: { body: string; referentText: string; votes: number }[];
   isLive?: boolean;
+  youtubePosition?: number;
+  youtubeIsPlaying?: boolean;
 }) {
   const lines = parseLrc(syncedLyrics);
-  const { position, isPlaying, isCurrentTrack } = usePlaybackPosition(trackName, artistName, isLive);
+  const ssePlayback = usePlaybackPosition(trackName, artistName, isLive);
+  const hasYoutubeOverride = youtubePosition !== undefined;
+  const position = hasYoutubeOverride ? youtubePosition : ssePlayback.position;
+  const isPlaying = hasYoutubeOverride ? (youtubeIsPlaying ?? false) : ssePlayback.isPlaying;
+  const isCurrentTrack = hasYoutubeOverride ? true : ssePlayback.isCurrentTrack;
   const containerRef = useRef<HTMLDivElement>(null);
   const activeLineRef = useRef<HTMLSpanElement>(null);
   const [userScrolled, setUserScrolled] = useState(false);

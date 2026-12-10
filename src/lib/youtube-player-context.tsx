@@ -1,0 +1,263 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+
+declare global {
+  interface Window {
+    YT: typeof YT;
+    onYouTubeIframeAPIReady?: () => void;
+  }
+  namespace YT {
+    class Player {
+      constructor(el: HTMLElement | string, opts: PlayerOptions);
+      destroy(): void;
+      getCurrentTime(): number;
+      getDuration(): number;
+      pauseVideo(): void;
+      playVideo(): void;
+      getPlayerState(): number;
+    }
+    interface PlayerOptions {
+      videoId?: string;
+      width?: string | number;
+      height?: string | number;
+      playerVars?: Record<string, number | string>;
+      events?: {
+        onReady?: (e: { target: Player }) => void;
+        onStateChange?: (e: OnStateChangeEvent) => void;
+      };
+    }
+    interface OnStateChangeEvent { data: number; target: Player; }
+    const PlayerState: { UNSTARTED: -1; ENDED: 0; PLAYING: 1; PAUSED: 2; BUFFERING: 3; CUED: 5 };
+  }
+}
+
+type TrackInfo = {
+  name: string;
+  artistName: string;
+  albumName: string | null;
+  image: string | null;
+  slug: string;
+};
+
+type YouTubePlayerState = {
+  videoId: string | null;
+  track: TrackInfo | null;
+  playing: boolean;
+  position: number;
+  duration: number;
+  active: boolean;
+};
+
+type YouTubePlayerActions = {
+  play: (videoId: string, track: TrackInfo) => void;
+  pause: () => void;
+  resume: () => void;
+  stop: () => void;
+  changeVideo: (videoId: string, track: TrackInfo) => void;
+};
+
+const YouTubePlayerContext = createContext<(YouTubePlayerState & YouTubePlayerActions) | null>(null);
+
+export function useYouTubePlayer() {
+  const ctx = useContext(YouTubePlayerContext);
+  if (!ctx) throw new Error("useYouTubePlayer must be used within YouTubePlayerProvider");
+  return ctx;
+}
+
+function loadYTApi(): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  if (window.YT?.Player) return Promise.resolve();
+  return new Promise((resolve) => {
+    if (document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+      const check = setInterval(() => { if (window.YT?.Player) { clearInterval(check); resolve(); } }, 100);
+      return;
+    }
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { prev?.(); resolve(); };
+    const tag = document.createElement("script");
+    tag.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(tag);
+  });
+}
+
+export function YouTubePlayerProvider({ children }: { children: React.ReactNode }) {
+  const [state, setState] = useState<YouTubePlayerState>({
+    videoId: null,
+    track: null,
+    playing: false,
+    position: 0,
+    duration: 0,
+    active: false,
+  });
+
+  const playerRef = useRef<YT.Player | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const scrobbledRef = useRef(false);
+  const pendingVideoRef = useRef<{ videoId: string; track: TrackInfo } | null>(null);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  const pushMediaStatus = useCallback((playbackStatus: "playing" | "paused" | "stopped", pos: number, dur: number) => {
+    const t = stateRef.current.track;
+    if (!t) return;
+    fetch("/api/media-status", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        track: t.name,
+        artist: t.artistName,
+        album: t.albumName,
+        image: t.image,
+        playbackStatus,
+        position: pos,
+        duration: dur,
+        volume: null,
+        controls: null,
+        app: "YouTube",
+        audioDevice: null,
+      }),
+    }).catch(() => {});
+  }, []);
+
+  const startPolling = useCallback(() => {
+    if (pollRef.current) clearInterval(pollRef.current);
+    pollRef.current = setInterval(() => {
+      const p = playerRef.current;
+      if (!p?.getCurrentTime || !p?.getDuration) return;
+      const pos = p.getCurrentTime();
+      const dur = p.getDuration();
+      setState((s) => ({ ...s, position: pos, duration: dur > 0 ? dur : s.duration }));
+      pushMediaStatus("playing", pos, dur);
+
+      if (!scrobbledRef.current && dur > 0 && pos > dur * 0.5 && stateRef.current.track) {
+        scrobbledRef.current = true;
+        const t = stateRef.current.track!;
+        fetch("/api/scrobble", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            track: t.name,
+            artist: t.artistName,
+            album: t.albumName,
+            image: t.image,
+            duration: Math.round(dur * 1000),
+            source: "youtube",
+          }),
+        }).catch(() => {});
+      }
+    }, 1000);
+  }, [pushMediaStatus]);
+
+  const stopPolling = useCallback(() => {
+    if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+  }, []);
+
+  const createPlayer = useCallback((videoId: string, track: TrackInfo) => {
+    if (!containerRef.current) return;
+
+    // Destroy existing player
+    try { playerRef.current?.destroy(); } catch {}
+    playerRef.current = null;
+    stopPolling();
+
+    // Create a fresh div for the player
+    const wrapper = containerRef.current;
+    wrapper.innerHTML = "";
+    const div = document.createElement("div");
+    wrapper.appendChild(div);
+
+    scrobbledRef.current = false;
+    setState({
+      videoId,
+      track,
+      playing: false,
+      position: 0,
+      duration: 0,
+      active: true,
+    });
+
+    loadYTApi().then(() => {
+      if (!containerRef.current) return;
+      const player = new window.YT.Player(div, {
+        videoId,
+        height: "1",
+        width: "1",
+        playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1 },
+        events: {
+          onStateChange: (e: YT.OnStateChangeEvent) => {
+            const s = e.data;
+            if (s === 1) { // PLAYING
+              const dur = player.getDuration?.() ?? 0;
+              setState((prev) => ({ ...prev, playing: true, duration: dur > 0 ? dur : prev.duration }));
+              startPolling();
+            } else if (s === 2) { // PAUSED
+              setState((prev) => ({ ...prev, playing: false }));
+              stopPolling();
+              const pos = player.getCurrentTime?.() ?? 0;
+              const dur = player.getDuration?.() ?? 0;
+              pushMediaStatus("paused", pos, dur);
+            } else if (s === 0) { // ENDED
+              setState((prev) => ({ ...prev, playing: false, active: false }));
+              stopPolling();
+              pushMediaStatus("stopped", 0, 0);
+            }
+          },
+          onReady: () => {
+            playerRef.current = player;
+            const dur = player.getDuration?.() ?? 0;
+            if (dur > 0) setState((prev) => ({ ...prev, duration: dur }));
+          },
+        },
+      });
+    });
+  }, [startPolling, stopPolling, pushMediaStatus]);
+
+  const play = useCallback((videoId: string, track: TrackInfo) => {
+    if (stateRef.current.videoId === videoId && playerRef.current) {
+      try { playerRef.current.playVideo(); } catch {}
+      return;
+    }
+    pendingVideoRef.current = { videoId, track };
+    createPlayer(videoId, track);
+  }, [createPlayer]);
+
+  const changeVideo = useCallback((videoId: string, track: TrackInfo) => {
+    createPlayer(videoId, track);
+  }, [createPlayer]);
+
+  const pause = useCallback(() => {
+    try { playerRef.current?.pauseVideo(); } catch {}
+  }, []);
+
+  const resume = useCallback(() => {
+    try { playerRef.current?.playVideo(); } catch {}
+  }, []);
+
+  const stop = useCallback(() => {
+    stopPolling();
+    try { playerRef.current?.destroy(); } catch {}
+    playerRef.current = null;
+    if (containerRef.current) containerRef.current.innerHTML = "";
+    pushMediaStatus("stopped", 0, 0);
+    setState({
+      videoId: null,
+      track: null,
+      playing: false,
+      position: 0,
+      duration: 0,
+      active: false,
+    });
+  }, [stopPolling, pushMediaStatus]);
+
+  return (
+    <YouTubePlayerContext.Provider value={{ ...state, play, pause, resume, stop, changeVideo }}>
+      {children}
+      {/* Hidden container for the YT iframe — always mounted */}
+      <div className="h-0 w-0 overflow-hidden fixed pointer-events-none" aria-hidden="true">
+        <div ref={containerRef} />
+      </div>
+    </YouTubePlayerContext.Provider>
+  );
+}
