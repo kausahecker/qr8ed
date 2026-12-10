@@ -259,11 +259,17 @@ export async function GET(
     return NextResponse.json({ error: "Playlist not found" }, { status: 404 });
   }
 
-  if (playlist.userId !== user.id && !playlist.isPublic) {
+  const collaborator = await prisma.playlistCollaborator.findUnique({
+    where: { playlistId_userId: { playlistId: id, userId: user.id } },
+  });
+
+  if (playlist.userId !== user.id && !playlist.isPublic && !collaborator) {
     return NextResponse.json({ error: "Playlist not found" }, { status: 404 });
   }
 
   const isOwner = playlist.userId === user.id;
+  const isCollaborator = !!collaborator;
+  const collaboratorRole = collaborator?.role ?? null;
 
   const isSpotify = playlist.spotifyId && !playlist.spotifyId.startsWith("local_") && playlist.source === "spotify";
 
@@ -371,6 +377,12 @@ export async function GET(
     ? await prisma.playlist.findUnique({ where: { id }, select: { name: true, description: true, image: true } })
     : null;
 
+  const collaborators = await prisma.playlistCollaborator.findMany({
+    where: { playlistId: id },
+    include: { user: { select: { id: true, name: true, image: true } } },
+    orderBy: { joinedAt: "asc" },
+  });
+
   return NextResponse.json({
     playlist: {
       id: playlist.id,
@@ -383,6 +395,14 @@ export async function GET(
       owner: playlist.user.name ?? "",
       isPublic: playlist.isPublic,
       isOwner,
+      isCollaborator,
+      collaboratorRole,
+      collaborators: collaborators.map((c) => ({
+        userId: c.userId,
+        name: c.user.name,
+        image: c.user.image,
+        role: c.role,
+      })),
       tracks: tracks.length,
     },
     tracks,
@@ -401,8 +421,16 @@ export async function PATCH(
 
   const { id } = await params;
   const playlist = await prisma.playlist.findUnique({ where: { id } });
-  if (!playlist || playlist.userId !== user.id) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!playlist) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  const isOwner = playlist.userId === user.id;
+  if (!isOwner) {
+    const collab = await prisma.playlistCollaborator.findUnique({
+      where: { playlistId_userId: { playlistId: id, userId: user.id } },
+    });
+    if (!collab || collab.role !== "editor") {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
   }
 
   const body = await req.json();

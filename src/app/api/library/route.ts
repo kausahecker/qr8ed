@@ -49,25 +49,56 @@ export async function GET() {
 
   await syncYouTubePlaylists(user.id);
 
-  const playlists = await prisma.playlist.findMany({
-    where: { userId: user.id },
-    orderBy: { createdAt: "desc" },
-  });
+  const [ownPlaylists, collabEntries] = await Promise.all([
+    prisma.playlist.findMany({
+      where: { userId: user.id },
+      orderBy: { createdAt: "desc" },
+      include: { collaborators: { select: { userId: true } } },
+    }),
+    prisma.playlistCollaborator.findMany({
+      where: { userId: user.id },
+      include: {
+        playlist: {
+          include: { user: { select: { name: true } }, collaborators: { select: { userId: true } } },
+        },
+      },
+      orderBy: { joinedAt: "desc" },
+    }),
+  ]);
+
+  const playlists = ownPlaylists.map((p) => ({
+    id: p.id,
+    spotifyId: p.spotifyId,
+    youtubeId: p.youtubeId,
+    source: p.source,
+    name: p.name,
+    image: p.image,
+    tracks: p.tracks,
+    owner: p.owner,
+    ownerId: p.ownerId,
+    isPublic: p.isPublic,
+    isCollaborative: p.collaborators.length > 0,
+  }));
+
+  const collabPlaylists = collabEntries.map((c) => ({
+    id: c.playlist.id,
+    spotifyId: c.playlist.spotifyId,
+    youtubeId: c.playlist.youtubeId,
+    source: c.playlist.source,
+    name: c.playlist.name,
+    image: c.playlist.image,
+    tracks: c.playlist.tracks,
+    owner: c.playlist.user.name ?? c.playlist.owner,
+    ownerId: c.playlist.ownerId,
+    isPublic: c.playlist.isPublic,
+    isCollaborative: true,
+    collaboratorRole: c.role,
+  }));
 
   return NextResponse.json({
     userName: user.name ?? "",
-    playlists: playlists.map((p) => ({
-      id: p.id,
-      spotifyId: p.spotifyId,
-      youtubeId: p.youtubeId,
-      source: p.source,
-      name: p.name,
-      image: p.image,
-      tracks: p.tracks,
-      owner: p.owner,
-      ownerId: p.ownerId,
-      isPublic: p.isPublic,
-    })),
+    playlists,
+    collabPlaylists,
   });
 }
 

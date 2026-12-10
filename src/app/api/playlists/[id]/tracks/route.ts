@@ -13,8 +13,16 @@ export async function POST(
 
   const { id } = await params;
   const playlist = await prisma.playlist.findUnique({ where: { id } });
-  if (!playlist || playlist.userId !== user.id) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!playlist) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  const isOwner = playlist.userId === user.id;
+  if (!isOwner) {
+    const collab = await prisma.playlistCollaborator.findUnique({
+      where: { playlistId_userId: { playlistId: id, userId: user.id } },
+    });
+    if (!collab || collab.role !== "editor") {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
   }
 
   const { tracks } = (await req.json()) as {
@@ -53,6 +61,7 @@ export async function POST(
           spotifyId: t.spotifyId ?? null,
           url: t.url ?? null,
           position: pos++,
+          addedBy: user.id,
         },
       })
     )
@@ -77,8 +86,16 @@ export async function DELETE(
 
   const { id } = await params;
   const playlist = await prisma.playlist.findUnique({ where: { id } });
-  if (!playlist || playlist.userId !== user.id) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!playlist) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  const isOwnerDel = playlist.userId === user.id;
+  if (!isOwnerDel) {
+    const collab = await prisma.playlistCollaborator.findUnique({
+      where: { playlistId_userId: { playlistId: id, userId: user.id } },
+    });
+    if (!collab || collab.role !== "editor") {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
   }
 
   const { trackId } = (await req.json()) as { trackId: string };

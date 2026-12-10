@@ -6,7 +6,7 @@ import { useSession } from "next-auth/react";
 import { Plus, Music, X, ChevronLeft, User, Users, Heart, Disc, Mic2, Globe, Lock } from "lucide-react";
 import AppShell from "@/components/app-shell";
 
-type SavedPlaylist = { id: string; spotifyId?: string; youtubeId?: string; source?: string; name: string; image?: string; tracks: number; owner: string; ownerId?: string | null; isPublic?: boolean };
+type SavedPlaylist = { id: string; spotifyId?: string; youtubeId?: string; source?: string; name: string; image?: string; tracks: number; owner: string; ownerId?: string | null; isPublic?: boolean; isCollaborative?: boolean; collaboratorRole?: string };
 type SavedItem = { id: string; type: string; entityId: string; name: string; artist?: string; image?: string; slug: string };
 type LibraryTab = "playlists" | "tracks" | "artists" | "albums";
 
@@ -162,6 +162,11 @@ function PlaylistCard({ p, onRemove, isMine }: { p: SavedPlaylist; onRemove: (id
                       <svg className="h-2 w-2" viewBox="0 0 24 24" fill="white"><path d="M10 15l5.19-3L10 9v6m11.56-7.83c.13.47.22 1.1.28 1.9.07.8.1 1.49.1 2.09L22 12c0 2.19-.16 3.8-.44 4.83-.25.9-.83 1.48-1.73 1.73-.47.13-1.33.22-2.65.28-1.3.07-2.49.1-3.59.1L12 19c-4.19 0-6.8-.16-7.83-.44-.9-.25-1.48-.83-1.73-1.73-.13-.47-.22-1.1-.28-1.9-.07-.8-.1-1.49-.1-2.09L2 12c0-2.19.16-3.8.44-4.83.25-.9.83-1.48 1.73-1.73.47-.13 1.33-.22 2.65-.28 1.3-.07 2.49-.1 3.59-.1L12 5c4.19 0 6.8.16 7.83.44.9.25 1.48.83 1.73 1.73z"/></svg>
                     </div>
                   )}
+                  {p.isCollaborative && (
+                    <div className="flex h-3 w-3 items-center justify-center rounded-full bg-accent/80 shadow-sm">
+                      <Users className="h-2 w-2 text-white" />
+                    </div>
+                  )}
                   {!isMine && (
                     <div className="flex items-center gap-0.5">
                       <Users className="h-2 w-2 text-white/60" />
@@ -287,6 +292,7 @@ function slugify(text: string): string {
 export default function LibraryPage() {
   const { data: session } = useSession();
   const [playlists, setPlaylists] = useState<SavedPlaylist[]>([]);
+  const [collabPlaylists, setCollabPlaylists] = useState<SavedPlaylist[]>([]);
   const [savedItems, setSavedItems] = useState<SavedItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState<ModalMode>(null);
@@ -307,6 +313,7 @@ export default function LibraryPage() {
     ])
       .then(([libData, savedData]) => {
         setPlaylists(libData.playlists ?? []);
+        setCollabPlaylists(libData.collabPlaylists ?? []);
         setSavedItems(savedData.items ?? []);
       })
       .catch(() => {})
@@ -501,6 +508,14 @@ export default function LibraryPage() {
                 onRemove={handleRemove}
                 isMine={true}
                 count={myPlaylists.length}
+              />
+              <PlaylistSection
+                title="Collaborative"
+                icon={<Users className="h-3.5 w-3.5" />}
+                playlists={collabPlaylists}
+                onRemove={(id) => setCollabPlaylists((prev) => prev.filter((p) => p.id !== id))}
+                isMine={false}
+                count={collabPlaylists.length}
               />
               <PlaylistSection
                 title="Saved Playlists"

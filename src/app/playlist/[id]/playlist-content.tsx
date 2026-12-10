@@ -5,12 +5,19 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useCallback } from "react";
-import { Menu, ChevronLeft, Music, Clock, Plus, X, Check, Camera, Disc, LogOut, Trash2, BookmarkPlus, Bookmark, Search, Globe, Lock, Play, Pause } from "lucide-react";
+import { Menu, ChevronLeft, Music, Clock, Plus, X, Check, Camera, Disc, LogOut, Trash2, BookmarkPlus, Bookmark, Search, Globe, Lock, Play, Pause, Users, UserPlus, UserMinus } from "lucide-react";
 import { toast } from "sonner";
 import Sidebar from "@/components/sidebar";
 import { useImageColors } from "@/lib/use-image-color";
 import { useYouTubePlayer, type QueueItem } from "@/lib/youtube-player-context";
 import { pauseExternalPlayer } from "@/lib/pause-external";
+
+type Collaborator = {
+  userId: string;
+  name: string | null;
+  image: string | null;
+  role: string;
+};
 
 type PlaylistInfo = {
   id: string;
@@ -24,6 +31,9 @@ type PlaylistInfo = {
   youtubeId?: string;
   isPublic?: boolean;
   isOwner?: boolean;
+  isCollaborator?: boolean;
+  collaboratorRole?: string | null;
+  collaborators?: Collaborator[];
 };
 
 type Track = {
@@ -99,6 +109,13 @@ export default function PlaylistContent() {
   const searchTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const [filterQuery, setFilterQuery] = useState("");
+
+  const [showCollabPanel, setShowCollabPanel] = useState(false);
+  const [friends, setFriends] = useState<{ id: string; name: string | null; image: string | null }[]>([]);
+  const [friendsLoaded, setFriendsLoaded] = useState(false);
+  const [addingCollab, setAddingCollab] = useState<string | null>(null);
+  const [removingCollab, setRemovingCollab] = useState<string | null>(null);
+
   const yt = useYouTubePlayer();
   const [ytVideoIds, setYtVideoIds] = useState<Map<string, string>>(new Map());
 
@@ -209,14 +226,62 @@ export default function PlaylistContent() {
     });
   };
 
+  const loadFriends = useCallback(async () => {
+    if (friendsLoaded) return;
+    try {
+      const res = await fetch("/api/friends");
+      const data = await res.json();
+      const accepted = (data.friends ?? []).filter((f: { status: string }) => f.status === "accepted");
+      setFriends(accepted.map((f: { id: string; name: string | null; image: string | null }) => ({ id: f.id, name: f.name, image: f.image })));
+      setFriendsLoaded(true);
+    } catch {}
+  }, [friendsLoaded]);
+
+  const addCollaborator = async (userId: string) => {
+    setAddingCollab(userId);
+    try {
+      const res = await fetch(`/api/playlists/${id}/collaborators`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, role: "editor" }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setPlaylist((p) => p ? { ...p, collaborators: [...(p.collaborators ?? []), data.collaborator] } : p);
+        toast("Collaborator added");
+      } else {
+        const err = await res.json();
+        toast(err.error || "Failed to add");
+      }
+    } catch { toast("Failed to add collaborator"); }
+    finally { setAddingCollab(null); }
+  };
+
+  const removeCollaborator = async (userId: string) => {
+    setRemovingCollab(userId);
+    try {
+      const res = await fetch(`/api/playlists/${id}/collaborators`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId }),
+      });
+      if (res.ok) {
+        setPlaylist((p) => p ? { ...p, collaborators: (p.collaborators ?? []).filter((c) => c.userId !== userId) } : p);
+        toast("Collaborator removed");
+      }
+    } catch { toast("Failed to remove"); }
+    finally { setRemovingCollab(null); }
+  };
+
   useEffect(() => {
     if (status !== "authenticated") return;
     fetch("/api/library", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
         const mine = (d.playlists ?? []) as Array<{ id: string; spotifyId?: string }>;
+        const collab = (d.collabPlaylists ?? []) as Array<{ id: string }>;
         const found = isDbPlaylist
-          ? mine.some((p) => p.id === id)
+          ? mine.some((p) => p.id === id) || collab.some((p) => p.id === id)
           : mine.some((p) => p.spotifyId === id);
         setInLibrary(found);
       })
@@ -776,6 +841,12 @@ export default function PlaylistContent() {
                       {playlist.isPublic ? "Public" : "Private"}
                     </span>
                   )}
+                  {(playlist.collaborators?.length ?? 0) > 0 && (
+                    <span className="inline-flex items-center gap-1 text-accent">
+                      <Users className="h-3 w-3" />
+                      Collaborative
+                    </span>
+                  )}
                   {trackTotal > 0 && <span>{trackTotal} track{trackTotal !== 1 && "s"}</span>}
                   {!isDbPlaylist && playlist.followers > 0 && <span>{playlist.followers.toLocaleString()} follower{playlist.followers !== 1 && "s"}</span>}
                 </div>
@@ -793,7 +864,7 @@ export default function PlaylistContent() {
                       Open in YouTube Music
                     </a>
                   )}
-                  {isCustomResolved && (
+                  {isCustomResolved && (playlist.isOwner || playlist.collaboratorRole === "editor") && (
                     <button
                       onClick={() => setShowAddTrack(!showAddTrack)}
                       className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-accent/20 transition-all hover:shadow-accent/30 hover:scale-[1.02]"
@@ -835,13 +906,45 @@ export default function PlaylistContent() {
                       {saving ? "Saving..." : "Save to Library"}
                     </button>
                   )}
+                  {isCustomResolved && (playlist.isOwner || playlist.isCollaborator) && (
+                    <button
+                      onClick={() => { setShowCollabPanel(!showCollabPanel); if (!friendsLoaded) loadFriends(); }}
+                      className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium ring-1 transition-all hover:scale-[1.02] ${
+                        (playlist.collaborators?.length ?? 0) > 0
+                          ? "bg-accent/10 ring-accent/30 text-accent hover:bg-accent/20"
+                          : "bg-white/[0.06] ring-white/10 text-muted-foreground hover:bg-white/[0.1] hover:text-foreground"
+                      }`}
+                    >
+                      <Users className="h-3.5 w-3.5" />
+                      Collaborate{(playlist.collaborators?.length ?? 0) > 0 ? ` (${playlist.collaborators!.length})` : ""}
+                    </button>
+                  )}
                 </div>
+
+                {/* Collaborators row */}
+                {(playlist.collaborators?.length ?? 0) > 0 && (
+                  <div className="mt-3 flex items-center justify-center gap-1">
+                    {playlist.collaborators!.map((c) => (
+                      <div key={c.userId} className="relative group/collab" title={c.name ?? "Collaborator"}>
+                        <div className="h-7 w-7 rounded-full overflow-hidden ring-2 ring-background">
+                          {c.image ? (
+                            <img src={c.image} alt="" className="h-full w-full object-cover" />
+                          ) : (
+                            <div className="h-full w-full bg-accent/20 flex items-center justify-center text-[10px] font-bold text-accent">
+                              {(c.name ?? "?")[0]}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}
 
           {/* Add track modal — record crate style */}
-          {showAddTrack && isCustomResolved && (
+          {showAddTrack && isCustomResolved && (playlist?.isOwner || playlist?.collaboratorRole === "editor") && (
             <div className="fixed inset-0 z-50 flex items-center justify-center">
               <div className="absolute inset-0 bg-black/70 backdrop-blur-md" onClick={() => { setShowAddTrack(false); setSearchQuery(""); setSearchResults([]); }} />
               <div className="relative z-10 w-full max-w-lg mx-4 rounded-2xl bg-surface ring-1 ring-border shadow-2xl overflow-hidden">
@@ -911,6 +1014,129 @@ export default function PlaylistContent() {
                   )}
                   {searchQuery && !searching && searchResults.length === 0 && (
                     <p className="text-xs text-muted text-center py-8">No records found</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Collaborator panel */}
+          {showCollabPanel && isCustomResolved && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center">
+              <div className="absolute inset-0 bg-black/70 backdrop-blur-md" onClick={() => setShowCollabPanel(false)} />
+              <div className="relative z-10 w-full max-w-md mx-4 rounded-2xl bg-surface ring-1 ring-border shadow-2xl overflow-hidden">
+                <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+                  <div className="flex items-center gap-2">
+                    <Users className="h-4 w-4 text-accent" />
+                    <h3 className="text-sm font-bold tracking-tight">Collaborators</h3>
+                  </div>
+                  <button onClick={() => setShowCollabPanel(false)} className="text-muted-foreground hover:text-foreground transition-colors p-1.5 rounded-lg hover:bg-white/[0.04]">
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <div className="p-4 max-h-[60vh] overflow-y-auto space-y-4">
+                  {/* Current collaborators */}
+                  {(playlist?.collaborators?.length ?? 0) > 0 && (
+                    <div>
+                      <p className="text-[10px] font-semibold text-muted uppercase tracking-wider mb-2">Members</p>
+                      <div className="space-y-2">
+                        {playlist!.collaborators!.map((c) => (
+                          <div key={c.userId} className="flex items-center justify-between rounded-xl bg-white/[0.04] px-3 py-2.5 ring-1 ring-white/[0.06]">
+                            <div className="flex items-center gap-3">
+                              <div className="h-8 w-8 rounded-full overflow-hidden ring-1 ring-border/50">
+                                {c.image ? (
+                                  <img src={c.image} alt="" className="h-full w-full object-cover" />
+                                ) : (
+                                  <div className="h-full w-full bg-accent/20 flex items-center justify-center text-xs font-bold text-accent">
+                                    {(c.name ?? "?")[0]}
+                                  </div>
+                                )}
+                              </div>
+                              <div>
+                                <p className="text-sm font-medium">{c.name ?? "Unknown"}</p>
+                                <p className="text-[10px] text-muted capitalize">{c.role}</p>
+                              </div>
+                            </div>
+                            {playlist?.isOwner && (
+                              <button
+                                onClick={() => removeCollaborator(c.userId)}
+                                disabled={removingCollab === c.userId}
+                                className="rounded-full p-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50"
+                              >
+                                {removingCollab === c.userId ? (
+                                  <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-muted border-t-destructive" />
+                                ) : (
+                                  <UserMinus className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Add friends as collaborators (owner only) */}
+                  {playlist?.isOwner && (
+                    <div>
+                      <p className="text-[10px] font-semibold text-muted uppercase tracking-wider mb-2">Add Friends</p>
+                      {friends.length === 0 && friendsLoaded && (
+                        <p className="text-xs text-muted text-center py-4">No friends to add</p>
+                      )}
+                      {!friendsLoaded && (
+                        <div className="flex justify-center py-4">
+                          <div className="h-5 w-5 animate-spin rounded-full border-2 border-border border-t-accent" />
+                        </div>
+                      )}
+                      <div className="space-y-2">
+                        {friends
+                          .filter((f) => !(playlist.collaborators ?? []).some((c) => c.userId === f.id))
+                          .map((f) => (
+                            <div key={f.id} className="flex items-center justify-between rounded-xl bg-white/[0.04] px-3 py-2.5 ring-1 ring-white/[0.06]">
+                              <div className="flex items-center gap-3">
+                                <div className="h-8 w-8 rounded-full overflow-hidden ring-1 ring-border/50">
+                                  {f.image ? (
+                                    <img src={f.image} alt="" className="h-full w-full object-cover" />
+                                  ) : (
+                                    <div className="h-full w-full bg-purple-500/20 flex items-center justify-center text-xs font-bold text-purple-400">
+                                      {(f.name ?? "?")[0]}
+                                    </div>
+                                  )}
+                                </div>
+                                <p className="text-sm font-medium">{f.name ?? "Unknown"}</p>
+                              </div>
+                              <button
+                                onClick={() => addCollaborator(f.id)}
+                                disabled={addingCollab === f.id}
+                                className="rounded-full p-1.5 text-accent hover:bg-accent/10 transition-colors disabled:opacity-50"
+                              >
+                                {addingCollab === f.id ? (
+                                  <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-border border-t-accent" />
+                                ) : (
+                                  <UserPlus className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+                            </div>
+                          ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {!playlist?.isOwner && playlist?.isCollaborator && (
+                    <div className="text-center py-4">
+                      <p className="text-xs text-muted">You&apos;re a collaborator on this playlist</p>
+                      <button
+                        onClick={async () => {
+                          if (!session?.user?.id) return;
+                          await removeCollaborator(session.user.id);
+                          setShowCollabPanel(false);
+                        }}
+                        className="mt-3 inline-flex items-center gap-2 rounded-full bg-white/[0.06] ring-1 ring-white/10 px-4 py-2 text-xs font-medium text-muted-foreground hover:bg-destructive/20 hover:text-destructive hover:ring-destructive/30 transition-all"
+                      >
+                        <UserMinus className="h-3.5 w-3.5" />
+                        Leave Playlist
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>

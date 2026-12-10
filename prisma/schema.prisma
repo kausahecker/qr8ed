@@ -28,6 +28,8 @@ model User {
   messages          Message[]
   accounts          Account[]
   reports           Report[]
+  collaboratingOn   PlaylistCollaborator[]
+  addedTracks       PlaylistTrack[]       @relation("TrackAddedBy")
 }
 
 model Account {
@@ -62,9 +64,10 @@ model Playlist {
   owner     String          @default("")
   ownerId   String?
   createdAt DateTime        @default(now())
-  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  ownerUser User?           @relation("PlaylistOwner", fields: [ownerId], references: [id], onDelete: SetNull)
-  items     PlaylistTrack[]
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ownerUser      User?           @relation("PlaylistOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  items          PlaylistTrack[]
+  collaborators  PlaylistCollaborator[]
 
   @@unique([userId, spotifyId])
   @@unique([userId, youtubeId])
@@ -85,9 +88,24 @@ model PlaylistTrack {
   youtubeId  String?
   url        String?
   position   Int      @default(0)
+  addedBy    String?
+  addedByUser User?   @relation("TrackAddedBy", fields: [addedBy], references: [id], onDelete: SetNull)
   addedAt    DateTime @default(now())
 
   @@index([playlistId, position])
+}
+
+model PlaylistCollaborator {
+  id         String   @id @default(cuid())
+  playlistId String
+  userId     String
+  role       String   @default("editor")
+  joinedAt   DateTime @default(now())
+  playlist   Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([playlistId, userId])
+  @@index([userId])
 }
 
 model Friendship {
