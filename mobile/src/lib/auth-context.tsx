@@ -64,7 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function signIn() {
     const result = await WebBrowser.openAuthSessionAsync(
-      `${API_URL}/api/auth/signin/google?callbackUrl=${encodeURIComponent(API_URL + "/api/auth/mobile-callback")}`,
+      `${API_URL}/api/auth/mobile-signin`,
       "qr8ed://auth"
     );
     if (result.type === "success" && result.url) {
