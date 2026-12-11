@@ -12,5 +12,8 @@ export async function GET(req: NextRequest) {
   }
 
   const redirectUrl = `qr8ed://auth?token=${encodeURIComponent(sessionToken)}`;
-  return NextResponse.redirect(redirectUrl);
+  return new NextResponse(null, {
+    status: 302,
+    headers: { Location: redirectUrl },
+  });
 }
