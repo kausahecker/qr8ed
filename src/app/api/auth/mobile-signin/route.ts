@@ -2,33 +2,31 @@ import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(req: NextRequest) {
   const baseUrl = req.nextUrl.origin;
+  const callbackUrl = `${baseUrl}/api/auth/mobile-callback`;
 
-  const csrfRes = await fetch(`${baseUrl}/api/auth/csrf`);
-  const { csrfToken } = await csrfRes.json();
-  const cookies = csrfRes.headers.get("set-cookie") ?? "";
-
-  const signinRes = await fetch(`${baseUrl}/api/auth/signin/google`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-      Cookie: cookies,
-    },
-    body: new URLSearchParams({
-      csrfToken,
-      callbackUrl: `${baseUrl}/api/auth/mobile-callback`,
-    }),
-    redirect: "manual",
+  return new NextResponse(
+    `<!DOCTYPE html>
+<html><head><meta charset="utf-8"/><title>Signing in…</title></head>
+<body style="background:#0a0a0a;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0">
+<p>Redirecting to Google…</p>
+<script>
+fetch("/api/auth/csrf")
+  .then(r => r.json())
+  .then(({csrfToken}) => {
+    const form = document.createElement("form");
+    form.method = "POST";
+    form.action = "/api/auth/signin/google";
+    const t = document.createElement("input");
+    t.type = "hidden"; t.name = "csrfToken"; t.value = csrfToken;
+    const c = document.createElement("input");
+    c.type = "hidden"; c.name = "callbackUrl"; c.value = ${JSON.stringify(callbackUrl)};
+    form.appendChild(t);
+    form.appendChild(c);
+    document.body.appendChild(form);
+    form.submit();
   });
-
-  const location = signinRes.headers.get("location");
-  if (!location) {
-    return new NextResponse("Failed to initiate sign-in", { status: 500 });
-  }
-
-  const response = NextResponse.redirect(location);
-  const setCookies = signinRes.headers.getSetCookie?.() ?? [];
-  for (const cookie of setCookies) {
-    response.headers.append("set-cookie", cookie);
-  }
-  return response;
+</script>
+</body></html>`,
+    { status: 200, headers: { "Content-Type": "text/html" } }
+  );
 }
