@@ -20,7 +20,15 @@ export default function LoginScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.logoContainer}>
-        <View style={styles.logoDot} />
+        <View style={styles.record}>
+          <View style={styles.groove1} />
+          <View style={styles.groove2} />
+          <View style={styles.groove3} />
+          <View style={styles.groove4} />
+          <View style={styles.label}>
+            <View style={styles.spindle} />
+          </View>
+        </View>
         <Text style={styles.title}>qr8ed</Text>
         <Text style={styles.subtitle}>Music Intelligence</Text>
       </View>
@@ -51,12 +59,62 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 60,
   },
-  logoDot: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: colors.accent,
+  record: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: "#1a1a1a",
+    borderWidth: 1,
+    borderColor: "#333",
+    alignItems: "center",
+    justifyContent: "center",
     marginBottom: spacing.lg,
+  },
+  groove1: {
+    position: "absolute",
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    borderWidth: 0.5,
+    borderColor: "#2a2a2a",
+  },
+  groove2: {
+    position: "absolute",
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    borderWidth: 0.5,
+    borderColor: "#2a2a2a",
+  },
+  groove3: {
+    position: "absolute",
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 0.5,
+    borderColor: "#2a2a2a",
+  },
+  groove4: {
+    position: "absolute",
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    borderWidth: 0.5,
+    borderColor: "#2a2a2a",
+  },
+  label: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: colors.accent,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  spindle: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: "#0a0a0c",
   },
   title: {
     fontSize: 32,

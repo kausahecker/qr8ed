@@ -1,6 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <!-- Background -->
   <rect width="512" height="512" rx="96" fill="#0a0a0c"/>
-  <!-- Disc -->
-  <circle cx="256" cy="256" r="170" fill="#e11d48"/>
+  <circle cx="256" cy="256" r="170" fill="#1a1a1a"/>
+  <circle cx="256" cy="256" r="160" fill="none" stroke="#2a2a2a" stroke-width="0.5"/>
+  <circle cx="256" cy="256" r="145" fill="none" stroke="#2a2a2a" stroke-width="0.5"/>
+  <circle cx="256" cy="256" r="130" fill="none" stroke="#2a2a2a" stroke-width="0.5"/>
+  <circle cx="256" cy="256" r="115" fill="none" stroke="#2a2a2a" stroke-width="0.5"/>
+  <circle cx="256" cy="256" r="100" fill="none" stroke="#2a2a2a" stroke-width="0.5"/>
+  <circle cx="256" cy="256" r="85" fill="none" stroke="#2a2a2a" stroke-width="0.5"/>
+  <circle cx="256" cy="256" r="168" fill="none" stroke="#333" stroke-width="1"/>
+  <circle cx="256" cy="256" r="55" fill="#e11d48"/>
+  <circle cx="256" cy="256" r="52" fill="none" stroke="#c4163e" stroke-width="0.5"/>
+  <circle cx="256" cy="256" r="42" fill="none" stroke="#c4163e" stroke-width="0.5"/>
+  <circle cx="256" cy="256" r="8" fill="#0a0a0c"/>
 </svg>
