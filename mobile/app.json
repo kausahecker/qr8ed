@@ -25,7 +25,12 @@
       "bundler": "metro"
     },
     "plugins": [
-      ["expo-router", { "root": "./src/app" }],
+      [
+        "expo-router",
+        {
+          "root": "./src/app"
+        }
+      ],
       "expo-secure-store",
       "expo-web-browser"
     ],
@@ -33,7 +38,17 @@
       "typedRoutes": true
     },
     "extra": {
-      "apiUrl": "https://qr8ed.fly.dev"
-    }
+      "apiUrl": "https://qr8ed.fly.dev",
+      "router": {
+        "root": "./src/app",
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "bbb0d994-708a-43da-8bde-73cd3393def7"
+      }
+    },
+    "owner": "kaushikreddy"
   }
 }
