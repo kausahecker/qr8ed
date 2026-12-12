@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState, useCallback, useRef, useMemo } from "react";
-import { Music, Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Volume1, ListMusic, X, Trash2 } from "lucide-react";
-import EntityLink from "@/components/entity-link";
+import { useEffect, useState, useCallback, useRef } from "react";
+import { Music, Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Volume1, ListMusic } from "lucide-react";
 import { useMediaSSE } from "@/lib/use-media-sse";
 import { useYouTubePlayer } from "@/lib/youtube-player-context";
+import QueuePanel from "@/components/queue-panel";
 
 type PlayingSession = {
   track: string;
@@ -441,9 +441,15 @@ export default function NowPlayingSidebar() {
   const VolumeIcon = isMuted || volume === 0 ? VolumeX : volume < 50 ? Volume1 : Volume2;
 
   return (
-    <div className="border-t border-border/60 bg-gradient-to-t from-surface to-transparent px-3 py-2.5">
-      {/* Track info row */}
-      <div className="flex items-center gap-2.5">
+    <div className="relative border-t border-border/60 bg-gradient-to-t from-surface to-transparent px-3 py-2.5">
+      {/* Queue panel */}
+      <QueuePanel open={showQueue} onClose={() => setShowQueue(false)} />
+
+      {/* Track info row — click to open queue */}
+      <div
+        className="flex items-center gap-2.5 cursor-pointer rounded-md -mx-1 px-1 py-0.5 hover:bg-surface-hover/50 transition-colors"
+        onClick={() => setShowQueue(!showQueue)}
+      >
         <div className="relative shrink-0">
           {stableImage ? (
             <img src={stableImage} alt="" className="h-11 w-11 rounded-md object-cover shadow-md" />
@@ -459,18 +465,8 @@ export default function NowPlayingSidebar() {
         </div>
 
         <div className="min-w-0 flex-1">
-          <EntityLink
-            track={current.track} artist={current.artist} album={current.album} type="track"
-            className="text-[12px] font-medium truncate leading-tight block hover:text-accent transition-colors"
-          >
-            {current.track}
-          </EntityLink>
-          <EntityLink
-            artist={current.artist} type="artist"
-            className="text-[10px] text-muted truncate leading-tight mt-0.5 block hover:text-accent transition-colors"
-          >
-            {current.artist}
-          </EntityLink>
+          <p className="text-[12px] font-medium truncate leading-tight">{current.track}</p>
+          <p className="text-[10px] text-muted truncate leading-tight mt-0.5">{current.artist}</p>
         </div>
       </div>
 
@@ -561,72 +557,14 @@ export default function NowPlayingSidebar() {
           {audioDevice ? ` · ${audioDevice}` : isDesktop ? " · This PC" : ""}
           {!isDesktop && sseState?.track ? " · via desktop" : ""}
         </p>
-        {yt.queue.length > 0 && (
-          <button
-            onClick={() => setShowQueue(!showQueue)}
-            className={`flex items-center gap-1 text-[9px] font-medium transition-colors ${showQueue ? "text-accent" : "text-muted-foreground hover:text-foreground"}`}
-          >
-            <ListMusic className="h-3 w-3" />
-            Queue ({yt.queue.length - (yt.queueIndex + 1)} next)
-          </button>
-        )}
+        <button
+          onClick={() => setShowQueue(!showQueue)}
+          className={`flex items-center gap-1 text-[9px] font-medium transition-colors ${showQueue ? "text-accent" : "text-muted-foreground hover:text-foreground"}`}
+        >
+          <ListMusic className="h-3 w-3" />
+          {yt.queue.length > 0 ? `Queue (${yt.queue.length - (yt.queueIndex + 1)} next)` : "Queue"}
+        </button>
       </div>
-
-      {/* Queue panel */}
-      {showQueue && yt.queue.length > 0 && (
-        <div className="mt-2 rounded-lg ring-1 ring-border bg-surface overflow-hidden">
-          <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/60">
-            <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Queue</p>
-            <div className="flex items-center gap-1">
-              {yt.queue.length > 1 && (
-                <button onClick={() => yt.clearQueue()} className="text-[9px] text-muted-foreground hover:text-foreground transition-colors flex items-center gap-0.5">
-                  <Trash2 className="h-2.5 w-2.5" />
-                  Clear
-                </button>
-              )}
-            </div>
-          </div>
-          <div className="max-h-48 overflow-y-auto">
-            {yt.queue.map((item, i) => {
-              const isCurrent = i === yt.queueIndex;
-              const isPast = i < yt.queueIndex;
-              return (
-                <div
-                  key={`${item.videoId}-${i}`}
-                  className={`flex items-center gap-2.5 px-3 py-1.5 group/qi ${isCurrent ? "bg-accent/10" : isPast ? "opacity-40" : "hover:bg-surface-hover"} transition-colors`}
-                >
-                  <div className="w-4 text-center shrink-0">
-                    {isCurrent ? (
-                      <span className="inline-flex h-1.5 w-1.5 rounded-full bg-accent animate-pulse" />
-                    ) : (
-                      <span className="text-[9px] text-muted-foreground font-mono">{i + 1}</span>
-                    )}
-                  </div>
-                  {item.track.image ? (
-                    <img src={item.track.image} alt="" className="h-7 w-7 rounded-sm ring-1 ring-border/50 shrink-0" />
-                  ) : (
-                    <div className="flex h-7 w-7 items-center justify-center rounded-sm bg-surface-hover ring-1 ring-border/50 text-muted shrink-0">
-                      <Music className="h-3 w-3" />
-                    </div>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className={`text-[11px] font-medium truncate ${isCurrent ? "text-accent" : ""}`}>{item.track.name}</p>
-                    <p className="text-[9px] text-muted-foreground truncate">{item.track.artistName}</p>
-                  </div>
-                  {!isCurrent && !isPast && (
-                    <button
-                      onClick={() => yt.removeFromQueue(i)}
-                      className="opacity-0 group-hover/qi:opacity-100 text-muted-foreground hover:text-foreground transition-all shrink-0"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

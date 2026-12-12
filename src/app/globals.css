@@ -74,6 +74,11 @@ body {
   display: none;
 }
 
+@keyframes slideUp {
+  from { transform: translateY(100%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
 @keyframes wiggle {
   0%, 100% { transform: rotate(0deg); }
   15% { transform: rotate(14deg); }

@@ -1,0 +1,347 @@
+"use client";
+
+import { useState, useRef, useEffect, useCallback } from "react";
+import { Search, X, ListMusic, Music, Plus, Disc3, Loader2, Trash2, ListPlus } from "lucide-react";
+import { useYouTubePlayer } from "@/lib/youtube-player-context";
+import { toast } from "sonner";
+
+type SearchTrack = { id: string; name: string; artist: string; album: string; image?: string; duration_ms: number };
+type SearchAlbum = { id: string; name: string; artist: string; image?: string; totalTracks: number };
+type SearchPlaylist = { id: string; name: string; owner: string; image?: string; totalTracks: number };
+type SearchResults = { tracks: SearchTrack[]; albums: SearchAlbum[]; playlists: SearchPlaylist[] };
+
+async function resolveYouTube(track: string, artist: string): Promise<string | null> {
+  try {
+    const res = await fetch(`/api/music/youtube?track=${encodeURIComponent(track)}&artist=${encodeURIComponent(artist)}`);
+    const data = await res.json();
+    return data.videoId ?? null;
+  } catch { return null; }
+}
+
+async function batchResolve(
+  tracks: { name: string; artist: string; album: string; image?: string }[],
+  yt: ReturnType<typeof useYouTubePlayer>,
+) {
+  let added = 0;
+  const batchSize = 5;
+  for (let i = 0; i < tracks.length; i += batchSize) {
+    const batch = tracks.slice(i, i + batchSize);
+    const results = await Promise.all(
+      batch.map((t) => resolveYouTube(t.name, t.artist)),
+    );
+    for (let j = 0; j < batch.length; j++) {
+      const videoId = results[j];
+      if (videoId) {
+        const t = batch[j];
+        yt.addToQueue({ videoId, track: { name: t.name, artistName: t.artist, albumName: t.album, image: t.image ?? null, slug: "" } });
+        added++;
+      }
+    }
+  }
+  return added;
+}
+
+export default function QueuePanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const yt = useYouTubePlayer();
+  const [tab, setTab] = useState<"queue" | "search">("queue");
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<SearchResults | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [addingTrack, setAddingTrack] = useState<string | null>(null);
+  const [addingCollection, setAddingCollection] = useState<string | null>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout>>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (open && tab === "search") {
+      setTimeout(() => inputRef.current?.focus(), 100);
+    }
+  }, [open, tab]);
+
+  const doSearch = useCallback((q: string) => {
+    if (!q.trim()) { setResults(null); return; }
+    setSearching(true);
+    fetch(`/api/spotify/search?q=${encodeURIComponent(q.trim())}`)
+      .then((r) => r.json())
+      .then((d) => setResults({ tracks: d.tracks ?? [], albums: d.albums ?? [], playlists: d.playlists ?? [] }))
+      .catch(() => setResults(null))
+      .finally(() => setSearching(false));
+  }, []);
+
+  const onQueryChange = (val: string) => {
+    setQuery(val);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => doSearch(val), 300);
+  };
+
+  const queueTrack = async (t: SearchTrack) => {
+    setAddingTrack(t.id);
+    const videoId = await resolveYouTube(t.name, t.artist);
+    if (videoId) {
+      yt.addToQueue({ videoId, track: { name: t.name, artistName: t.artist, albumName: t.album, image: t.image ?? null, slug: "" } });
+      toast("Added to queue");
+    } else {
+      toast("Song currently unavailable");
+    }
+    setAddingTrack(null);
+  };
+
+  const queueAlbum = async (album: SearchAlbum) => {
+    setAddingCollection(album.id);
+    try {
+      const res = await fetch(`/api/spotify/albums/${album.id}/tracks`);
+      const data = await res.json();
+      const tracks = (data.tracks ?? []).map((t: { name: string; artist: string; album?: string; image?: string }) => ({
+        name: t.name, artist: t.artist, album: album.name, image: t.image ?? album.image,
+      }));
+      const added = await batchResolve(tracks, yt);
+      if (added > 0) toast(`Added ${added} track${added !== 1 ? "s" : ""} to queue`);
+      else toast("No tracks could be resolved");
+    } catch { toast("Failed to load album tracks"); }
+    setAddingCollection(null);
+  };
+
+  const queuePlaylist = async (playlist: SearchPlaylist) => {
+    setAddingCollection(playlist.id);
+    try {
+      const res = await fetch(`/api/spotify/playlists/${playlist.id}`);
+      const data = await res.json();
+      const tracks = (data.tracks ?? []).map((t: { name: string; artists: string; album?: string; image?: string }) => ({
+        name: t.name, artist: t.artists, album: t.album ?? "", image: t.image ?? playlist.image,
+      }));
+      const added = await batchResolve(tracks, yt);
+      if (added > 0) toast(`Added ${added} track${added !== 1 ? "s" : ""} to queue`);
+      else toast("No tracks could be resolved");
+    } catch { toast("Failed to load playlist tracks"); }
+    setAddingCollection(null);
+  };
+
+  if (!open) return null;
+
+  const upcomingCount = yt.queue.length - (yt.queueIndex + 1);
+
+  return (
+    <div className="absolute inset-x-0 bottom-0 z-50 flex flex-col rounded-t-2xl border-t border-border/60 bg-surface/95 backdrop-blur-xl shadow-2xl" style={{ maxHeight: "65vh", animation: "slideUp 200ms ease-out" }}>
+      {/* Header */}
+      <div className="flex items-center justify-between px-4 py-3 border-b border-border/40">
+        <div className="flex items-center gap-1 rounded-lg bg-surface-hover p-0.5">
+          <button
+            onClick={() => setTab("queue")}
+            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${tab === "queue" ? "bg-accent text-white" : "text-muted-foreground hover:text-foreground"}`}
+          >
+            <ListMusic className="h-3 w-3 inline mr-1" />
+            Queue{upcomingCount > 0 ? ` (${upcomingCount})` : ""}
+          </button>
+          <button
+            onClick={() => setTab("search")}
+            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${tab === "search" ? "bg-accent text-white" : "text-muted-foreground hover:text-foreground"}`}
+          >
+            <Search className="h-3 w-3 inline mr-1" />
+            Search
+          </button>
+        </div>
+        <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors p-1 rounded-md hover:bg-surface-hover">
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* Content */}
+      <div className="flex-1 overflow-y-auto min-h-0">
+        {tab === "queue" ? (
+          <QueueTab yt={yt} />
+        ) : (
+          <div className="flex flex-col">
+            {/* Search input */}
+            <div className="sticky top-0 z-10 bg-surface/95 backdrop-blur-sm px-3 py-2 border-b border-border/30">
+              <div className="relative">
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                <input
+                  ref={inputRef}
+                  type="text"
+                  value={query}
+                  onChange={(e) => onQueryChange(e.target.value)}
+                  placeholder="Search tracks, albums, playlists..."
+                  className="w-full rounded-lg bg-surface-hover border border-border/50 pl-8 pr-8 py-2 text-xs text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-accent/50"
+                />
+                {query && (
+                  <button onClick={() => { setQuery(""); setResults(null); }} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Results */}
+            <div className="px-3 py-2">
+              {searching && (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="h-5 w-5 animate-spin text-accent" />
+                </div>
+              )}
+              {!searching && !results && !query && (
+                <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
+                  <Search className="h-8 w-8 mb-2 opacity-30" />
+                  <p className="text-xs">Search for songs, albums, or playlists to add</p>
+                </div>
+              )}
+              {!searching && results && (
+                <>
+                  {results.tracks.length === 0 && results.albums.length === 0 && results.playlists.length === 0 && (
+                    <p className="text-xs text-muted-foreground text-center py-6">No results found</p>
+                  )}
+
+                  {/* Tracks */}
+                  {results.tracks.length > 0 && (
+                    <div className="mb-3">
+                      <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 px-1">Tracks</p>
+                      {results.tracks.slice(0, 6).map((t) => (
+                        <div key={t.id} className="flex items-center gap-2.5 px-1 py-1.5 rounded-md hover:bg-surface-hover transition-colors group/sr">
+                          {t.image ? (
+                            <img src={t.image} alt="" className="h-8 w-8 rounded-sm ring-1 ring-border/50 shrink-0 object-cover" />
+                          ) : (
+                            <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-surface-hover ring-1 ring-border/50 shrink-0"><Music className="h-3 w-3 text-muted" /></div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[11px] font-medium truncate">{t.name}</p>
+                            <p className="text-[9px] text-muted-foreground truncate">{t.artist}</p>
+                          </div>
+                          <button
+                            onClick={() => queueTrack(t)}
+                            disabled={addingTrack === t.id}
+                            className="opacity-0 group-hover/sr:opacity-100 text-muted-foreground hover:text-accent transition-all shrink-0 p-1 rounded hover:bg-accent/10 disabled:opacity-50"
+                            title="Add to queue"
+                          >
+                            {addingTrack === t.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Albums */}
+                  {results.albums.length > 0 && (
+                    <div className="mb-3">
+                      <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 px-1">Albums</p>
+                      {results.albums.slice(0, 4).map((a) => (
+                        <div key={a.id} className="flex items-center gap-2.5 px-1 py-1.5 rounded-md hover:bg-surface-hover transition-colors group/sr">
+                          {a.image ? (
+                            <img src={a.image} alt="" className="h-8 w-8 rounded-sm ring-1 ring-border/50 shrink-0 object-cover" />
+                          ) : (
+                            <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-surface-hover ring-1 ring-border/50 shrink-0"><Disc3 className="h-3 w-3 text-muted" /></div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[11px] font-medium truncate">{a.name}</p>
+                            <p className="text-[9px] text-muted-foreground truncate">{a.artist} · {a.totalTracks} tracks</p>
+                          </div>
+                          <button
+                            onClick={() => queueAlbum(a)}
+                            disabled={addingCollection === a.id}
+                            className="opacity-0 group-hover/sr:opacity-100 text-muted-foreground hover:text-accent transition-all shrink-0 px-2 py-1 rounded text-[9px] font-medium hover:bg-accent/10 disabled:opacity-50 flex items-center gap-1"
+                            title="Queue all tracks"
+                          >
+                            {addingCollection === a.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <><ListPlus className="h-3 w-3" /> Queue</>}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Playlists */}
+                  {results.playlists.length > 0 && (
+                    <div className="mb-3">
+                      <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 px-1">Playlists</p>
+                      {results.playlists.slice(0, 4).map((p) => (
+                        <div key={p.id} className="flex items-center gap-2.5 px-1 py-1.5 rounded-md hover:bg-surface-hover transition-colors group/sr">
+                          {p.image ? (
+                            <img src={p.image} alt="" className="h-8 w-8 rounded-sm ring-1 ring-border/50 shrink-0 object-cover" />
+                          ) : (
+                            <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-surface-hover ring-1 ring-border/50 shrink-0"><ListMusic className="h-3 w-3 text-muted" /></div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[11px] font-medium truncate">{p.name}</p>
+                            <p className="text-[9px] text-muted-foreground truncate">{p.owner} · {p.totalTracks} tracks</p>
+                          </div>
+                          <button
+                            onClick={() => queuePlaylist(p)}
+                            disabled={addingCollection === p.id}
+                            className="opacity-0 group-hover/sr:opacity-100 text-muted-foreground hover:text-accent transition-all shrink-0 px-2 py-1 rounded text-[9px] font-medium hover:bg-accent/10 disabled:opacity-50 flex items-center gap-1"
+                            title="Queue all tracks"
+                          >
+                            {addingCollection === p.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <><ListPlus className="h-3 w-3" /> Queue</>}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function QueueTab({ yt }: { yt: ReturnType<typeof useYouTubePlayer> }) {
+  if (yt.queue.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center py-10 text-muted-foreground">
+        <ListMusic className="h-8 w-8 mb-2 opacity-30" />
+        <p className="text-xs">Queue is empty</p>
+        <p className="text-[10px] mt-1 opacity-60">Search for tracks to add, or queue from any page</p>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      {/* Clear button */}
+      {yt.queue.length > 1 && (
+        <div className="flex justify-end px-3 py-1.5 border-b border-border/30">
+          <button onClick={() => yt.clearQueue()} className="text-[9px] text-muted-foreground hover:text-foreground transition-colors flex items-center gap-0.5">
+            <Trash2 className="h-2.5 w-2.5" />
+            Clear
+          </button>
+        </div>
+      )}
+      {yt.queue.map((item, i) => {
+        const isCurrent = i === yt.queueIndex;
+        const isPast = i < yt.queueIndex;
+        return (
+          <div
+            key={`${item.videoId}-${i}`}
+            className={`flex items-center gap-2.5 px-3 py-1.5 group/qi ${isCurrent ? "bg-accent/10" : isPast ? "opacity-40" : "hover:bg-surface-hover"} transition-colors`}
+          >
+            <div className="w-4 text-center shrink-0">
+              {isCurrent ? (
+                <span className="inline-flex h-1.5 w-1.5 rounded-full bg-accent animate-pulse" />
+              ) : (
+                <span className="text-[9px] text-muted-foreground font-mono">{i + 1}</span>
+              )}
+            </div>
+            {item.track.image ? (
+              <img src={item.track.image} alt="" className="h-8 w-8 rounded-sm ring-1 ring-border/50 shrink-0 object-cover" />
+            ) : (
+              <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-surface-hover ring-1 ring-border/50 text-muted shrink-0">
+                <Music className="h-3 w-3" />
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className={`text-[11px] font-medium truncate ${isCurrent ? "text-accent" : ""}`}>{item.track.name}</p>
+              <p className="text-[9px] text-muted-foreground truncate">{item.track.artistName}</p>
+            </div>
+            {!isCurrent && !isPast && (
+              <button
+                onClick={() => yt.removeFromQueue(i)}
+                className="opacity-0 group-hover/qi:opacity-100 text-muted-foreground hover:text-foreground transition-all shrink-0"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
