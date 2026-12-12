@@ -121,7 +121,7 @@ export default function QueuePanel({ open, onClose }: { open: boolean; onClose: 
   const upcomingCount = yt.queue.length - (yt.queueIndex + 1);
 
   return (
-    <div className="absolute inset-x-0 bottom-0 z-50 flex flex-col rounded-t-2xl border-t border-border/60 bg-surface/95 backdrop-blur-xl shadow-2xl" style={{ maxHeight: "65vh", animation: "slideUp 200ms ease-out" }}>
+    <div className="absolute inset-x-0 bottom-full z-50 flex flex-col rounded-t-2xl border-t border-border/60 bg-surface/95 backdrop-blur-xl shadow-2xl" style={{ maxHeight: "65vh", animation: "slideUp 200ms ease-out" }}>
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-border/40">
         <div className="flex items-center gap-1 rounded-lg bg-surface-hover p-0.5">
