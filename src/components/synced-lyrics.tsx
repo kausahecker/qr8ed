@@ -350,7 +350,7 @@ export default function SyncedLyrics({
     <div
       ref={containerRef}
       onScroll={handleScroll}
-      className="relative max-h-[60vh] overflow-y-auto overflow-x-hidden whitespace-pre-wrap font-sans text-sm leading-relaxed scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent"
+      className="relative max-h-[60vh] overflow-y-auto overflow-x-hidden whitespace-pre-wrap font-sans text-sm leading-relaxed scrollbar-hide"
       style={{ scrollBehavior: "smooth", color: "#d4cfc0" }}
     >
       {lines.map((line, i) => {

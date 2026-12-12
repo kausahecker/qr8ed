@@ -319,7 +319,7 @@ export default function Home() {
       <div className="relative z-10 flex flex-col sm:flex-row h-full min-h-0">
         {/* Mobile: horizontal album art timeline */}
         {(currentlyPlaying || history.length > 0) && (
-          <div className="flex sm:hidden items-center gap-2 px-3 py-2.5 overflow-x-auto scrollbar-hide shrink-0 border-b border-border/30">
+          <div className="flex sm:hidden items-center gap-2 px-3 py-2.5 overflow-x-auto scrollbar-hide shrink-0 border-b border-border/40">
             {currentlyPlaying && (
               <>
                 <div
@@ -372,7 +372,7 @@ export default function Home() {
 
         {/* Desktop: vertical album art timeline */}
         <div
-          className="hidden sm:flex flex-col items-center gap-1.5 py-4 px-3 overflow-y-auto scrollbar-hide shrink-0 border-r border-border/30"
+          className="hidden sm:flex flex-col items-center gap-1.5 py-4 px-3 overflow-y-auto scrollbar-hide shrink-0 border-r border-border/40"
           onMouseLeave={() => setHoveredId(null)}
         >
           {/* Currently playing indicator */}
@@ -484,7 +484,7 @@ export default function Home() {
                           <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-40 ${ytEntry ? "bg-[#FF0000]" : "bg-[#1DB954]"}`} />
                           <span className={`relative inline-flex h-2 w-2 rounded-full ${ytEntry ? "bg-[#FF0000]" : "bg-[#1DB954]"}`} />
                         </span>
-                        <span className={`text-[10px] font-semibold uppercase tracking-wider ${ytEntry ? "text-[#FF0000]" : "text-[#1DB954]"}`}>
+                        <span className={`text-[10px] font-semibold uppercase tracking-widest ${ytEntry ? "text-[#FF0000]" : "text-[#1DB954]"}`}>
                           Now Playing
                         </span>
                       </div>
@@ -494,7 +494,7 @@ export default function Home() {
                       artist={activeEntry.artist}
                       album={activeEntry.album}
                       type="track"
-                      className="text-lg font-bold leading-tight hover:text-accent transition-colors truncate block"
+                      className="text-base sm:text-lg font-bold leading-tight hover:text-accent transition-colors truncate block"
                     >
                       {activeEntry.track}
                     </EntityLink>
@@ -522,7 +522,7 @@ export default function Home() {
                         {activeEntry.album}
                       </EntityLink>
                     )}
-                    <div className="flex items-center gap-3 mt-2 text-[11px] text-muted/50">
+                    <div className="flex items-center gap-3 mt-2 text-[11px] text-muted-foreground/50">
                       <span>{isActivePlaying ? "Right now" : timeAgo(activeEntry.timestamp)}</span>
                       {activeEntry.app && <span>{activeEntry.app}</span>}
                       {!activeEntry.app && activeEntry.source && (
@@ -550,7 +550,7 @@ export default function Home() {
 
                 {/* Lyrics */}
                 {lyricsLoading && (
-                  <div className="flex items-center gap-2 text-muted text-sm">
+                  <div className="flex items-center gap-2 text-muted-foreground text-sm">
                     <div className="h-4 w-4 animate-spin rounded-full border-2 border-border border-t-accent" />
                     Loading lyrics…
                   </div>
@@ -581,7 +581,7 @@ export default function Home() {
                   </div>
                 ) : null}
                 {!lyricsLoading && !lyrics && !syncedLyrics && (
-                  <p className="text-sm text-muted/30 italic">
+                  <p className="text-sm text-muted-foreground/40 italic">
                     No lyrics available
                   </p>
                 )}
@@ -606,8 +606,10 @@ export default function Home() {
             </div>
           ) : (
             !loading && (
-              <div className="flex items-center justify-center h-full text-muted/30 text-sm">
-                No recent activity
+              <div className="flex flex-col items-center justify-center h-full text-muted-foreground/40">
+                <Music className="h-14 w-14 mb-4 opacity-30" />
+                <p className="text-sm font-medium">No recent activity</p>
+                <p className="text-xs mt-1">Play some music to see it here</p>
               </div>
             )
           )}

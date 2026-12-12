@@ -559,9 +559,9 @@ export default function FriendsPage() {
     <AppShell>
       <div className="flex h-full">
         {/* Left panel — friend list */}
-        <div className={`w-full sm:w-80 shrink-0 border-r border-border flex flex-col ${activeConv ? "hidden sm:flex" : "flex"}`}>
+        <div className={`w-full sm:w-80 shrink-0 border-r border-border/60 flex flex-col ${activeConv ? "hidden sm:flex" : "flex"}`}>
           {/* Header with search + requests dropdown */}
-          <div className="flex items-center gap-2 px-4 py-3 border-b border-border">
+          <div className="flex items-center gap-2 px-4 py-3 border-b border-border/60">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted pointer-events-none" />
               <input
@@ -569,7 +569,7 @@ export default function FriendsPage() {
                 placeholder="Search users to add..."
                 value={searchQuery}
                 onChange={(e) => handleSearch(e.target.value)}
-                className="w-full rounded-lg ring-1 ring-border bg-surface py-2 pl-9 pr-8 text-sm text-foreground placeholder:text-muted outline-none transition-all focus:ring-accent"
+                className="w-full rounded-lg ring-1 ring-border bg-surface/80 py-2 pl-9 pr-8 text-sm text-foreground placeholder:text-muted outline-none transition-all focus:ring-accent"
               />
               {searchQuery && (
                 <button onClick={() => { setSearchQuery(""); setSearchResults([]); }} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-foreground">
@@ -786,7 +786,7 @@ export default function FriendsPage() {
                   <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-surface ring-1 ring-border">
                     <Users className="h-8 w-8 text-muted" />
                   </div>
-                  <p className="text-sm font-medium">No friends yet</p>
+                  <p className="text-sm font-medium tracking-tight">No friends yet</p>
                   <p className="mt-1.5 text-xs text-muted-foreground max-w-xs">Search for users above to add friends and start chatting</p>
                 </div>
               ) : (
@@ -880,7 +880,7 @@ export default function FriendsPage() {
           {activeConv && (activeFriend || conversations.find((c) => c.id === activeConv)?.isGroup) ? (
             <>
               {/* Chat header */}
-              <div className="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0">
+              <div className="flex items-center gap-3 px-4 py-3 border-b border-border/60 shrink-0">
                 <button onClick={() => { if (showProfile) { setShowProfile(false); } else { setActiveConv(null); setActiveFriend(null); setShowProfile(false); } }} className="rounded-lg p-1.5 text-muted-foreground hover:text-foreground transition-colors sm:hidden">
                   <ArrowLeft className="h-5 w-5" />
                 </button>
@@ -1039,6 +1039,7 @@ export default function FriendsPage() {
                       </div>
                     ) : messages.length === 0 ? (
                       <div className="flex flex-col items-center justify-center h-full text-center">
+                        <MessageCircle className="h-10 w-10 text-muted-foreground/30 mb-3" />
                         <p className="text-sm text-muted-foreground">No messages yet. Say hi!</p>
                       </div>
                     ) : (
@@ -1096,7 +1097,7 @@ export default function FriendsPage() {
                             <Music className="h-4 w-4" />
                           </button>
                           {showEntitySearch && (
-                            <div className="absolute bottom-full left-0 mb-2 w-80 rounded-xl ring-1 ring-border bg-surface shadow-xl z-50 overflow-hidden">
+                            <div className="absolute bottom-full left-0 mb-2 w-80 rounded-xl ring-1 ring-border/80 bg-surface shadow-xl z-50 overflow-hidden">
                               <div className="p-3 border-b border-border">
                                 <div className="relative">
                                   <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted pointer-events-none" />
@@ -1196,7 +1197,7 @@ export default function FriendsPage() {
                             <Smile className="h-4 w-4" />
                           </button>
                           {showEmojiPicker && (
-                            <div className="absolute bottom-full right-0 mb-2 w-72 rounded-xl ring-1 ring-border bg-surface shadow-xl z-50 overflow-hidden">
+                            <div className="absolute bottom-full right-0 mb-2 w-72 rounded-xl ring-1 ring-border/80 bg-surface shadow-xl z-50 overflow-hidden">
                               <div className="max-h-64 overflow-y-auto p-2">
                                 {EMOJI_CATEGORIES.map((cat) => (
                                   <div key={cat.label}>

@@ -71,7 +71,7 @@ function TrackCard({ item }: { item: CollectionItem }) {
           />
         )}
       </div>
-      <p className="mt-2 truncate text-sm font-medium transition-colors group-hover:text-accent w-full">{item.name}</p>
+      <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-accent w-full">{item.name}</p>
       <p className="truncate text-xs text-muted w-full">
         {item.extra?.friendName ? `${item.extra.friendName} · ` : ""}
         {item.extra?.plays ? `${item.extra.plays} plays · ` : ""}
@@ -97,7 +97,7 @@ function ArtistCard({ item }: { item: CollectionItem }) {
           </div>
         )}
       </div>
-      <p className="mt-2 truncate text-sm font-medium transition-colors group-hover:text-accent w-full">{item.name}</p>
+      <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-accent w-full">{item.name}</p>
       {item.subtitle && <p className="truncate text-xs text-muted w-full">{item.subtitle}</p>}
     </EntityLink>
   );
@@ -146,7 +146,7 @@ function AlbumCard({ item }: { item: CollectionItem }) {
           )}
         </div>
       </div>
-      <p className="mt-2 truncate text-sm font-medium transition-colors group-hover/sleeve:text-accent">{item.name}</p>
+      <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover/sleeve:text-accent">{item.name}</p>
       {item.subtitle && <p className="truncate text-xs text-muted">{item.subtitle}</p>}
     </EntityLink>
   );
@@ -231,7 +231,7 @@ function PlaylistCard({ item }: { item: CollectionItem }) {
         </div>
         <div className="absolute bottom-[8%] left-[25%] right-[25%] h-[6%]" style={{ background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.03) 20%, rgba(255,255,255,0.03) 80%, transparent)", borderRadius: "1px" }} />
       </div>
-      <p className="mt-2 truncate text-sm font-medium transition-colors group-hover:text-accent">{item.name}</p>
+      <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-accent">{item.name}</p>
       {item.subtitle && <p className="truncate text-xs text-muted">{item.subtitle}</p>}
     </Link>
   );
@@ -252,7 +252,7 @@ function UserCard({ item }: { item: CollectionItem }) {
           </div>
         )}
       </div>
-      <p className="mt-2 truncate text-sm font-medium transition-colors group-hover:text-accent w-full">{item.name}</p>
+      <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-accent w-full">{item.name}</p>
       {item.subtitle && <p className="truncate text-xs text-muted w-full">{item.subtitle}</p>}
     </Link>
   );
@@ -288,13 +288,13 @@ export default function CollectionRow({ title, description, items }: Props) {
         <div className="flex items-center gap-1">
           <button
             onClick={() => scroll("left")}
-            className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface transition-colors"
+            className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-hover transition-colors"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
           <button
             onClick={() => scroll("right")}
-            className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface transition-colors"
+            className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-hover transition-colors"
           >
             <ChevronRight className="h-4 w-4" />
           </button>

@@ -242,7 +242,7 @@ function PlaylistCard({ p, onRemove, isMine }: { p: SavedPlaylist; onRemove: (id
           <div className="pointer-events-none absolute inset-0 rounded-lg opacity-0 transition-opacity duration-300 group-hover:opacity-100" style={{ boxShadow: tint ? `inset 0 0 15px rgba(${tint}, 0.06), 0 0 15px rgba(${tint}, 0.1)` : "inset 0 0 15px rgba(255,255,255,0.03), 0 0 15px rgba(96,165,250,0.06)" }} />
         </div>
 
-        <p className="mt-2.5 truncate text-sm font-medium transition-colors group-hover:text-accent">{p.name}</p>
+        <p className="mt-2.5 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-accent">{p.name}</p>
         <div className="flex items-center gap-1.5 truncate text-xs text-muted">
           {isMine && p.isPublic !== undefined && (
             p.isPublic ? <Globe className="h-3 w-3 shrink-0 text-accent/70" /> : <Lock className="h-3 w-3 shrink-0 text-muted-foreground/50" />
@@ -470,7 +470,7 @@ export default function LibraryPage() {
         </div>
 
         {/* Tabs */}
-        <div className="mb-8 flex gap-1 rounded-xl bg-white/[0.04] p-1 ring-1 ring-white/[0.06]">
+        <div className="mb-8 flex gap-1 rounded-xl bg-white/[0.04] p-1 ring-1 ring-border">
           {tabs.map((t) => (
             <button
               key={t.key}
@@ -478,7 +478,7 @@ export default function LibraryPage() {
               className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
                 tab === t.key
                   ? "bg-accent text-white shadow-sm"
-                  : "text-muted-foreground hover:text-foreground hover:bg-white/[0.04]"
+                  : "text-muted-foreground hover:text-foreground hover:bg-surface-hover"
               }`}
             >
               {t.icon}
@@ -496,7 +496,7 @@ export default function LibraryPage() {
           playlists.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-20 text-muted">
               <Music className="h-14 w-14 mb-4 opacity-40" />
-              <p className="text-sm font-medium">No playlists yet</p>
+              <p className="text-sm font-medium tracking-tight">No playlists yet</p>
               <p className="text-xs mt-1 text-muted-foreground">Hit &quot;Add Playlist&quot; to get started</p>
             </div>
           ) : (
@@ -531,7 +531,7 @@ export default function LibraryPage() {
           savedTracks.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-20 text-muted">
               <Heart className="h-14 w-14 mb-4 opacity-40" />
-              <p className="text-sm font-medium">No saved tracks</p>
+              <p className="text-sm font-medium tracking-tight">No saved tracks</p>
               <p className="text-xs mt-1 text-muted-foreground">Save tracks from their pages to see them here</p>
             </div>
           ) : (
@@ -591,7 +591,7 @@ export default function LibraryPage() {
           savedArtists.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-20 text-muted">
               <Mic2 className="h-14 w-14 mb-4 opacity-40" />
-              <p className="text-sm font-medium">No saved artists</p>
+              <p className="text-sm font-medium tracking-tight">No saved artists</p>
               <p className="text-xs mt-1 text-muted-foreground">Save artists from their pages to see them here</p>
             </div>
           ) : (
@@ -624,7 +624,7 @@ export default function LibraryPage() {
           savedAlbums.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-20 text-muted">
               <Disc className="h-14 w-14 mb-4 opacity-40" />
-              <p className="text-sm font-medium">No saved albums</p>
+              <p className="text-sm font-medium tracking-tight">No saved albums</p>
               <p className="text-xs mt-1 text-muted-foreground">Save albums from their pages to see them here</p>
             </div>
           ) : (
@@ -689,8 +689,8 @@ export default function LibraryPage() {
       </div>
 
       {modal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md" onClick={closeModal}>
-          <div className="w-full max-w-sm mx-4 rounded-2xl ring-1 ring-border bg-background p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={closeModal}>
+          <div className="w-full max-w-sm mx-4 rounded-2xl ring-1 ring-border/80 bg-background p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
 
             {modal === "choose" && (
               <>

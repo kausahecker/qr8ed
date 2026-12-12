@@ -156,7 +156,7 @@ function SearchPlaylistCassette({ playlist: p }: { playlist: Playlist }) {
         </div>
         <div className="absolute bottom-[8%] left-[25%] right-[25%] h-[6%]" style={{ background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.03) 20%, rgba(255,255,255,0.03) 80%, transparent)", borderRadius: "1px" }} />
       </div>
-      <p className="mt-2 truncate text-sm font-medium transition-colors group-hover:text-accent">{p.name}</p>
+      <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-accent">{p.name}</p>
       <p className="truncate text-xs text-muted">{p.owner} &middot; {p.totalTracks} tracks</p>
     </Link>
   );
@@ -239,7 +239,7 @@ function DiscoverContent() {
               placeholder="Search artists, albums, songs, playlists, people..."
               value={discoverQuery}
               onChange={(e) => setDiscoverQuery(e.target.value)}
-              className="w-full rounded-xl ring-1 ring-border bg-surface py-2.5 pl-10 pr-10 text-sm text-foreground placeholder:text-muted outline-none transition-all focus:ring-accent"
+              className="w-full rounded-xl ring-1 ring-border bg-surface/80 py-2.5 pl-10 pr-10 text-sm text-foreground placeholder:text-muted outline-none transition-all focus:ring-accent"
             />
             {discoverQuery && (
               <button
@@ -259,7 +259,8 @@ function DiscoverContent() {
                 <div className="h-7 w-7 animate-spin rounded-full border-2 border-muted border-t-accent" />
               </div>
             ) : searchResults.length === 0 && searchArtists.length === 0 && searchAlbums.length === 0 && searchPlaylists.length === 0 && searchUsers.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-16 text-muted">
+              <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
+                <Search className="h-10 w-10 mb-3 opacity-30" />
                 <p className="text-sm">No results for &ldquo;{discoverQuery}&rdquo;</p>
               </div>
             ) : (
@@ -400,7 +401,7 @@ function DiscoverContent() {
                               )}
                             </div>
                           </div>
-                          <p className="mt-2 truncate text-sm font-medium transition-colors group-hover/sleeve:text-accent">{a.name}</p>
+                          <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover/sleeve:text-accent">{a.name}</p>
                           <p className="truncate text-xs text-muted">{a.artist} &middot; {a.releaseDate?.slice(0, 4)} &middot; {a.type}</p>
                         </EntityLink>
                       ))}
@@ -456,7 +457,7 @@ function DiscoverContent() {
                               <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-1.5 w-1.5 rounded-full bg-background ring-1 ring-[#2a2a2e]" />
                             </div>
                           </div>
-                          <p className="mt-2.5 truncate text-sm font-medium transition-colors group-hover:text-accent">{t.name}</p>
+                          <p className="mt-2.5 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-accent">{t.name}</p>
                           <p className="truncate text-xs text-muted">{t.artist}</p>
                         </EntityLink>
                       ))}
@@ -492,8 +493,8 @@ function DiscoverContent() {
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center py-20 text-muted">
-            <Search className="h-14 w-14 mb-4 opacity-30" />
-            <p className="text-sm font-medium">Search for artists, albums, songs, playlists, and people</p>
+            <Search className="h-14 w-14 mb-4 opacity-25" />
+            <p className="text-sm font-medium tracking-tight">Search for artists, albums, songs, playlists, and people</p>
             <p className="text-xs mt-1 text-muted-foreground">Start typing to discover music and find friends</p>
           </div>
         )}
