@@ -297,8 +297,46 @@ function AlbumContent() {
                 <span>{trackCount} track{trackCount !== 1 && "s"}</span>
               </div>
 
-              {/* Save + External links */}
+              {/* Play / Queue / Save */}
               <div className="mt-5 flex flex-wrap items-center gap-3">
+                {ytVideoIds.size > 0 ? (
+                  <>
+                    <button
+                      onClick={() => playAllYt(0)}
+                      className="inline-flex items-center gap-2 rounded-full bg-red-500 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-red-500/20 transition-all hover:shadow-red-500/30 hover:scale-[1.02]"
+                    >
+                      <Play className="h-4 w-4" fill="white" />
+                      Play
+                    </button>
+                    <button
+                      onClick={() => {
+                        const items = album.tracks
+                          .map((t) => {
+                            const videoId = ytVideoIds.get(t.id);
+                            if (!videoId) return null;
+                            return {
+                              videoId,
+                              track: {
+                                name: t.name,
+                                artistName: t.artist.name,
+                                albumName: album.name as string | null,
+                                image: (t.image ?? album.image ?? null) as string | null,
+                                slug: t.slug,
+                              },
+                            };
+                          })
+                          .filter((x): x is QueueItem => x !== null);
+                        if (items.length === 0) { toast("Songs currently unavailable"); return; }
+                        items.forEach((item) => yt.addToQueue(item));
+                        toast(`Added ${items.length} track${items.length !== 1 ? "s" : ""} to queue`);
+                      }}
+                      className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] ring-1 ring-white/10 px-5 py-2.5 text-xs font-medium text-muted-foreground transition-all hover:bg-white/[0.1] hover:text-foreground hover:scale-[1.02]"
+                    >
+                      <ListMusic className="h-4 w-4" />
+                      Queue
+                    </button>
+                  </>
+                ) : null}
                 <SaveButton
                   type="album"
                   entityId={album.id}
