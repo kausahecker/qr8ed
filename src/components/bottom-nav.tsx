@@ -66,7 +66,7 @@ export default function BottomNav() {
                   yt.playing ? yt.pause() : yt.resume();
                 }}
                 aria-label={yt.playing ? "Pause" : "Play"}
-                className="shrink-0 flex h-7 w-7 items-center justify-center rounded-full bg-foreground/10 hover:bg-foreground/20 transition-colors"
+                className="shrink-0 flex h-7 w-7 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 transition-colors"
               >
                 {yt.playing ? (
                   <Pause className="h-3 w-3 text-foreground" fill="currentColor" />
@@ -80,7 +80,7 @@ export default function BottomNav() {
       )}
 
       {/* Tab bar */}
-      <nav className="flex items-center justify-around bg-surface/80 backdrop-blur-xl border-t border-border/60 px-2 pt-1.5 pb-1">
+      <nav className="flex items-center justify-around bg-surface/80 backdrop-blur-xl border-t border-border/60 px-2 pt-1.5 pb-2">
         {tabs.map((tab) => {
           const active = activeKey === tab.key;
           const Icon = tab.icon;
@@ -88,13 +88,14 @@ export default function BottomNav() {
             <Link
               key={tab.key}
               href={tab.href}
+              aria-label={tab.label}
               className={`flex flex-col items-center gap-0.5 px-4 py-1 rounded-lg transition-colors ${
                 active ? "text-accent" : "text-muted-foreground active:text-foreground"
               }`}
             >
               <Icon className="h-5 w-5" strokeWidth={active ? 2.2 : 1.8} />
               <span className="text-[10px] font-medium">{tab.label}</span>
-              {active && <span className="h-0.5 w-4 rounded-full bg-accent" />}
+              {active && <span className="h-[3px] w-5 rounded-full bg-accent" />}
             </Link>
           );
         })}

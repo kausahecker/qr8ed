@@ -28,14 +28,24 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const activeTab = pathname === "/discover" ? "discover" : pathname === "/connections" ? "connections" : pathname === "/friends" ? "friends" : pathname === "/download" ? "download" : pathname === "/library" ? "library" : pathname === "/" ? "home" : "library";
+  const isPlaylistPage = pathname.startsWith("/playlist/");
+  const activeTab =
+    pathname === "/" ? "home"
+    : pathname === "/discover" ? "discover"
+    : pathname === "/connections" ? "connections"
+    : pathname === "/friends" ? "friends"
+    : pathname === "/history" ? "history"
+    : pathname === "/download" ? "download"
+    : pathname === "/library" || isPlaylistPage ? "library"
+    : "";
 
   return (
     <div className="flex flex-col h-screen overflow-hidden">
-      <header className="flex items-center justify-between px-4 py-3 sm:px-6 shrink-0 bg-background/80 backdrop-blur-xl shadow-[0_1px_0_0_rgba(255,255,255,0.04)] z-10">
+      <header className="flex items-center justify-between px-4 py-3 sm:px-6 shrink-0 bg-background/80 backdrop-blur-xl border-b border-border/40 z-10">
         <div className="flex items-center gap-3">
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
+            aria-label="Main menu"
             className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground sm:hidden"
           >
             <Menu className="h-5 w-5" />

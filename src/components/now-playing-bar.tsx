@@ -461,7 +461,7 @@ export default function NowPlayingSidebar() {
   const VolumeIcon = isMuted || volume === 0 ? VolumeX : volume < 50 ? Volume1 : Volume2;
 
   return (
-    <div className="relative border-t border-border/60 bg-gradient-to-t from-surface to-transparent px-3 py-2.5">
+    <div className="relative border-t border-border/40 bg-surface/95 backdrop-blur-xl px-3 py-2.5">
       {/* Queue panel */}
       <QueuePanel open={showQueue} onClose={() => setShowQueue(false)} />
 
@@ -485,7 +485,7 @@ export default function NowPlayingSidebar() {
         </div>
 
         <div className="min-w-0 flex-1">
-          <p className="text-[12px] font-medium truncate leading-tight">{current.track}</p>
+          <p className="text-xs font-medium truncate leading-tight">{current.track}</p>
           <p className="text-[10px] text-muted truncate leading-tight mt-0.5">{current.artist}</p>
         </div>
       </div>
@@ -518,14 +518,14 @@ export default function NowPlayingSidebar() {
         </div>
         {stableDuration > 0 && (
           <div className="flex justify-between mt-0.5">
-            <span className="text-[9px] font-mono text-muted/50">{formatTime(effectivePosition)}</span>
-            <span className="text-[9px] font-mono text-muted/50">{formatTime(stableDuration)}</span>
+            <span className="text-[9px] font-mono text-muted-foreground/60">{formatTime(effectivePosition)}</span>
+            <span className="text-[9px] font-mono text-muted-foreground/60">{formatTime(stableDuration)}</span>
           </div>
         )}
       </div>
 
       {/* Controls */}
-      <div className="flex items-center justify-center gap-3 mt-1">
+      <div className="flex items-center justify-center gap-2.5 mt-1 py-0.5">
         {isYtCurrent && (
           <button
             onClick={() => yt.toggleShuffle()}
@@ -606,7 +606,7 @@ export default function NowPlayingSidebar() {
 
       {/* Queue toggle + Source */}
       <div className="flex items-center justify-between mt-1.5 px-1">
-        <p className="text-[9px] text-muted/40 font-mono truncate flex-1">
+        <p className="text-[9px] text-muted-foreground/50 font-mono truncate flex-1">
           {current.app ?? current.device ?? ""}
           {audioDevice ? ` · ${audioDevice}` : isDesktop ? " · This PC" : ""}
           {!isDesktop && sseState?.track ? " · via desktop" : ""}

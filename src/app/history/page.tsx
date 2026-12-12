@@ -47,7 +47,7 @@ function dateLabel(ts: string): string {
 function SourceBadge({ source }: { source: string }) {
   if (source === "youtube") {
     return (
-      <span className="inline-flex items-center gap-0.5 text-[8px] font-medium text-red-400 bg-red-400/10 px-1.5 py-0.5 rounded-full">
+      <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-red-400 bg-red-400/10 px-1.5 py-0.5 rounded-full">
         <Play className="h-2.5 w-2.5" />
         YT
       </span>
@@ -55,14 +55,14 @@ function SourceBadge({ source }: { source: string }) {
   }
   if (source === "scrobbler") {
     return (
-      <span className="inline-flex items-center gap-0.5 text-[8px] font-medium text-green-400 bg-green-400/10 px-1.5 py-0.5 rounded-full">
+      <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-green-400 bg-green-400/10 px-1.5 py-0.5 rounded-full">
         <Monitor className="h-2.5 w-2.5" />
         Desktop
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-0.5 text-[8px] font-medium text-blue-400 bg-blue-400/10 px-1.5 py-0.5 rounded-full">
+    <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-blue-400 bg-blue-400/10 px-1.5 py-0.5 rounded-full">
       <Radio className="h-2.5 w-2.5" />
       {source}
     </span>
@@ -116,7 +116,7 @@ export default function HistoryPage() {
             <Clock className="h-5 w-5 text-accent" />
           </div>
           <div>
-            <h1 className="text-xl font-bold">Listening History</h1>
+            <h1 className="text-xl font-bold tracking-tight">Listening History</h1>
             {total > 0 && (
               <p className="text-xs text-muted-foreground">{total.toLocaleString()} scrobbles</p>
             )}
@@ -129,7 +129,7 @@ export default function HistoryPage() {
           </div>
         ) : error ? (
           <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
-            <Clock className="h-12 w-12 mb-3 opacity-20" />
+            <Clock className="h-14 w-14 mb-3 opacity-30" />
             <p className="text-sm font-medium">{error}</p>
             <button
               onClick={() => { setError(null); fetchPage(1, false); }}
@@ -140,7 +140,7 @@ export default function HistoryPage() {
           </div>
         ) : items.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
-            <Clock className="h-12 w-12 mb-3 opacity-20" />
+            <Clock className="h-14 w-14 mb-3 opacity-30" />
             <p className="text-sm font-medium">No listening history yet</p>
             <p className="text-xs mt-1 opacity-60">Start playing music and your scrobbles will appear here</p>
           </div>
@@ -149,14 +149,14 @@ export default function HistoryPage() {
             {Array.from(grouped.entries()).map(([label, groupItems]) => (
               <div key={label} className="mb-6">
                 <div className="sticky top-0 z-10 bg-background/80 backdrop-blur-sm py-1.5 mb-1">
-                  <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{label}</h2>
+                  <h2 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">{label}</h2>
                 </div>
                 <div className="space-y-0.5">
                   {groupItems.map((item) => (
                     <Link
                       key={item.id}
                       href={`/track/${toSlug(item.track, item.artist)}`}
-                      className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-surface-hover/60 transition-colors group"
+                      className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-surface-hover transition-colors group"
                     >
                       {item.image ? (
                         <img src={item.image} alt="" className="h-10 w-10 rounded-md object-cover ring-1 ring-border/30 shrink-0" />
@@ -174,7 +174,7 @@ export default function HistoryPage() {
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         <SourceBadge source={item.source} />
-                        <span className="text-[10px] text-muted-foreground/60 font-mono w-12 text-right">{relativeTime(item.timestamp)}</span>
+                        <span className="text-[10px] text-muted-foreground/60 font-mono w-14 text-right">{relativeTime(item.timestamp)}</span>
                       </div>
                     </Link>
                   ))}
@@ -183,11 +183,11 @@ export default function HistoryPage() {
             ))}
 
             {page < totalPages && (
-              <div className="flex justify-center py-4">
+              <div className="flex justify-center py-6">
                 <button
                   onClick={() => fetchPage(page + 1, true)}
                   disabled={loadingMore}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-surface-hover hover:bg-surface-hover/80 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-surface-hover hover:bg-white/[0.08] text-sm font-medium text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
                 >
                   {loadingMore ? (
                     <Loader2 className="h-4 w-4 animate-spin" />

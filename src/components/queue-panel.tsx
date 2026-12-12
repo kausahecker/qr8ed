@@ -121,7 +121,7 @@ export default function QueuePanel({ open, onClose }: { open: boolean; onClose: 
   const upcomingCount = yt.queue.length - (yt.queueIndex + 1);
 
   return (
-    <div className="absolute inset-x-0 bottom-full z-50 flex flex-col rounded-t-2xl border-t border-border/60 bg-surface/95 backdrop-blur-xl shadow-2xl" style={{ maxHeight: "65vh", animation: "slideUp 200ms ease-out" }}>
+    <div className="absolute inset-x-0 bottom-full z-50 flex flex-col rounded-t-2xl border-t border-border/60 bg-surface/95 backdrop-blur-xl shadow-2xl" style={{ maxHeight: "65vh", animation: "slideUp 200ms ease-out", willChange: "transform" }}>
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-border/40">
         <div className="flex items-center gap-1 rounded-lg bg-surface-hover p-0.5">
@@ -290,9 +290,9 @@ function QueueTab({ yt }: { yt: ReturnType<typeof useYouTubePlayer> }) {
   if (yt.queue.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-10 text-muted-foreground">
-        <ListMusic className="h-8 w-8 mb-2 opacity-30" />
+        <ListMusic className="h-10 w-10 mb-2 text-muted/20" />
         <p className="text-xs">Queue is empty</p>
-        <p className="text-[10px] mt-1 opacity-60">Search for tracks to add, or queue from any page</p>
+        <p className="text-xs mt-1 opacity-60">Search for tracks to add, or queue from any page</p>
       </div>
     );
   }
@@ -329,7 +329,7 @@ function QueueTab({ yt }: { yt: ReturnType<typeof useYouTubePlayer> }) {
               setDragIdx(null);
               setDropTarget(null);
             } : undefined}
-            className={`relative flex items-center gap-2 px-3 py-1.5 group/qi ${isCurrent ? "bg-accent/10" : isPast ? "opacity-40" : "hover:bg-surface-hover"} ${dragIdx === i ? "opacity-40" : ""} transition-colors`}
+            className={`relative flex items-center gap-2 px-3 py-1.5 group/qi ${isCurrent ? "bg-accent/10" : isPast ? "opacity-50" : "hover:bg-surface-hover"} ${dragIdx === i ? "opacity-40" : ""} transition-colors`}
           >
             {dropTarget === i && dragIdx !== null && dragIdx !== i && (
               <div className="absolute inset-x-3 top-0 h-0.5 bg-accent rounded-full" />
