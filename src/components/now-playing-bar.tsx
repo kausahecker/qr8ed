@@ -278,36 +278,46 @@ export default function NowPlayingSidebar() {
     return duration > 0 ? duration : lastGoodDuration.current;
   }, [ytActive, yt.duration, duration]);
 
-  const handleSeekDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+  const handleSeekDown = useCallback((e: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>) => {
     const dur = getSeekDuration();
     if (dur <= 0) return;
     e.preventDefault();
     setSeekDragging(true);
     const rect = seekRef.current!.getBoundingClientRect();
-    const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const clientX = "touches" in e ? e.touches[0].clientX : e.clientX;
+    const pct = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
     setPosition(pct * dur);
   }, [getSeekDuration]);
 
   useEffect(() => {
     if (!seekDragging) return;
-    const onMove = (e: MouseEvent) => {
+    const getClientX = (e: MouseEvent | TouchEvent) => "touches" in e ? e.touches[0]?.clientX ?? 0 : e.clientX;
+    const onMove = (e: MouseEvent | TouchEvent) => {
       const rect = seekRef.current?.getBoundingClientRect();
       const dur = getSeekDuration();
       if (!rect || dur <= 0) return;
-      const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const pct = Math.max(0, Math.min(1, (getClientX(e) - rect.left) / rect.width));
       setPosition(pct * dur);
     };
-    const onUp = (e: MouseEvent) => {
+    const onUp = (e: MouseEvent | TouchEvent) => {
       setSeekDragging(false);
       const rect = seekRef.current?.getBoundingClientRect();
       const dur = getSeekDuration();
       if (!rect || dur <= 0) return;
-      const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const clientX = "changedTouches" in e ? e.changedTouches[0]?.clientX ?? 0 : e.clientX;
+      const pct = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
       commitSeek(pct);
     };
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
-    return () => { window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); };
+    window.addEventListener("touchmove", onMove, { passive: false });
+    window.addEventListener("touchend", onUp);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+      window.removeEventListener("touchmove", onMove);
+      window.removeEventListener("touchend", onUp);
+    };
   }, [seekDragging, getSeekDuration, commitSeek]);
 
   const commitVolume = useCallback((pct: number) => {
@@ -317,32 +327,42 @@ export default function NowPlayingSidebar() {
     sendCommand("volume", newVol);
   }, [sendCommand]);
 
-  const handleVolDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+  const handleVolDown = useCallback((e: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>) => {
     e.preventDefault();
     setVolDragging(true);
     const rect = volRef.current!.getBoundingClientRect();
-    const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const clientX = "touches" in e ? e.touches[0].clientX : e.clientX;
+    const pct = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
     setVolume(Math.round(pct * 100));
   }, []);
 
   useEffect(() => {
     if (!volDragging) return;
-    const onMove = (e: MouseEvent) => {
+    const getClientX = (e: MouseEvent | TouchEvent) => "touches" in e ? e.touches[0]?.clientX ?? 0 : e.clientX;
+    const onMove = (e: MouseEvent | TouchEvent) => {
       const rect = volRef.current?.getBoundingClientRect();
       if (!rect) return;
-      const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const pct = Math.max(0, Math.min(1, (getClientX(e) - rect.left) / rect.width));
       setVolume(Math.round(pct * 100));
     };
-    const onUp = (e: MouseEvent) => {
+    const onUp = (e: MouseEvent | TouchEvent) => {
       setVolDragging(false);
       const rect = volRef.current?.getBoundingClientRect();
       if (!rect) return;
-      const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const clientX = "changedTouches" in e ? e.changedTouches[0]?.clientX ?? 0 : e.clientX;
+      const pct = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
       commitVolume(pct);
     };
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
-    return () => { window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); };
+    window.addEventListener("touchmove", onMove, { passive: false });
+    window.addEventListener("touchend", onUp);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+      window.removeEventListener("touchmove", onMove);
+      window.removeEventListener("touchend", onUp);
+    };
   }, [volDragging, commitVolume]);
 
   const toggleMute = useCallback(() => {
@@ -474,8 +494,14 @@ export default function NowPlayingSidebar() {
       <div className="mt-2 group">
         <div
           ref={seekRef}
+          role="slider"
+          aria-label="Seek"
+          aria-valuemin={0}
+          aria-valuemax={Math.round(stableDuration)}
+          aria-valuenow={Math.round(effectivePosition)}
           className={`relative h-3 w-full flex items-center ${stableDuration > 0 ? "cursor-pointer" : "cursor-default"}`}
           onMouseDown={stableDuration > 0 ? handleSeekDown : undefined}
+          onTouchStart={stableDuration > 0 ? handleSeekDown : undefined}
         >
           <div className="relative h-1 w-full rounded-full bg-white/[0.08]">
             <div
@@ -503,6 +529,7 @@ export default function NowPlayingSidebar() {
         {isYtCurrent && (
           <button
             onClick={() => yt.toggleShuffle()}
+            aria-label={yt.shuffle ? "Disable shuffle" : "Enable shuffle"}
             className={`transition-colors ${yt.shuffle ? "text-accent" : "text-muted-foreground hover:text-foreground"}`}
           >
             <Shuffle className="h-3.5 w-3.5" />
@@ -510,12 +537,14 @@ export default function NowPlayingSidebar() {
         )}
         <button
           onClick={() => isYtCurrent ? yt.skipPrev() : sendCommand("prev")}
+          aria-label="Previous track"
           className="text-muted-foreground hover:text-foreground transition-colors"
         >
           <SkipBack className="h-3.5 w-3.5" fill="currentColor" />
         </button>
         <button
           onClick={() => isYtCurrent ? (effectiveIsPlaying ? yt.pause() : yt.resume()) : sendCommand("playpause")}
+          aria-label={effectiveIsPlaying ? "Pause" : "Play"}
           className="flex h-7 w-7 items-center justify-center rounded-full bg-foreground text-background hover:scale-105 transition-transform"
         >
           {effectiveIsPlaying ? (
@@ -526,6 +555,7 @@ export default function NowPlayingSidebar() {
         </button>
         <button
           onClick={() => isYtCurrent ? yt.skipNext() : sendCommand("next")}
+          aria-label="Next track"
           className="text-muted-foreground hover:text-foreground transition-colors"
         >
           <SkipForward className="h-3.5 w-3.5" fill="currentColor" />
@@ -533,6 +563,7 @@ export default function NowPlayingSidebar() {
         {isYtCurrent && (
           <button
             onClick={() => yt.cycleRepeat()}
+            aria-label={`Repeat: ${yt.repeatMode}`}
             className={`transition-colors ${yt.repeatMode !== "off" ? "text-accent" : "text-muted-foreground hover:text-foreground"}`}
           >
             {yt.repeatMode === "one" ? <Repeat1 className="h-3.5 w-3.5" /> : <Repeat className="h-3.5 w-3.5" />}
@@ -544,14 +575,21 @@ export default function NowPlayingSidebar() {
       <div className="flex items-center gap-1.5 mt-1.5 px-1 group/vol">
         <button
           onClick={toggleMute}
+          aria-label={isMuted ? "Unmute" : "Mute"}
           className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
         >
           <VolumeIcon className="h-3 w-3" />
         </button>
         <div
           ref={volRef}
+          role="slider"
+          aria-label="Volume"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={volume}
           className="relative h-3 flex-1 flex items-center cursor-pointer"
           onMouseDown={handleVolDown}
+          onTouchStart={handleVolDown}
         >
           <div className="relative h-1 w-full rounded-full bg-white/[0.08]">
             <div
@@ -575,6 +613,7 @@ export default function NowPlayingSidebar() {
         </p>
         <button
           onClick={() => setShowQueue(!showQueue)}
+          aria-label={showQueue ? "Close queue" : "Open queue"}
           className={`flex items-center gap-1 text-[9px] font-medium transition-colors ${showQueue ? "text-accent" : "text-muted-foreground hover:text-foreground"}`}
         >
           <ListMusic className="h-3 w-3" />

@@ -76,6 +76,7 @@ export default function HistoryPage() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchPage = useCallback(async (p: number, append: boolean) => {
     if (append) setLoadingMore(true); else setLoading(true);
@@ -90,7 +91,9 @@ export default function HistoryPage() {
       setPage(data.page ?? p);
       setTotalPages(data.totalPages ?? 1);
       setTotal(data.total ?? 0);
-    } catch {}
+    } catch {
+      setError("Failed to load history. Try again later.");
+    }
     setLoading(false);
     setLoadingMore(false);
   }, []);
@@ -123,6 +126,17 @@ export default function HistoryPage() {
         {loading ? (
           <div className="flex items-center justify-center py-20">
             <Loader2 className="h-6 w-6 animate-spin text-accent" />
+          </div>
+        ) : error ? (
+          <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
+            <Clock className="h-12 w-12 mb-3 opacity-20" />
+            <p className="text-sm font-medium">{error}</p>
+            <button
+              onClick={() => { setError(null); fetchPage(1, false); }}
+              className="mt-3 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-hover transition-colors"
+            >
+              Retry
+            </button>
           </div>
         ) : items.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">

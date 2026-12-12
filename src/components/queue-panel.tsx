@@ -208,7 +208,7 @@ export default function QueuePanel({ open, onClose }: { open: boolean; onClose: 
                           <button
                             onClick={() => queueTrack(t)}
                             disabled={addingTrack === t.id}
-                            className="opacity-0 group-hover/sr:opacity-100 text-muted-foreground hover:text-accent transition-all shrink-0 p-1 rounded hover:bg-accent/10 disabled:opacity-50"
+                            className="sm:opacity-0 sm:group-hover/sr:opacity-100 text-muted-foreground hover:text-accent transition-all shrink-0 p-1 rounded hover:bg-accent/10 disabled:opacity-50"
                             title="Add to queue"
                           >
                             {addingTrack === t.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
@@ -236,7 +236,7 @@ export default function QueuePanel({ open, onClose }: { open: boolean; onClose: 
                           <button
                             onClick={() => queueAlbum(a)}
                             disabled={addingCollection === a.id}
-                            className="opacity-0 group-hover/sr:opacity-100 text-muted-foreground hover:text-accent transition-all shrink-0 px-2 py-1 rounded text-[9px] font-medium hover:bg-accent/10 disabled:opacity-50 flex items-center gap-1"
+                            className="sm:opacity-0 sm:group-hover/sr:opacity-100 text-muted-foreground hover:text-accent transition-all shrink-0 px-2 py-1 rounded text-[9px] font-medium hover:bg-accent/10 disabled:opacity-50 flex items-center gap-1"
                             title="Queue all tracks"
                           >
                             {addingCollection === a.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <><ListPlus className="h-3 w-3" /> Queue</>}
@@ -264,7 +264,7 @@ export default function QueuePanel({ open, onClose }: { open: boolean; onClose: 
                           <button
                             onClick={() => queuePlaylist(p)}
                             disabled={addingCollection === p.id}
-                            className="opacity-0 group-hover/sr:opacity-100 text-muted-foreground hover:text-accent transition-all shrink-0 px-2 py-1 rounded text-[9px] font-medium hover:bg-accent/10 disabled:opacity-50 flex items-center gap-1"
+                            className="sm:opacity-0 sm:group-hover/sr:opacity-100 text-muted-foreground hover:text-accent transition-all shrink-0 px-2 py-1 rounded text-[9px] font-medium hover:bg-accent/10 disabled:opacity-50 flex items-center gap-1"
                             title="Queue all tracks"
                           >
                             {addingCollection === p.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <><ListPlus className="h-3 w-3" /> Queue</>}
@@ -336,9 +336,9 @@ function QueueTab({ yt }: { yt: ReturnType<typeof useYouTubePlayer> }) {
             )}
             <div className="w-4 text-center shrink-0 relative">
               {canDrag && (
-                <GripVertical className="h-3 w-3 text-muted-foreground/50 absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-0 group-hover/qi:opacity-100 transition-opacity cursor-grab" />
+                <GripVertical className="h-3 w-3 text-muted-foreground/50 absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 sm:opacity-0 sm:group-hover/qi:opacity-100 transition-opacity cursor-grab" />
               )}
-              <span className={`${canDrag ? "group-hover/qi:opacity-0" : ""} transition-opacity`}>
+              <span className={`${canDrag ? "sm:group-hover/qi:opacity-0" : ""} transition-opacity`}>
                 {isCurrent ? (
                   <span className="inline-flex h-1.5 w-1.5 rounded-full bg-accent animate-pulse" />
                 ) : (
@@ -358,7 +358,7 @@ function QueueTab({ yt }: { yt: ReturnType<typeof useYouTubePlayer> }) {
               <p className="text-[9px] text-muted-foreground truncate">{item.track.artistName}</p>
             </div>
             {isFuture && (
-              <div className="flex items-center gap-0.5 opacity-0 group-hover/qi:opacity-100 transition-all shrink-0">
+              <div className="flex items-center gap-0.5 sm:opacity-0 sm:group-hover/qi:opacity-100 transition-all shrink-0">
                 {i !== minDrop && (
                   <button
                     onClick={() => yt.moveInQueue(i, minDrop)}

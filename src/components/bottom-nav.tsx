@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { Home, Library, Compass, Users, Music, Play, Pause } from "lucide-react";
+import { Home, Library, Compass, Clock, Music, Play, Pause } from "lucide-react";
 import { useYouTubePlayer } from "@/lib/youtube-player-context";
 import { useMediaSSE } from "@/lib/use-media-sse";
 import { slugify } from "@/lib/music-services";
@@ -11,7 +11,7 @@ const tabs = [
   { href: "/", key: "home", icon: Home, label: "Home" },
   { href: "/library", key: "library", icon: Library, label: "Library" },
   { href: "/discover", key: "discover", icon: Compass, label: "Discover" },
-  { href: "/friends", key: "friends", icon: Users, label: "Friends" },
+  { href: "/history", key: "history", icon: Clock, label: "History" },
 ] as const;
 
 export default function BottomNav() {
@@ -25,6 +25,7 @@ export default function BottomNav() {
     : pathname === "/library" || isPlaylistPage ? "library"
     : pathname === "/discover" ? "discover"
     : pathname === "/friends" ? "friends"
+    : pathname === "/history" ? "history"
     : "";
 
   const ytActive = yt.active && yt.track;
@@ -64,6 +65,7 @@ export default function BottomNav() {
                   e.stopPropagation();
                   yt.playing ? yt.pause() : yt.resume();
                 }}
+                aria-label={yt.playing ? "Pause" : "Play"}
                 className="shrink-0 flex h-7 w-7 items-center justify-center rounded-full bg-foreground/10 hover:bg-foreground/20 transition-colors"
               >
                 {yt.playing ? (
