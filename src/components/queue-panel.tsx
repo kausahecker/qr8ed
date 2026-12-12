@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import { Search, X, ListMusic, Music, Plus, Disc3, Loader2, Trash2, ListPlus } from "lucide-react";
+import { Search, X, ListMusic, Music, Plus, Disc3, Loader2, Trash2, ListPlus, GripVertical, ArrowUp } from "lucide-react";
 import { useYouTubePlayer } from "@/lib/youtube-player-context";
 import { toast } from "sonner";
 
@@ -284,6 +284,9 @@ export default function QueuePanel({ open, onClose }: { open: boolean; onClose: 
 }
 
 function QueueTab({ yt }: { yt: ReturnType<typeof useYouTubePlayer> }) {
+  const [dragIdx, setDragIdx] = useState<number | null>(null);
+  const [dropTarget, setDropTarget] = useState<number | null>(null);
+
   if (yt.queue.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-10 text-muted-foreground">
@@ -294,9 +297,10 @@ function QueueTab({ yt }: { yt: ReturnType<typeof useYouTubePlayer> }) {
     );
   }
 
+  const minDrop = yt.queueIndex + 1;
+
   return (
     <div>
-      {/* Clear button */}
       {yt.queue.length > 1 && (
         <div className="flex justify-end px-3 py-1.5 border-b border-border/30">
           <button onClick={() => yt.clearQueue()} className="text-[9px] text-muted-foreground hover:text-foreground transition-colors flex items-center gap-0.5">
@@ -308,17 +312,39 @@ function QueueTab({ yt }: { yt: ReturnType<typeof useYouTubePlayer> }) {
       {yt.queue.map((item, i) => {
         const isCurrent = i === yt.queueIndex;
         const isPast = i < yt.queueIndex;
+        const isFuture = i > yt.queueIndex;
+        const canDrag = isFuture;
+
         return (
           <div
             key={`${item.videoId}-${i}`}
-            className={`flex items-center gap-2.5 px-3 py-1.5 group/qi ${isCurrent ? "bg-accent/10" : isPast ? "opacity-40" : "hover:bg-surface-hover"} transition-colors`}
+            draggable={canDrag}
+            onDragStart={canDrag ? (e) => { setDragIdx(i); e.dataTransfer.effectAllowed = "move"; } : undefined}
+            onDragEnd={() => { setDragIdx(null); setDropTarget(null); }}
+            onDragOver={isFuture ? (e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (i >= minDrop) setDropTarget(i); } : undefined}
+            onDragLeave={isFuture ? () => setDropTarget((prev) => prev === i ? null : prev) : undefined}
+            onDrop={isFuture && dragIdx !== null && i >= minDrop ? (e) => {
+              e.preventDefault();
+              if (dragIdx !== i) yt.moveInQueue(dragIdx, i);
+              setDragIdx(null);
+              setDropTarget(null);
+            } : undefined}
+            className={`relative flex items-center gap-2 px-3 py-1.5 group/qi ${isCurrent ? "bg-accent/10" : isPast ? "opacity-40" : "hover:bg-surface-hover"} ${dragIdx === i ? "opacity-40" : ""} transition-colors`}
           >
-            <div className="w-4 text-center shrink-0">
-              {isCurrent ? (
-                <span className="inline-flex h-1.5 w-1.5 rounded-full bg-accent animate-pulse" />
-              ) : (
-                <span className="text-[9px] text-muted-foreground font-mono">{i + 1}</span>
+            {dropTarget === i && dragIdx !== null && dragIdx !== i && (
+              <div className="absolute inset-x-3 top-0 h-0.5 bg-accent rounded-full" />
+            )}
+            <div className="w-4 text-center shrink-0 relative">
+              {canDrag && (
+                <GripVertical className="h-3 w-3 text-muted-foreground/50 absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-0 group-hover/qi:opacity-100 transition-opacity cursor-grab" />
               )}
+              <span className={`${canDrag ? "group-hover/qi:opacity-0" : ""} transition-opacity`}>
+                {isCurrent ? (
+                  <span className="inline-flex h-1.5 w-1.5 rounded-full bg-accent animate-pulse" />
+                ) : (
+                  <span className="text-[9px] text-muted-foreground font-mono">{i + 1}</span>
+                )}
+              </span>
             </div>
             {item.track.image ? (
               <img src={item.track.image} alt="" className="h-8 w-8 rounded-sm ring-1 ring-border/50 shrink-0 object-cover" />
@@ -331,13 +357,25 @@ function QueueTab({ yt }: { yt: ReturnType<typeof useYouTubePlayer> }) {
               <p className={`text-[11px] font-medium truncate ${isCurrent ? "text-accent" : ""}`}>{item.track.name}</p>
               <p className="text-[9px] text-muted-foreground truncate">{item.track.artistName}</p>
             </div>
-            {!isCurrent && !isPast && (
-              <button
-                onClick={() => yt.removeFromQueue(i)}
-                className="opacity-0 group-hover/qi:opacity-100 text-muted-foreground hover:text-foreground transition-all shrink-0"
-              >
-                <X className="h-3 w-3" />
-              </button>
+            {isFuture && (
+              <div className="flex items-center gap-0.5 opacity-0 group-hover/qi:opacity-100 transition-all shrink-0">
+                {i !== minDrop && (
+                  <button
+                    onClick={() => yt.moveInQueue(i, minDrop)}
+                    className="text-muted-foreground hover:text-accent transition-colors p-0.5 rounded hover:bg-accent/10"
+                    title="Play next"
+                  >
+                    <ArrowUp className="h-3 w-3" />
+                  </button>
+                )}
+                <button
+                  onClick={() => yt.removeFromQueue(i)}
+                  className="text-muted-foreground hover:text-foreground transition-colors p-0.5 rounded hover:bg-surface-hover"
+                  title="Remove"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
             )}
           </div>
         );

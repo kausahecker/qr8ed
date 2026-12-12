@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
-import { Music, Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Volume1, ListMusic } from "lucide-react";
+import { Music, Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Volume1, ListMusic, Shuffle, Repeat, Repeat1 } from "lucide-react";
 import { useMediaSSE } from "@/lib/use-media-sse";
 import { useYouTubePlayer } from "@/lib/youtube-player-context";
 import QueuePanel from "@/components/queue-panel";
@@ -500,6 +500,14 @@ export default function NowPlayingSidebar() {
 
       {/* Controls */}
       <div className="flex items-center justify-center gap-3 mt-1">
+        {isYtCurrent && (
+          <button
+            onClick={() => yt.toggleShuffle()}
+            className={`transition-colors ${yt.shuffle ? "text-accent" : "text-muted-foreground hover:text-foreground"}`}
+          >
+            <Shuffle className="h-3.5 w-3.5" />
+          </button>
+        )}
         <button
           onClick={() => isYtCurrent ? yt.skipPrev() : sendCommand("prev")}
           className="text-muted-foreground hover:text-foreground transition-colors"
@@ -522,6 +530,14 @@ export default function NowPlayingSidebar() {
         >
           <SkipForward className="h-3.5 w-3.5" fill="currentColor" />
         </button>
+        {isYtCurrent && (
+          <button
+            onClick={() => yt.cycleRepeat()}
+            className={`transition-colors ${yt.repeatMode !== "off" ? "text-accent" : "text-muted-foreground hover:text-foreground"}`}
+          >
+            {yt.repeatMode === "one" ? <Repeat1 className="h-3.5 w-3.5" /> : <Repeat className="h-3.5 w-3.5" />}
+          </button>
+        )}
       </div>
 
       {/* Volume */}

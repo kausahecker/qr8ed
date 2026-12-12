@@ -1,0 +1,192 @@
+"use client";
+
+import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
+import { Music, Loader2, Clock, Play, Radio, Monitor, ChevronDown } from "lucide-react";
+import AppShell from "@/components/app-shell";
+
+type HistoryItem = {
+  id: string;
+  track: string;
+  artist: string;
+  album: string | null;
+  image: string | null;
+  device: string | null;
+  app: string | null;
+  source: string;
+  timestamp: string;
+};
+
+function toSlug(track: string, artist: string) {
+  return `${track}-${artist}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/-+$/, "");
+}
+
+function relativeTime(ts: string): string {
+  const diff = Date.now() - new Date(ts).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ago`;
+}
+
+function dateLabel(ts: string): string {
+  const d = new Date(ts);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const yesterday = new Date(today.getTime() - 86400000);
+  const tsDay = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+
+  if (tsDay.getTime() === today.getTime()) return "Today";
+  if (tsDay.getTime() === yesterday.getTime()) return "Yesterday";
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+function SourceBadge({ source }: { source: string }) {
+  if (source === "youtube") {
+    return (
+      <span className="inline-flex items-center gap-0.5 text-[8px] font-medium text-red-400 bg-red-400/10 px-1.5 py-0.5 rounded-full">
+        <Play className="h-2.5 w-2.5" />
+        YT
+      </span>
+    );
+  }
+  if (source === "scrobbler") {
+    return (
+      <span className="inline-flex items-center gap-0.5 text-[8px] font-medium text-green-400 bg-green-400/10 px-1.5 py-0.5 rounded-full">
+        <Monitor className="h-2.5 w-2.5" />
+        Desktop
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-0.5 text-[8px] font-medium text-blue-400 bg-blue-400/10 px-1.5 py-0.5 rounded-full">
+      <Radio className="h-2.5 w-2.5" />
+      {source}
+    </span>
+  );
+}
+
+export default function HistoryPage() {
+  const [items, setItems] = useState<HistoryItem[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  const fetchPage = useCallback(async (p: number, append: boolean) => {
+    if (append) setLoadingMore(true); else setLoading(true);
+    try {
+      const res = await fetch(`/api/scrobble/history?page=${p}&limit=50`);
+      const data = await res.json();
+      if (append) {
+        setItems((prev) => [...prev, ...(data.items ?? [])]);
+      } else {
+        setItems(data.items ?? []);
+      }
+      setPage(data.page ?? p);
+      setTotalPages(data.totalPages ?? 1);
+      setTotal(data.total ?? 0);
+    } catch {}
+    setLoading(false);
+    setLoadingMore(false);
+  }, []);
+
+  useEffect(() => { fetchPage(1, false); }, [fetchPage]);
+
+  const grouped = new Map<string, HistoryItem[]>();
+  for (const item of items) {
+    const label = dateLabel(item.timestamp);
+    const arr = grouped.get(label);
+    if (arr) arr.push(item);
+    else grouped.set(label, [item]);
+  }
+
+  return (
+    <AppShell>
+      <div className="max-w-2xl mx-auto px-4 py-6">
+        <div className="flex items-center gap-3 mb-6">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10">
+            <Clock className="h-5 w-5 text-accent" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold">Listening History</h1>
+            {total > 0 && (
+              <p className="text-xs text-muted-foreground">{total.toLocaleString()} scrobbles</p>
+            )}
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="flex items-center justify-center py-20">
+            <Loader2 className="h-6 w-6 animate-spin text-accent" />
+          </div>
+        ) : items.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
+            <Clock className="h-12 w-12 mb-3 opacity-20" />
+            <p className="text-sm font-medium">No listening history yet</p>
+            <p className="text-xs mt-1 opacity-60">Start playing music and your scrobbles will appear here</p>
+          </div>
+        ) : (
+          <>
+            {Array.from(grouped.entries()).map(([label, groupItems]) => (
+              <div key={label} className="mb-6">
+                <div className="sticky top-0 z-10 bg-background/80 backdrop-blur-sm py-1.5 mb-1">
+                  <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{label}</h2>
+                </div>
+                <div className="space-y-0.5">
+                  {groupItems.map((item) => (
+                    <Link
+                      key={item.id}
+                      href={`/track/${toSlug(item.track, item.artist)}`}
+                      className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-surface-hover/60 transition-colors group"
+                    >
+                      {item.image ? (
+                        <img src={item.image} alt="" className="h-10 w-10 rounded-md object-cover ring-1 ring-border/30 shrink-0" />
+                      ) : (
+                        <div className="flex h-10 w-10 items-center justify-center rounded-md bg-surface-hover ring-1 ring-border/30 shrink-0">
+                          <Music className="h-4 w-4 text-muted" />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium truncate group-hover:text-accent transition-colors">{item.track}</p>
+                        <p className="text-xs text-muted-foreground truncate">
+                          {item.artist}
+                          {item.album ? ` · ${item.album}` : ""}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <SourceBadge source={item.source} />
+                        <span className="text-[10px] text-muted-foreground/60 font-mono w-12 text-right">{relativeTime(item.timestamp)}</span>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            ))}
+
+            {page < totalPages && (
+              <div className="flex justify-center py-4">
+                <button
+                  onClick={() => fetchPage(page + 1, true)}
+                  disabled={loadingMore}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-surface-hover hover:bg-surface-hover/80 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+                >
+                  {loadingMore ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4" />
+                  )}
+                  Load more
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </AppShell>
+  );
+}
