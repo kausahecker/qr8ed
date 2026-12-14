@@ -19,6 +19,7 @@ model User {
 
   receivedRequests  Friendship[]      @relation("FriendshipReceiver")
   sentRequests      Friendship[]      @relation("FriendshipSender")
+  mobileLogins      MobileLogin[]
   playlists         Playlist[]
   ownedPlaylists    Playlist[]        @relation("PlaylistOwner")
   savedItems        SavedItem[]
@@ -307,6 +308,19 @@ model TrackArtist {
   @@unique([trackId, artistId])
   @@index([trackId])
   @@index([artistId])
+}
+
+model MobileLogin {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  status    String   @default("pending") // "pending", "approved", "expired"
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([code])
+  @@index([expiresAt])
 }
 
 model Report {
