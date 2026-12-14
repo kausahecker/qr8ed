@@ -26,6 +26,7 @@ declare global {
       events?: {
         onReady?: (e: { target: Player }) => void;
         onStateChange?: (e: OnStateChangeEvent) => void;
+        onError?: (e: { data: number; target: Player }) => void;
       };
     }
     interface OnStateChangeEvent { data: number; target: Player; }
@@ -99,6 +100,14 @@ function loadYTApi(): Promise<void> {
   });
 }
 
+function notifyNativePlaying(playing: boolean) {
+  try {
+    if (typeof window !== "undefined" && (window as any).QR8EDNative?.setPlaying) {
+      (window as any).QR8EDNative.setPlaying(playing);
+    }
+  } catch {}
+}
+
 export function YouTubePlayerProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<YouTubePlayerState>({
     videoId: null,
@@ -148,6 +157,33 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
     }).catch(() => {});
   }, []);
 
+  const updateMediaSession = useCallback((playing: boolean) => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    const t = stateRef.current.track;
+    if (!t) return;
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: t.name,
+        artist: t.artistName,
+        album: t.albumName ?? undefined,
+        artwork: t.image ? [{ src: t.image, sizes: "512x512", type: "image/jpeg" }] : [],
+      });
+      navigator.mediaSession.playbackState = playing ? "playing" : "paused";
+      const p = playerRef.current;
+      if (p?.getCurrentTime && p?.getDuration) {
+        const pos = p.getCurrentTime();
+        const dur = p.getDuration();
+        if (dur > 0 && "setPositionState" in navigator.mediaSession) {
+          navigator.mediaSession.setPositionState({
+            duration: dur,
+            playbackRate: 1,
+            position: Math.min(pos, dur),
+          });
+        }
+      }
+    } catch {}
+  }, []);
+
   const startPolling = useCallback(() => {
     if (pollRef.current) clearInterval(pollRef.current);
     if (pushRef.current) clearInterval(pushRef.current);
@@ -159,13 +195,26 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
       const dur = p.getDuration();
       setState((s) => ({ ...s, position: pos, duration: dur > 0 ? dur : s.duration }));
     }, 500);
-    // Slower media status push + scrobble check (2s)
+    // Slower media status push + scrobble check + MediaSession position update (2s)
     pushRef.current = setInterval(() => {
       const p = playerRef.current;
       if (!p?.getCurrentTime || !p?.getDuration) return;
       const pos = p.getCurrentTime();
       const dur = p.getDuration();
       pushMediaStatus("playing", pos, dur);
+
+      // Keep MediaSession position in sync
+      if (typeof navigator !== "undefined" && "mediaSession" in navigator && dur > 0) {
+        try {
+          if ("setPositionState" in navigator.mediaSession) {
+            navigator.mediaSession.setPositionState({
+              duration: dur,
+              playbackRate: 1,
+              position: Math.min(pos, dur),
+            });
+          }
+        } catch {}
+      }
 
       if (!scrobbledRef.current && dur > 0 && pos > dur * 0.5 && stateRef.current.track) {
         scrobbledRef.current = true;
@@ -193,6 +242,9 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
     if (pushRef.current) { clearInterval(pushRef.current); pushRef.current = null; }
   }, []);
 
+  const retryCountRef = useRef(0);
+  const maxRetries = 2;
+
   const createPlayer = useCallback((videoId: string, track: TrackInfo) => {
     if (!containerRef.current) return;
 
@@ -218,28 +270,76 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
       active: true,
     }));
 
+    let playerErrored = false;
+    let readyTimeout: ReturnType<typeof setTimeout> | null = null;
+
     loadYTApi().then(() => {
       if (!containerRef.current) return;
+
+      // Timeout: if onReady doesn't fire within 10s, retry
+      readyTimeout = setTimeout(() => {
+        if (!playerRef.current && !playerErrored) {
+          playerErrored = true;
+          if (retryCountRef.current < maxRetries) {
+            retryCountRef.current++;
+            createPlayer(videoId, track);
+          } else {
+            retryCountRef.current = 0;
+            notifyNativePlaying(false);
+            setState((prev) => ({ ...prev, playing: false, active: false }));
+          }
+        }
+      }, 10000);
+
       const player = new window.YT.Player(div, {
         videoId,
         height: "1",
         width: "1",
-        playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1 },
+        playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1 },
         events: {
+          onError: (e: { data: number }) => {
+            playerErrored = true;
+            if (readyTimeout) clearTimeout(readyTimeout);
+            // Error codes: 2=invalid param, 5=HTML5 error, 100=not found, 101/150=not embeddable
+            if (retryCountRef.current < maxRetries && (e.data === 5 || e.data === 2)) {
+              retryCountRef.current++;
+              setTimeout(() => createPlayer(videoId, track), 1000);
+            } else {
+              retryCountRef.current = 0;
+              notifyNativePlaying(false);
+              // Skip to next in queue if available
+              const curIdx = queueIndexRef.current;
+              const q = queueRef.current;
+              const nextIdx = curIdx + 1;
+              if (q.length > 0 && nextIdx < q.length) {
+                queueIndexRef.current = nextIdx;
+                setState((prev) => ({ ...prev, playing: false, queueIndex: nextIdx }));
+                createPlayer(q[nextIdx].videoId, q[nextIdx].track);
+              } else {
+                setState((prev) => ({ ...prev, playing: false, active: false }));
+              }
+            }
+          },
           onStateChange: (e: YT.OnStateChangeEvent) => {
             const s = e.data;
             if (s === 1) { // PLAYING
+              retryCountRef.current = 0;
               const dur = player.getDuration?.() ?? 0;
               setState((prev) => ({ ...prev, playing: true, duration: dur > 0 ? dur : prev.duration }));
+              notifyNativePlaying(true);
+              updateMediaSession(true);
               startPolling();
             } else if (s === 2) { // PAUSED
               setState((prev) => ({ ...prev, playing: false }));
+              notifyNativePlaying(false);
+              updateMediaSession(false);
               stopPolling();
               const pos = player.getCurrentTime?.() ?? 0;
               const dur = player.getDuration?.() ?? 0;
               pushMediaStatus("paused", pos, dur);
             } else if (s === 0) { // ENDED
               stopPolling();
+              notifyNativePlaying(false);
               pushMediaStatus("stopped", 0, 0);
               const curIdx = queueIndexRef.current;
               const q = queueRef.current;
@@ -272,6 +372,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
             }
           },
           onReady: () => {
+            if (readyTimeout) clearTimeout(readyTimeout);
             playerRef.current = player;
             const dur = player.getDuration?.() ?? 0;
             if (dur > 0) setState((prev) => ({ ...prev, duration: dur }));
@@ -279,7 +380,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
         },
       });
     });
-  }, [startPolling, stopPolling, pushMediaStatus]);
+  }, [startPolling, stopPolling, pushMediaStatus, updateMediaSession]);
 
   const play = useCallback((videoId: string, track: TrackInfo) => {
     if (stateRef.current.videoId === videoId && playerRef.current) {
@@ -315,10 +416,12 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
     try { playerRef.current?.destroy(); } catch {}
     playerRef.current = null;
     if (containerRef.current) containerRef.current.innerHTML = "";
+    notifyNativePlaying(false);
     pushMediaStatus("stopped", 0, 0);
     queueRef.current = [];
     queueIndexRef.current = -1;
-    setState({
+    setState((prev) => ({
+      ...prev,
       videoId: null,
       track: null,
       playing: false,
@@ -327,7 +430,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
       active: false,
       queue: [],
       queueIndex: -1,
-    });
+    }));
   }, [stopPolling, pushMediaStatus]);
 
   const playQueue = useCallback((items: QueueItem[], startIndex = 0) => {
@@ -466,6 +569,31 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
     repeatModeRef.current = next;
     setState((prev) => ({ ...prev, repeatMode: next }));
   }, []);
+
+  // Wire up MediaSession action handlers
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    try {
+      navigator.mediaSession.setActionHandler("play", () => resume());
+      navigator.mediaSession.setActionHandler("pause", () => pause());
+      navigator.mediaSession.setActionHandler("previoustrack", () => skipPrev());
+      navigator.mediaSession.setActionHandler("nexttrack", () => skipNext());
+      navigator.mediaSession.setActionHandler("stop", () => stop());
+      navigator.mediaSession.setActionHandler("seekto", (details) => {
+        if (details.seekTime != null) seek(details.seekTime);
+      });
+    } catch {}
+    return () => {
+      try {
+        navigator.mediaSession.setActionHandler("play", null);
+        navigator.mediaSession.setActionHandler("pause", null);
+        navigator.mediaSession.setActionHandler("previoustrack", null);
+        navigator.mediaSession.setActionHandler("nexttrack", null);
+        navigator.mediaSession.setActionHandler("stop", null);
+        navigator.mediaSession.setActionHandler("seekto", null);
+      } catch {}
+    };
+  }, [resume, pause, skipPrev, skipNext, stop, seek]);
 
   return (
     <YouTubePlayerContext.Provider value={{ ...state, play, pause, resume, stop, seek, changeVideo, playQueue, skipNext, skipPrev, addToQueue, addToQueueNext, removeFromQueue, clearQueue, moveInQueue, toggleShuffle, cycleRepeat }}>
