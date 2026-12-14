@@ -13,6 +13,10 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        WebView webView = getBridge().getWebView();
+        WebSettings settings = webView.getSettings();
+        String ua = settings.getUserAgentString();
+        settings.setUserAgentString(ua + " qr8ed/android");
     }
 
     @Override
