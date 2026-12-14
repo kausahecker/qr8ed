@@ -155,7 +155,7 @@ export default function HistoryPage() {
                   {groupItems.map((item) => (
                     <Link
                       key={item.id}
-                      href={`/track/${toSlug(item.track, item.artist)}`}
+                      href={`/track/${toSlug(item.track, item.artist)}?track=${encodeURIComponent(item.track)}&artist=${encodeURIComponent(item.artist)}${item.album ? `&album=${encodeURIComponent(item.album)}` : ""}`}
                       className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-surface-hover transition-colors group"
                     >
                       {item.image ? (

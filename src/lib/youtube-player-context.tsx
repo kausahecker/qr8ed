@@ -108,6 +108,16 @@ function notifyNativePlaying(playing: boolean) {
   } catch {}
 }
 
+// Tiny silent WAV (1 sample, 1 channel, 8-bit, 8kHz) — keeps MediaSession alive
+const SILENT_WAV = "data:audio/wav;base64,UklGRiUAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQEAAACA";
+
+function createSilentAudio(): HTMLAudioElement {
+  const audio = new Audio(SILENT_WAV);
+  audio.loop = true;
+  audio.volume = 0.01;
+  return audio;
+}
+
 export function YouTubePlayerProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<YouTubePlayerState>({
     videoId: null,
@@ -128,6 +138,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
   const pushRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const scrobbledRef = useRef(false);
   const pendingVideoRef = useRef<{ videoId: string; track: TrackInfo } | null>(null);
+  const silentAudioRef = useRef<HTMLAudioElement | null>(null);
   const queueRef = useRef<QueueItem[]>([]);
   const queueIndexRef = useRef(-1);
   const shuffleRef = useRef(false);
@@ -155,6 +166,19 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
         audioDevice: null,
       }),
     }).catch(() => {});
+  }, []);
+
+  const startSilentAudio = useCallback(() => {
+    if (!silentAudioRef.current) {
+      silentAudioRef.current = createSilentAudio();
+    }
+    silentAudioRef.current.play().catch(() => {});
+  }, []);
+
+  const stopSilentAudio = useCallback(() => {
+    if (silentAudioRef.current) {
+      silentAudioRef.current.pause();
+    }
   }, []);
 
   const updateMediaSession = useCallback((playing: boolean) => {
@@ -327,11 +351,13 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
               const dur = player.getDuration?.() ?? 0;
               setState((prev) => ({ ...prev, playing: true, duration: dur > 0 ? dur : prev.duration }));
               notifyNativePlaying(true);
+              startSilentAudio();
               updateMediaSession(true);
               startPolling();
             } else if (s === 2) { // PAUSED
               setState((prev) => ({ ...prev, playing: false }));
               notifyNativePlaying(false);
+              stopSilentAudio();
               updateMediaSession(false);
               stopPolling();
               const pos = player.getCurrentTime?.() ?? 0;
@@ -340,6 +366,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
             } else if (s === 0) { // ENDED
               stopPolling();
               notifyNativePlaying(false);
+              stopSilentAudio();
               pushMediaStatus("stopped", 0, 0);
               const curIdx = queueIndexRef.current;
               const q = queueRef.current;
@@ -380,7 +407,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
         },
       });
     });
-  }, [startPolling, stopPolling, pushMediaStatus, updateMediaSession]);
+  }, [startPolling, stopPolling, pushMediaStatus, updateMediaSession, startSilentAudio, stopSilentAudio]);
 
   const play = useCallback((videoId: string, track: TrackInfo) => {
     if (stateRef.current.videoId === videoId && playerRef.current) {
@@ -417,6 +444,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
     playerRef.current = null;
     if (containerRef.current) containerRef.current.innerHTML = "";
     notifyNativePlaying(false);
+    stopSilentAudio();
     pushMediaStatus("stopped", 0, 0);
     queueRef.current = [];
     queueIndexRef.current = -1;
@@ -431,7 +459,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
       queue: [],
       queueIndex: -1,
     }));
-  }, [stopPolling, pushMediaStatus]);
+  }, [stopPolling, stopSilentAudio, pushMediaStatus]);
 
   const playQueue = useCallback((items: QueueItem[], startIndex = 0) => {
     if (items.length === 0) return;
