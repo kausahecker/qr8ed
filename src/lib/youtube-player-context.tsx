@@ -100,6 +100,8 @@ function loadYTApi(): Promise<void> {
   });
 }
 
+const isAndroidApp = typeof navigator !== "undefined" && /qr8ed\/android/i.test(navigator.userAgent);
+
 function notifyNativePlaying(playing: boolean) {
   try {
     if (typeof window !== "undefined" && (window as any).QR8EDNative?.setPlaying) {
@@ -108,7 +110,46 @@ function notifyNativePlaying(playing: boolean) {
   } catch {}
 }
 
-// Tiny silent WAV (1 sample, 1 channel, 8-bit, 8kHz) — keeps MediaSession alive
+function notifyNativeMetadata(track: TrackInfo, position: number, duration: number, playing: boolean) {
+  try {
+    const bridge = (window as any).QR8EDNative;
+    if (bridge?.updateMetadata) {
+      bridge.updateMetadata(
+        track.name,
+        track.artistName,
+        track.albumName ?? "",
+        track.image ?? "",
+        Math.round(position * 1000),
+        Math.round(duration * 1000),
+        playing
+      );
+    }
+  } catch {}
+}
+
+function notifyNativePosition(position: number, duration: number, playing: boolean) {
+  try {
+    const bridge = (window as any).QR8EDNative;
+    if (bridge?.updatePosition) {
+      bridge.updatePosition(
+        Math.round(position * 1000),
+        Math.round(duration * 1000),
+        playing
+      );
+    }
+  } catch {}
+}
+
+function notifyNativeStop() {
+  try {
+    const bridge = (window as any).QR8EDNative;
+    if (bridge?.stopPlayback) {
+      bridge.stopPlayback();
+    }
+  } catch {}
+}
+
+// Tiny silent WAV — keeps MediaSession alive on web browsers
 const SILENT_WAV = "data:audio/wav;base64,UklGRiUAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQEAAACA";
 
 function createSilentAudio(): HTMLAudioElement {
@@ -226,6 +267,11 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
       const pos = p.getCurrentTime();
       const dur = p.getDuration();
       pushMediaStatus("playing", pos, dur);
+
+      // Update native Android position
+      if (isAndroidApp) {
+        notifyNativePosition(pos, dur, true);
+      }
 
       // Keep MediaSession position in sync
       if (typeof navigator !== "undefined" && "mediaSession" in navigator && dur > 0) {
@@ -349,14 +395,23 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
             if (s === 1) { // PLAYING
               retryCountRef.current = 0;
               const dur = player.getDuration?.() ?? 0;
+              const pos = player.getCurrentTime?.() ?? 0;
               setState((prev) => ({ ...prev, playing: true, duration: dur > 0 ? dur : prev.duration }));
               notifyNativePlaying(true);
+              if (isAndroidApp && stateRef.current.track) {
+                notifyNativeMetadata(stateRef.current.track, pos, dur, true);
+              }
               startSilentAudio();
               updateMediaSession(true);
               startPolling();
             } else if (s === 2) { // PAUSED
               setState((prev) => ({ ...prev, playing: false }));
               notifyNativePlaying(false);
+              if (isAndroidApp) {
+                const pos = player.getCurrentTime?.() ?? 0;
+                const dur = player.getDuration?.() ?? 0;
+                notifyNativePosition(pos, dur, false);
+              }
               stopSilentAudio();
               updateMediaSession(false);
               stopPolling();
@@ -366,6 +421,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
             } else if (s === 0) { // ENDED
               stopPolling();
               notifyNativePlaying(false);
+              notifyNativeStop();
               stopSilentAudio();
               pushMediaStatus("stopped", 0, 0);
               const curIdx = queueIndexRef.current;
@@ -444,6 +500,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
     playerRef.current = null;
     if (containerRef.current) containerRef.current.innerHTML = "";
     notifyNativePlaying(false);
+    notifyNativeStop();
     stopSilentAudio();
     pushMediaStatus("stopped", 0, 0);
     queueRef.current = [];
@@ -622,6 +679,27 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
       } catch {}
     };
   }, [resume, pause, skipPrev, skipNext, stop, seek]);
+
+  // Android native media command handler (notification buttons)
+  useEffect(() => {
+    if (!isAndroidApp) return;
+    const handler = (command: string) => {
+      switch (command) {
+        case "play": resume(); break;
+        case "pause": pause(); break;
+        case "next": skipNext(); break;
+        case "prev": skipPrev(); break;
+        case "stop": stop(); break;
+        default:
+          if (command.startsWith("seek:")) {
+            const ms = parseInt(command.split(":")[1], 10);
+            if (!isNaN(ms)) seek(ms / 1000);
+          }
+      }
+    };
+    (window as any).__qr8edMediaCommand = handler;
+    return () => { delete (window as any).__qr8edMediaCommand; };
+  }, [resume, pause, skipNext, skipPrev, stop, seek]);
 
   return (
     <YouTubePlayerContext.Provider value={{ ...state, play, pause, resume, stop, seek, changeVideo, playQueue, skipNext, skipPrev, addToQueue, addToQueueNext, removeFromQueue, clearQueue, moveInQueue, toggleShuffle, cycleRepeat }}>

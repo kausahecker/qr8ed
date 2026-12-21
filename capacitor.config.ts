@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: 'qr8ed',
   webDir: 'out',
   server: {
-    url: 'https://qr8ed.fly.dev',
+    url: 'https://qr8ed.vercel.app',
     cleartext: false,
   },
   android: {
