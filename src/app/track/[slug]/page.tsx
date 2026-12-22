@@ -285,6 +285,10 @@ function TrackContent() {
         setNotFound(true); setLoading(false); return null;
       })
       .then((d) => {
+        if (d?.redirect) {
+          router.replace(d.redirect);
+          return;
+        }
         if (d) setTrack(d.track);
         setLoading(false);
       })

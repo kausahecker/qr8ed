@@ -161,7 +161,7 @@ function SearchPlaylistCassette({ playlist: p }: { playlist: Playlist }) {
         <div className="absolute bottom-[8%] left-[25%] right-[25%] h-[6%]" style={{ background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.03) 20%, rgba(255,255,255,0.03) 80%, transparent)", borderRadius: "1px" }} />
       </div>
       <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-accent">{p.name}</p>
-      <p className="truncate text-xs text-muted">{p.owner} &middot; {p.totalTracks} {p.totalTracks === 1 ? "track" : "tracks"}</p>
+      <p className="truncate text-xs text-muted">{p.owner}{p.totalTracks > 0 ? ` · ${p.totalTracks} ${p.totalTracks === 1 ? "track" : "tracks"}` : ""}</p>
     </Link>
   );
 }

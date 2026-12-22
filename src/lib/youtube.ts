@@ -180,15 +180,37 @@ function parseYouTubeMusicTitle(title: string, channelTitle: string): { title: s
     return { title, artist };
   }
 
+  // Strip common YouTube suffixes before parsing
+  const cleaned = title
+    .replace(/\s*\((?:official\s*(?:music\s*)?video|official\s*audio|official\s*lyric\s*video|lyrics?|audio|visuali[sz]er|mv|hd|hq|4k)\)\s*/gi, "")
+    .replace(/\s*\[(?:official\s*(?:music\s*)?video|official\s*audio|official\s*lyric\s*video|lyrics?|audio|visuali[sz]er|mv|hd|hq|4k)\]\s*/gi, "")
+    .trim();
+
   const separators = [" - ", " – ", " — ", " | "];
   for (const sep of separators) {
-    const idx = title.indexOf(sep);
+    const idx = cleaned.indexOf(sep);
     if (idx > 0) {
-      return { title: title.slice(idx + sep.length).trim(), artist: title.slice(0, idx).trim() };
+      const left = cleaned.slice(0, idx).trim();
+      const right = cleaned.slice(idx + sep.length).trim();
+
+      // If the right side matches the channel name, it's "Song - Artist" format
+      const channelNorm = artist.toLowerCase().replace(/\s+/g, "");
+      const rightNorm = right.toLowerCase().replace(/\s+/g, "");
+      const leftNorm = left.toLowerCase().replace(/\s+/g, "");
+
+      if (rightNorm === channelNorm || right.toLowerCase().includes(artist.toLowerCase())) {
+        return { title: left, artist: right };
+      }
+      if (leftNorm === channelNorm || left.toLowerCase().includes(artist.toLowerCase())) {
+        return { title: right, artist: left };
+      }
+
+      // Default: assume "Artist - Song" (most common on YouTube)
+      return { title: right, artist: left };
     }
   }
 
-  return { title, artist };
+  return { title: cleaned || title, artist };
 }
 
 export function extractYouTubePlaylistId(input: string): string | null {

@@ -5,6 +5,7 @@ import {
   enrichTrack,
   makeAlbumSlug,
   makeArtistSlug,
+  makeTrackSlug,
 } from "@/lib/music-services";
 
 const trackInclude = {
@@ -28,14 +29,28 @@ export async function GET(
     });
 
     if (!track && hintTrack && hintArtist) {
-      track = await resolveTrackFromSlug(slug, hintTrack, hintArtist);
+      const correctSlug = makeTrackSlug(hintTrack, hintArtist);
+      if (correctSlug !== slug) {
+        // Look up with the correct slug first
+        track = await prisma.track.findUnique({ where: { slug: correctSlug }, include: trackInclude });
+      }
+      if (!track) {
+        track = await resolveTrackFromSlug(correctSlug, hintTrack, hintArtist);
+      }
+      if (track && track.slug !== slug) {
+        return NextResponse.json({ track, redirect: `/track/${track.slug}?track=${encodeURIComponent(hintTrack)}&artist=${encodeURIComponent(hintArtist)}` });
+      }
     } else if (track && hintTrack && hintArtist) {
       const nameMatch = track.name.toLowerCase().includes(hintTrack.toLowerCase())
         || hintTrack.toLowerCase().includes(track.name.toLowerCase());
       const artistMatch = track.artist.name.toLowerCase().includes(hintArtist.toLowerCase())
         || hintArtist.toLowerCase().includes(track.artist.name.toLowerCase());
       if (!nameMatch || !artistMatch) {
-        track = await resolveTrackFromSlug(slug, hintTrack, hintArtist);
+        const correctSlug = makeTrackSlug(hintTrack, hintArtist);
+        track = await resolveTrackFromSlug(correctSlug, hintTrack, hintArtist);
+        if (track && track.slug !== slug) {
+          return NextResponse.json({ track, redirect: `/track/${track.slug}?track=${encodeURIComponent(hintTrack)}&artist=${encodeURIComponent(hintArtist)}` });
+        }
       }
     }
 
@@ -81,7 +96,8 @@ export async function GET(
   }
 }
 
-async function resolveTrackFromSlug(slug: string, hintTrack?: string | null, hintArtist?: string | null) {
+async function resolveTrackFromSlug(correctSlug: string, hintTrack?: string | null, hintArtist?: string | null) {
+  const slug = correctSlug;
   const query = hintTrack && hintArtist
     ? `${hintTrack} ${hintArtist}`
     : slug.replace(/-/g, " ");

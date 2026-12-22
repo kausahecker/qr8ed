@@ -278,7 +278,7 @@ export default function QueuePanel({ open, onClose }: { open: boolean; onClose: 
                           )}
                           <div className="min-w-0 flex-1">
                             <p className="text-[11px] font-medium truncate">{p.name}</p>
-                            <p className="text-[9px] text-muted-foreground truncate">{p.owner} · {p.totalTracks} {p.totalTracks === 1 ? "track" : "tracks"}</p>
+                            <p className="text-[9px] text-muted-foreground truncate">{p.owner}{p.totalTracks > 0 ? ` · ${p.totalTracks} ${p.totalTracks === 1 ? "track" : "tracks"}` : ""}</p>
                           </div>
                           <button
                             onClick={() => queuePlaylist(p)}
