@@ -38,7 +38,7 @@
       "typedRoutes": true
     },
     "extra": {
-      "apiUrl": "https://qr8ed.fly.dev",
+      "apiUrl": "https://qr8ed.vercel.app",
       "router": {
         "root": "./src/app",
         "asyncRoutes": {

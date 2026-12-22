@@ -1,6 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 
-const API_URL = "https://qr8ed.fly.dev";
+const API_URL = "https://qr8ed.vercel.app";
 
 let sessionToken: string | null = null;
 

@@ -106,7 +106,7 @@ export default function LoginPage() {
               <div className="space-y-3 text-sm text-muted">
                 <p>On your computer, go to:</p>
                 <p className="font-mono text-white/80 text-base bg-surface rounded-xl py-3 px-4 ring-1 ring-white/10">
-                  qr8ed.fly.dev/approve
+                  qr8ed.vercel.app/approve
                 </p>
                 <p>and enter this code while signed in.</p>
               </div>

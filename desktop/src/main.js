@@ -7,7 +7,7 @@ const execAsync = promisify(exec);
 const Store = require("electron-store");
 const { Scrobbler } = require("./scrobbler");
 
-const WEB_URL = "https://qr8ed.fly.dev";
+const WEB_URL = "https://qr8ed.vercel.app";
 
 function toSpotifyUri(url) {
   try {
