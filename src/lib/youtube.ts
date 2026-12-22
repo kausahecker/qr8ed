@@ -171,9 +171,14 @@ export async function getUserYouTubePlaylists(token: string): Promise<YouTubePla
 
 function parseYouTubeMusicTitle(title: string, channelTitle: string): { title: string; artist: string } {
   const topicSuffix = " - Topic";
-  let artist = channelTitle.endsWith(topicSuffix)
+  const isTopic = channelTitle.endsWith(topicSuffix);
+  const artist = isTopic
     ? channelTitle.slice(0, -topicSuffix.length)
     : channelTitle;
+
+  if (isTopic) {
+    return { title, artist };
+  }
 
   const separators = [" - ", " – ", " — ", " | "];
   for (const sep of separators) {

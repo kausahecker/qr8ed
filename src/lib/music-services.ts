@@ -17,12 +17,19 @@ export function makeAlbumSlug(album: string, artist: string): string {
 
 export function extractPrimaryArtist(name: string): string {
   return name
-    .split(/\s*(?:&|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i)[0]
+    .split(/\s*(?:&(?!\s*the\b)|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i)[0]
     .trim();
 }
 
 export function makeArtistSlug(artist: string): string {
   return slugify(extractPrimaryArtist(artist));
+}
+
+export function normalizeArtistName(name: string): string {
+  if (name === name.toLowerCase()) {
+    return name.replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+  return name;
 }
 
 // --- Spotify (client credentials — no user auth needed) ---

@@ -45,6 +45,21 @@ export default function QueuePanel({ open, onClose }: { open: boolean; onClose: 
   const yt = useYouTubePlayer();
   const [tab, setTab] = useState<"queue" | "search">("queue");
   const [query, setQuery] = useState("");
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [panelStyle, setPanelStyle] = useState<React.CSSProperties>({});
+
+  useEffect(() => {
+    if (!open || !panelRef.current) return;
+    const parent = panelRef.current.parentElement;
+    if (!parent) return;
+    const measure = () => {
+      const rect = parent.getBoundingClientRect();
+      setPanelStyle({ bottom: `${window.innerHeight - rect.top}px`, left: `${rect.left}px`, width: `${rect.width}px` });
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [open]);
   const [results, setResults] = useState<SearchResults | null>(null);
   const [searching, setSearching] = useState(false);
   const [addingTrack, setAddingTrack] = useState<string | null>(null);
@@ -121,7 +136,7 @@ export default function QueuePanel({ open, onClose }: { open: boolean; onClose: 
   const upcomingCount = yt.queue.length - (yt.queueIndex + 1);
 
   return (
-    <div className="absolute inset-x-0 bottom-full z-50 flex flex-col rounded-t-2xl border-t border-border/60 bg-surface backdrop-blur-xl shadow-2xl" style={{ maxHeight: "65vh", animation: "slideUp 200ms ease-out", willChange: "transform" }}>
+    <div ref={panelRef} className="fixed z-50 flex flex-col rounded-t-2xl border-t border-border/60 bg-surface backdrop-blur-xl shadow-2xl" style={{ ...panelStyle, maxHeight: "65vh", animation: "slideUp 200ms ease-out", willChange: "transform" }}>
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-border/40">
         <div className="flex items-center gap-1 rounded-lg bg-surface-hover p-0.5">

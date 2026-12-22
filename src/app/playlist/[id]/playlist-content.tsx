@@ -72,7 +72,7 @@ function slugify(text: string): string {
 }
 
 function primaryArtist(name: string): string {
-  return name.split(/\s*(?:&|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i)[0].trim();
+  return name.split(/\s*(?:&(?!\s*the\b)|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i)[0].trim();
 }
 
 function formatDuration(ms: number) {
@@ -1225,6 +1225,7 @@ export default function PlaylistContent() {
               {tracks.some((t) => t.duration_ms > 0) && <span className="w-12 text-right">
                 <Clock className="inline h-3.5 w-3.5" />
               </span>}
+              <span className="w-8" />
               {isCustomResolved && <span className="w-8" />}
             </div>
 
@@ -1274,7 +1275,7 @@ export default function PlaylistContent() {
                 <div className="min-w-0 flex-1">
                   <Link href={`/track/${slugify(`${primaryArtist(track.artists)}-${track.name}`)}?track=${encodeURIComponent(track.name)}&artist=${encodeURIComponent(primaryArtist(track.artists))}${track.album ? `&album=${encodeURIComponent(track.album)}` : ""}`} className="truncate text-sm font-medium group-hover:text-accent transition-colors block">{track.name}</Link>
                   <span className="truncate text-xs text-muted block">
-                    {track.artists.split(/\s*(?:&|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i).filter(Boolean).map((name, i, arr) => (
+                    {track.artists.split(/\s*(?:&(?!\s*the\b)|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i).filter(Boolean).map((name, i, arr) => (
                       <span key={name.trim()}>
                         {i > 0 && (i === arr.length - 1 ? " & " : ", ")}
                         <Link href={`/artist/${slugify(name.trim())}?name=${encodeURIComponent(name.trim())}`} className="hover:text-accent transition-colors">{name.trim()}</Link>
@@ -1287,28 +1288,32 @@ export default function PlaylistContent() {
                 ) : (
                   <span className="hidden sm:block w-40 truncate text-xs text-muted" />
                 ))}
-                {track.duration_ms > 0 && <span className="w-12 text-right text-xs font-mono text-muted tabular-nums">{formatDuration(track.duration_ms)}</span>}
-                {ytVid && (
-                  <button
-                    onClick={() => {
-                      yt.addToQueue({
-                        videoId: ytVid,
-                        track: {
-                          name: track.name,
-                          artistName: primaryArtist(track.artists),
-                          albumName: track.album ?? null,
-                          image: track.image ?? null,
-                          slug: slugify(`${primaryArtist(track.artists)}-${track.name}`),
-                        },
-                      });
-                      toast("Added to queue");
-                    }}
-                    className="w-8 flex justify-center text-muted sm:opacity-0 sm:group-hover:opacity-100 transition-all hover:text-accent rounded-full p-1 hover:bg-accent/10"
-                    title="Add to queue"
-                  >
-                    <ListMusic className="h-3.5 w-3.5" />
-                  </button>
+                {tracks.some((t) => t.duration_ms > 0) && (
+                  <span className="w-12 text-right text-xs font-mono text-muted tabular-nums">{track.duration_ms > 0 ? formatDuration(track.duration_ms) : ""}</span>
                 )}
+                <div className="w-8 flex justify-center">
+                  {ytVid ? (
+                    <button
+                      onClick={() => {
+                        yt.addToQueue({
+                          videoId: ytVid,
+                          track: {
+                            name: track.name,
+                            artistName: primaryArtist(track.artists),
+                            albumName: track.album ?? null,
+                            image: track.image ?? null,
+                            slug: slugify(`${primaryArtist(track.artists)}-${track.name}`),
+                          },
+                        });
+                        toast("Added to queue");
+                      }}
+                      className="text-muted sm:opacity-0 sm:group-hover:opacity-100 transition-all hover:text-accent rounded-full p-1 hover:bg-accent/10"
+                      title="Add to queue"
+                    >
+                      <ListMusic className="h-3.5 w-3.5" />
+                    </button>
+                  ) : null}
+                </div>
                 {isCustomResolved && (
                   <button
                     onClick={() => handleRemoveTrack(track.id)}

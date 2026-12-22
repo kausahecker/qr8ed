@@ -140,7 +140,7 @@ function slugify(text: string): string {
 }
 
 function primaryArtist(name: string): string {
-  return name.split(/\s*(?:&|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i)[0].trim();
+  return name.split(/\s*(?:&(?!\s*the\b)|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i)[0].trim();
 }
 
 type UserInfo = { id: string; name: string | null; image: string | null };
@@ -506,7 +506,7 @@ export default function FriendsPage() {
               {act.track.name}
             </Link>
             {" · "}
-            {act.track.artist.split(/\s*(?:&|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i).filter(Boolean).map((name, i, arr) => (
+            {act.track.artist.split(/\s*(?:&(?!\s*the\b)|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i).filter(Boolean).map((name, i, arr) => (
               <span key={name.trim()}>
                 {i > 0 && (i === arr.length - 1 ? " & " : ", ")}
                 <Link
@@ -533,7 +533,7 @@ export default function FriendsPage() {
             {act.lastPlayed.name}
           </Link>
           {" · "}
-          {act.lastPlayed.artist.split(/\s*(?:&|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i).filter(Boolean).map((name, i, arr) => (
+          {act.lastPlayed.artist.split(/\s*(?:&(?!\s*the\b)|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i).filter(Boolean).map((name, i, arr) => (
             <span key={name.trim()}>
               {i > 0 && (i === arr.length - 1 ? " & " : ", ")}
               <Link

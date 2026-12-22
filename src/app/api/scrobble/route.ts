@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-helpers";
 import { fetchItunesArt } from "@/lib/spotify-public";
-import { searchDeezer, isLikelyNonMusic, validateMusicContent } from "@/lib/music-services";
+import { searchDeezer, isLikelyNonMusic, validateMusicContent, normalizeArtistName } from "@/lib/music-services";
 
 export async function POST(request: NextRequest) {
   const user = await getAuthUser();
@@ -60,8 +60,8 @@ export async function POST(request: NextRequest) {
   const scrobble = await prisma.scrobble.create({
     data: {
       userId: user.id,
-      track: body.track,
-      artist: body.artist,
+      track: normalizeArtistName(body.track),
+      artist: normalizeArtistName(body.artist),
       album: body.album ?? null,
       image,
       timestamp,

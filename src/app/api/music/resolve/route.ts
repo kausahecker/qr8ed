@@ -7,6 +7,7 @@ import {
   makeAlbumSlug,
   extractPrimaryArtist,
   isLikelyNonMusic,
+  normalizeArtistName,
 } from "@/lib/music-services";
 
 export async function GET(request: NextRequest) {
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest) {
     let existing = await prisma.artist.findUnique({ where: { slug } });
     if (!existing) {
       existing = await prisma.artist.create({
-        data: { name: primaryName, slug, ...(safeSpotifyId ? { spotifyId: safeSpotifyId } : {}) },
+        data: { name: normalizeArtistName(primaryName), slug, ...(safeSpotifyId ? { spotifyId: safeSpotifyId } : {}) },
       });
     } else if (safeSpotifyId && !existing.spotifyId) {
       await prisma.artist.update({ where: { id: existing.id }, data: { spotifyId: safeSpotifyId } }).catch(() => {});
@@ -40,7 +41,7 @@ export async function GET(request: NextRequest) {
     if (!existingAlbum) {
       let artistRecord = await prisma.artist.findUnique({ where: { slug: artistSlug } });
       if (!artistRecord) {
-        artistRecord = await prisma.artist.create({ data: { name: albumPrimaryArtist, slug: artistSlug } });
+        artistRecord = await prisma.artist.create({ data: { name: normalizeArtistName(albumPrimaryArtist), slug: artistSlug } });
       }
       existingAlbum = await prisma.album.create({
         data: { name: album, slug, artistId: artistRecord.id, ...(spotifyId ? { spotifyId } : {}) },
@@ -67,7 +68,7 @@ export async function GET(request: NextRequest) {
     const artistSlug = makeArtistSlug(primaryArtistName);
     let artistRecord = await prisma.artist.findUnique({ where: { slug: artistSlug } });
     if (!artistRecord) {
-      artistRecord = await prisma.artist.create({ data: { name: primaryArtistName, slug: artistSlug } });
+      artistRecord = await prisma.artist.create({ data: { name: normalizeArtistName(primaryArtistName), slug: artistSlug } });
     }
 
     let albumRecord = null;
@@ -126,7 +127,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Create TrackArtist entries for all artists on the track
-    const allArtistNames = artist.split(/\s*(?:&|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i).map((n) => n.trim()).filter(Boolean);
+    const allArtistNames = artist.split(/\s*(?:&(?!\s*the\b)|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i).map((n) => n.trim()).filter(Boolean);
     await prisma.trackArtist.upsert({
       where: { trackId_artistId: { trackId: existingTrack.id, artistId: artistRecord.id } },
       update: {},
@@ -136,7 +137,7 @@ export async function GET(request: NextRequest) {
       const featSlug = makeArtistSlug(name);
       let featArtist = await prisma.artist.findUnique({ where: { slug: featSlug } });
       if (!featArtist) {
-        featArtist = await prisma.artist.create({ data: { name, slug: featSlug } }).catch(() => null) as typeof featArtist;
+        featArtist = await prisma.artist.create({ data: { name: normalizeArtistName(name), slug: featSlug } }).catch(() => null) as typeof featArtist;
       }
       if (featArtist) {
         await prisma.trackArtist.upsert({

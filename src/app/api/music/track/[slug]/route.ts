@@ -27,9 +27,9 @@ export async function GET(
       include: trackInclude,
     });
 
-    if (!track) {
+    if (!track && hintTrack && hintArtist) {
       track = await resolveTrackFromSlug(slug, hintTrack, hintArtist);
-    } else if (hintTrack && hintArtist) {
+    } else if (track && hintTrack && hintArtist) {
       const nameMatch = track.name.toLowerCase().includes(hintTrack.toLowerCase())
         || hintTrack.toLowerCase().includes(track.name.toLowerCase());
       const artistMatch = track.artist.name.toLowerCase().includes(hintArtist.toLowerCase())

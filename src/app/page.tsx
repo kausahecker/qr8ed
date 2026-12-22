@@ -499,7 +499,7 @@ export default function Home() {
                       {activeEntry.track}
                     </EntityLink>
                     <span className="text-sm text-muted truncate block mt-0.5">
-                      {activeEntry.artist.split(/\s*(?:&|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i).filter(Boolean).map((name, i, arr) => (
+                      {activeEntry.artist.split(/\s*(?:&(?!\s*the\b)|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i).filter(Boolean).map((name, i, arr) => (
                         <span key={name.trim()}>
                           {i > 0 && (i === arr.length - 1 ? " & " : ", ")}
                           <EntityLink

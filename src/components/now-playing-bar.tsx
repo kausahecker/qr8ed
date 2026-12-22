@@ -461,7 +461,7 @@ export default function NowPlayingSidebar() {
   const VolumeIcon = isMuted || volume === 0 ? VolumeX : volume < 50 ? Volume1 : Volume2;
 
   return (
-    <div className="relative border-t border-white/[0.06] bg-surface/95 backdrop-blur-2xl px-3 py-2.5 player-controls">
+    <div className="relative border-t border-white/[0.06] bg-surface backdrop-blur-2xl px-3 py-2.5 player-controls">
       {/* Queue panel */}
       <QueuePanel open={showQueue} onClose={() => setShowQueue(false)} />
 
