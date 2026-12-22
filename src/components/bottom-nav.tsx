@@ -2,10 +2,12 @@
 
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { Home, Library, Compass, Clock, Music, Play, Pause } from "lucide-react";
+import { useState } from "react";
+import { Home, Library, Compass, Clock, Music, Play, Pause, SkipForward } from "lucide-react";
 import { useYouTubePlayer } from "@/lib/youtube-player-context";
 import { useMediaSSE } from "@/lib/use-media-sse";
 import { slugify } from "@/lib/music-services";
+import MobilePlayer from "@/components/mobile-player";
 
 const tabs = [
   { href: "/", key: "home", icon: Home, label: "Home" },
@@ -18,6 +20,7 @@ export default function BottomNav() {
   const pathname = usePathname();
   const yt = useYouTubePlayer();
   const sse = useMediaSSE();
+  const [playerOpen, setPlayerOpen] = useState(false);
 
   const isPlaylistPage = pathname.startsWith("/playlist/");
   const activeKey =
@@ -37,69 +40,93 @@ export default function BottomNav() {
     ? { name: sse!.track!, artist: sse!.artist ?? "", image: sse!.image, slug: slugify(`${sse!.artist}-${sse!.track}`), isYt: false, playing: sse!.playbackStatus === "playing" }
     : null;
 
-  return (
-    <div className="fixed bottom-0 inset-x-0 z-40 sm:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
-      {/* Now-playing pill */}
-      {nowPlaying && (
-        <div className="mx-3 mb-1">
-          <Link
-            href={`/track/${nowPlaying.slug}?track=${encodeURIComponent(nowPlaying.name)}&artist=${encodeURIComponent(nowPlaying.artist)}`}
-            className="flex items-center gap-2.5 rounded-xl bg-surface/90 backdrop-blur-xl ring-1 ring-border/60 px-3 py-2 shadow-lg"
-          >
-            {nowPlaying.image ? (
-              <img src={nowPlaying.image} alt="" className="h-8 w-8 rounded-md object-cover ring-1 ring-border/40 shrink-0" />
-            ) : (
-              <div className="flex h-8 w-8 items-center justify-center rounded-md bg-surface-hover ring-1 ring-border/40 shrink-0">
-                <Music className="h-3.5 w-3.5 text-muted" />
-              </div>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-medium truncate">{nowPlaying.name}</p>
-              <p className="text-[10px] text-muted-foreground truncate">{nowPlaying.artist}</p>
-            </div>
-            <span className={`flex h-1.5 w-1.5 rounded-full shrink-0 ${nowPlaying.isYt ? "bg-[#FF0000]" : "bg-[#1DB954]"} ${nowPlaying.playing ? "animate-pulse" : ""}`} />
-            {ytActive && (
-              <button
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  yt.playing ? yt.pause() : yt.resume();
-                }}
-                aria-label={yt.playing ? "Pause" : "Play"}
-                className="shrink-0 flex h-7 w-7 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 transition-colors"
-              >
-                {yt.playing ? (
-                  <Pause className="h-3 w-3 text-foreground" fill="currentColor" />
-                ) : (
-                  <Play className="h-3 w-3 text-foreground ml-0.5" fill="currentColor" />
-                )}
-              </button>
-            )}
-          </Link>
-        </div>
-      )}
+  const progress = ytActive && yt.duration > 0 ? yt.position / yt.duration : 0;
 
-      {/* Tab bar */}
-      <nav className="flex items-center justify-around bg-surface/80 backdrop-blur-xl border-t border-border/60 px-2 pt-1.5 pb-2">
-        {tabs.map((tab) => {
-          const active = activeKey === tab.key;
-          const Icon = tab.icon;
-          return (
-            <Link
-              key={tab.key}
-              href={tab.href}
-              aria-label={tab.label}
-              className={`flex flex-col items-center gap-0.5 px-4 py-1 rounded-lg transition-colors ${
-                active ? "text-accent" : "text-muted-foreground active:text-foreground"
-              }`}
+  return (
+    <>
+      <MobilePlayer open={playerOpen} onClose={() => setPlayerOpen(false)} />
+
+      <div className="fixed bottom-0 inset-x-0 z-40 sm:hidden safe-bottom">
+        {/* Now-playing pill — tap opens full player */}
+        {nowPlaying && (
+          <div className="mx-2 mb-1.5">
+            <button
+              onClick={() => setPlayerOpen(true)}
+              className="relative w-full flex items-center gap-3 rounded-2xl bg-surface/95 backdrop-blur-2xl ring-1 ring-white/[0.08] px-3 py-2.5 shadow-xl active:scale-[0.98] transition-transform overflow-hidden"
             >
-              <Icon className="h-5 w-5" strokeWidth={active ? 2.2 : 1.8} />
-              <span className="text-[10px] font-medium">{tab.label}</span>
-              {active && <span className="h-[3px] w-5 rounded-full bg-accent" />}
-            </Link>
-          );
-        })}
-      </nav>
-    </div>
+              {/* Progress bar along bottom edge */}
+              {ytActive && progress > 0 && (
+                <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-white/[0.06]">
+                  <div className="h-full bg-accent transition-[width] duration-1000 ease-linear" style={{ width: `${progress * 100}%` }} />
+                </div>
+              )}
+
+              {nowPlaying.image ? (
+                <img src={nowPlaying.image} alt="" className="h-10 w-10 rounded-lg object-cover ring-1 ring-white/10 shrink-0" />
+              ) : (
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/[0.06] ring-1 ring-white/10 shrink-0">
+                  <Music className="h-4 w-4 text-muted" />
+                </div>
+              )}
+              <div className="min-w-0 flex-1 text-left">
+                <p className="text-[13px] font-semibold truncate leading-tight">{nowPlaying.name}</p>
+                <p className="text-[11px] text-muted truncate leading-tight mt-0.5">{nowPlaying.artist}</p>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                {ytActive && (
+                  <>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        yt.playing ? yt.pause() : yt.resume();
+                      }}
+                      aria-label={yt.playing ? "Pause" : "Play"}
+                      className="flex h-9 w-9 items-center justify-center rounded-full active:bg-white/10 transition-colors"
+                    >
+                      {yt.playing ? (
+                        <Pause className="h-5 w-5 text-foreground" fill="currentColor" />
+                      ) : (
+                        <Play className="h-5 w-5 text-foreground ml-0.5" fill="currentColor" />
+                      )}
+                    </button>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        yt.skipNext();
+                      }}
+                      aria-label="Next track"
+                      className="flex h-9 w-9 items-center justify-center rounded-full active:bg-white/10 transition-colors"
+                    >
+                      <SkipForward className="h-4 w-4 text-foreground" fill="currentColor" />
+                    </button>
+                  </>
+                )}
+              </div>
+            </button>
+          </div>
+        )}
+
+        {/* Tab bar */}
+        <nav className="flex items-center justify-around bg-surface/90 backdrop-blur-2xl border-t border-white/[0.06] px-2 pt-2 pb-2">
+          {tabs.map((tab) => {
+            const active = activeKey === tab.key;
+            const Icon = tab.icon;
+            return (
+              <Link
+                key={tab.key}
+                href={tab.href}
+                aria-label={tab.label}
+                className={`flex flex-col items-center gap-1 min-w-[56px] py-1 rounded-xl transition-colors active:scale-95 ${
+                  active ? "text-accent" : "text-muted active:text-foreground"
+                }`}
+              >
+                <Icon className="h-[22px] w-[22px]" strokeWidth={active ? 2.2 : 1.6} />
+                <span className="text-[10px] font-medium leading-none">{tab.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
+    </>
   );
 }

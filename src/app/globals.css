@@ -30,15 +30,34 @@
   --font-mono: var(--font-geist-mono);
 }
 
+html {
+  scroll-behavior: smooth;
+  overscroll-behavior: none;
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
 }
 
-html {
-  scroll-behavior: smooth;
+button, a, [role="button"], input[type="submit"], input[type="button"] {
+  touch-action: manipulation;
+}
+
+nav, [role="navigation"], [role="toolbar"], .player-controls {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+img {
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
 }
 
 ::-webkit-scrollbar {
@@ -73,14 +92,25 @@ input, textarea, select {
   color: white;
 }
 
-.scrollbar-hide {
+.scrollbar-hide,
+.no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
-.scrollbar-hide::-webkit-scrollbar {
+.scrollbar-hide::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar {
   display: none;
 }
 
+/* Safe area utilities */
+.safe-top { padding-top: env(safe-area-inset-top, 0px); }
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
+
+/* Touch feedback utilities */
+.touch-active:active { transform: scale(0.95); transition: transform 0.1s ease; }
+.touch-bounce:active { transform: scale(0.92); transition: transform 0.1s ease; }
+
+/* Existing animations */
 @keyframes slideUp {
   from { transform: translateY(8px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
@@ -95,6 +125,33 @@ input, textarea, select {
   75% { transform: rotate(3deg); }
 }
 
+/* New animations for mobile player & transitions */
+@keyframes slideUpFull {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+@keyframes slideDownFull {
+  from { transform: translateY(0); }
+  to { transform: translateY(100%); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes fadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes scaleIn {
+  from { transform: scale(0.95); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+/* Signal chain (React Flow) overrides */
 .signal-chain-flow .react-flow__node {
   background: transparent;
   border: none;

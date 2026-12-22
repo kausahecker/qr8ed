@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, shell, globalShortcut } = require("electron");
 const { autoUpdater } = require("electron-updater");
 const path = require("path");
 const { exec } = require("child_process");
@@ -350,11 +350,24 @@ ipcMain.handle("get-active-audio-device", async () => {
   }
 });
 
+function registerMediaShortcuts() {
+  globalShortcut.register("CommandOrControl+Shift+Space", () => {
+    if (scrobbler) scrobbler.executeMediaControl("playpause");
+  });
+  globalShortcut.register("CommandOrControl+Shift+Right", () => {
+    if (scrobbler) scrobbler.executeMediaControl("next");
+  });
+  globalShortcut.register("CommandOrControl+Shift+Left", () => {
+    if (scrobbler) scrobbler.executeMediaControl("prev");
+  });
+}
+
 app.whenReady().then(() => {
   createWindow();
   createTray();
   startScrobbler();
   setupAutoUpdater();
+  registerMediaShortcuts();
 
   app.on("activate", () => {
     if (mainWindow) {
@@ -366,6 +379,7 @@ app.whenReady().then(() => {
 
 app.on("before-quit", () => {
   app.isQuitting = true;
+  globalShortcut.unregisterAll();
   if (scrobbler) scrobbler.stop();
 });
 

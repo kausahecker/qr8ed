@@ -41,12 +41,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex flex-col h-screen overflow-hidden">
-      <header className="flex items-center justify-between px-4 py-3 sm:px-6 shrink-0 bg-background/80 backdrop-blur-xl border-b border-border/40 z-10">
+      <header className="flex items-center justify-between px-4 py-2.5 sm:px-6 sm:py-3 shrink-0 bg-background/90 backdrop-blur-2xl border-b border-white/[0.06] z-10 safe-top">
         <div className="flex items-center gap-3">
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
             aria-label="Main menu"
-            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground sm:hidden"
+            className="rounded-xl p-2.5 text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground active:scale-95 sm:hidden"
           >
             <Menu className="h-5 w-5" />
           </button>
@@ -55,13 +55,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <h1 className="text-lg font-bold tracking-tight sm:text-xl">qr8ed</h1>
           </div>
         </div>
-        <div className="flex items-center gap-3">
-          <Link href={`/user/${session.user?.id}`} className="flex items-center gap-2.5 rounded-lg px-1.5 py-1 -mx-1.5 transition-colors hover:bg-surface-hover">
+        <div className="flex items-center gap-2">
+          <Link href={`/user/${session.user?.id}`} className="flex items-center gap-2.5 rounded-xl px-1.5 py-1 -mx-1.5 transition-colors hover:bg-surface-hover active:scale-95">
             {session.user?.image && (
               <img
                 src={session.user.image}
                 alt=""
-                className="h-8 w-8 rounded-full ring-1 ring-border"
+                className="h-8 w-8 rounded-full ring-1 ring-white/10"
                 referrerPolicy="no-referrer"
               />
             )}
@@ -71,7 +71,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
           <button
             onClick={() => signOut()}
-            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground"
+            className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground active:scale-95"
           >
             <LogOut className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Sign out</span>
@@ -86,7 +86,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           activeTab={activeTab}
         />
 
-        <main className="flex-1 overflow-y-auto pb-16 sm:pb-0 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.03)]">
+        <main className="flex-1 overflow-y-auto pb-36 sm:pb-0 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.03)]">
           {children}
         </main>
       </div>

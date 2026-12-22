@@ -58,7 +58,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab }: Side
 
       <aside
         className={`
-          fixed inset-y-0 left-0 z-30 w-[220px] bg-surface/80 backdrop-blur-xl border-r border-border pt-14 transition-transform sm:static sm:z-auto sm:pt-0 sm:translate-x-0 flex flex-col shrink-0 overflow-hidden
+          fixed inset-y-0 left-0 z-30 w-[220px] bg-surface/80 backdrop-blur-2xl border-r border-white/[0.06] pt-14 transition-transform sm:static sm:z-auto sm:pt-0 sm:translate-x-0 flex flex-col shrink-0 overflow-hidden
           ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
         `}
       >
