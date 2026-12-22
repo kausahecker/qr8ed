@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Menu, LogOut } from "lucide-react";
 import Sidebar from "@/components/sidebar";
 import BottomNav from "@/components/bottom-nav";
+import NowPlayingBar from "@/components/now-playing-bar";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const { data: session, status } = useSession();
@@ -86,11 +87,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           activeTab={activeTab}
         />
 
-        <main className="flex-1 overflow-y-auto pb-36 sm:pb-0 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.03)]">
+        <main className="flex-1 overflow-y-auto pb-40 sm:pb-24 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.03)]">
           {children}
         </main>
       </div>
 
+      <NowPlayingBar />
       <BottomNav />
     </div>
   );

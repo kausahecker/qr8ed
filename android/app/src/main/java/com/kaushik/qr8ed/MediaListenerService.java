@@ -5,7 +5,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
-import android.media.session.MediaSession;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
 import android.os.Handler;
@@ -33,15 +32,25 @@ public class MediaListenerService extends NotificationListenerService {
     private long trackDuration = 0;
     private boolean scrobbleSent = false;
     private Runnable scrobbleChecker;
+    private boolean connected = false;
 
     @Override
     public void onCreate() {
         super.onCreate();
+        Log.d(TAG, "onCreate");
         handler = new Handler(Looper.getMainLooper());
         sessionManager = (MediaSessionManager) getSystemService(Context.MEDIA_SESSION_SERVICE);
+    }
+
+    @Override
+    public void onListenerConnected() {
+        super.onListenerConnected();
+        connected = true;
+        Log.d(TAG, "onListenerConnected — notification access granted, scanning sessions");
 
         ComponentName cn = new ComponentName(this, MediaListenerService.class);
         sessionsListener = controllers -> {
+            Log.d(TAG, "onActiveSessionsChanged: " + (controllers != null ? controllers.size() : 0) + " sessions");
             if (controllers != null) {
                 attachCallbacks(controllers);
             }
@@ -50,11 +59,12 @@ public class MediaListenerService extends NotificationListenerService {
         try {
             sessionManager.addOnActiveSessionsChangedListener(sessionsListener, cn);
             List<MediaController> controllers = sessionManager.getActiveSessions(cn);
+            Log.d(TAG, "Initial scan: " + (controllers != null ? controllers.size() : 0) + " active sessions");
             if (controllers != null) {
                 attachCallbacks(controllers);
             }
         } catch (SecurityException e) {
-            Log.e(TAG, "No notification listener permission", e);
+            Log.e(TAG, "SecurityException getting active sessions", e);
         }
 
         scrobbleChecker = new Runnable() {
@@ -66,6 +76,7 @@ public class MediaListenerService extends NotificationListenerService {
                     boolean fourMinutes = elapsed > 240_000;
                     if (halfPlayed || fourMinutes) {
                         scrobbleSent = true;
+                        Log.d(TAG, "Scrobble triggered (checker): " + lastTrack + " by " + lastArtist);
                         broadcastToWebView("scrobble", lastTrack, lastArtist, lastAlbum, lastPackage, trackDuration, true);
                     }
                 }
@@ -76,48 +87,65 @@ public class MediaListenerService extends NotificationListenerService {
     }
 
     @Override
+    public void onListenerDisconnected() {
+        super.onListenerDisconnected();
+        connected = false;
+        Log.d(TAG, "onListenerDisconnected");
+        cleanup();
+    }
+
+    @Override
     public void onDestroy() {
-        if (scrobbleChecker != null) {
+        Log.d(TAG, "onDestroy");
+        cleanup();
+        super.onDestroy();
+    }
+
+    private void cleanup() {
+        if (scrobbleChecker != null && handler != null) {
             handler.removeCallbacks(scrobbleChecker);
         }
-        if (sessionsListener != null) {
+        if (sessionsListener != null && sessionManager != null) {
             sessionManager.removeOnActiveSessionsChangedListener(sessionsListener);
         }
-        super.onDestroy();
     }
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
-        // Required override — not used
+        // Not used — we listen to media sessions, not notifications
     }
 
     @Override
     public void onNotificationRemoved(StatusBarNotification sbn) {
-        // Required override — not used
+        // Not used
     }
 
     private void attachCallbacks(List<MediaController> controllers) {
         for (MediaController controller : controllers) {
-            if (OWN_PACKAGE.equals(controller.getPackageName())) continue;
+            String pkg = controller.getPackageName();
+            if (OWN_PACKAGE.equals(pkg)) continue;
+            Log.d(TAG, "Attaching callback for: " + pkg);
 
             controller.registerCallback(new MediaController.Callback() {
                 @Override
                 public void onPlaybackStateChanged(PlaybackState state) {
                     if (state == null) return;
                     boolean playing = state.getState() == PlaybackState.STATE_PLAYING;
+                    Log.d(TAG, "PlaybackStateChanged [" + pkg + "]: " + (playing ? "PLAYING" : "state=" + state.getState()));
                     handleStateChange(controller, playing);
                 }
 
                 @Override
                 public void onMetadataChanged(MediaMetadata metadata) {
+                    Log.d(TAG, "MetadataChanged [" + pkg + "]");
                     handleMetadataChange(controller, metadata);
                 }
             }, handler);
 
-            // Check current state immediately
             MediaMetadata meta = controller.getMetadata();
             PlaybackState state = controller.getPlaybackState();
             if (meta != null && state != null) {
+                Log.d(TAG, "Initial state for " + pkg + ": " + state.getState());
                 handleMetadataChange(controller, meta);
                 handleStateChange(controller, state.getState() == PlaybackState.STATE_PLAYING);
             }
@@ -142,6 +170,7 @@ public class MediaListenerService extends NotificationListenerService {
         boolean isNewTrack = !track.equals(lastTrack) || !safeEquals(artist, lastArtist) || !safeEquals(pkg, lastPackage);
 
         if (isNewTrack) {
+            Log.d(TAG, "New track: " + track + " by " + artist + " [" + pkg + "] dur=" + duration + "ms");
             lastTrack = track;
             lastArtist = artist != null ? artist : "";
             lastAlbum = album;
@@ -149,6 +178,7 @@ public class MediaListenerService extends NotificationListenerService {
             trackStartTime = System.currentTimeMillis();
             trackDuration = duration;
             scrobbleSent = false;
+            lastPlaying = true;
 
             broadcastToWebView("media_detected", track, lastArtist, album, pkg, duration, true);
         }
@@ -161,6 +191,7 @@ public class MediaListenerService extends NotificationListenerService {
 
         if (playing != lastPlaying) {
             lastPlaying = playing;
+            Log.d(TAG, "State change: " + (playing ? "playing" : "paused") + " [" + pkg + "]");
 
             if (!playing && !scrobbleSent && lastTrack != null) {
                 long elapsed = System.currentTimeMillis() - trackStartTime;
@@ -168,28 +199,30 @@ public class MediaListenerService extends NotificationListenerService {
                 boolean fourMinutes = elapsed > 240_000;
                 if (halfPlayed || fourMinutes) {
                     scrobbleSent = true;
-                    broadcastToWebView("scrobble", lastTrack, lastArtist, null, pkg, trackDuration, false);
+                    Log.d(TAG, "Scrobble triggered (pause): " + lastTrack);
+                    broadcastToWebView("scrobble", lastTrack, lastArtist, lastAlbum, pkg, trackDuration, false);
                 }
             }
 
             broadcastToWebView(playing ? "media_playing" : "media_paused",
-                    lastTrack, lastArtist, null, pkg, trackDuration, playing);
+                    lastTrack, lastArtist, lastAlbum, pkg, trackDuration, playing);
         }
 
-        // Also check for scrobble while playing
         if (playing && !scrobbleSent && lastTrack != null) {
             long elapsed = System.currentTimeMillis() - trackStartTime;
             boolean halfPlayed = trackDuration > 0 && elapsed > (trackDuration / 2);
             boolean fourMinutes = elapsed > 240_000;
             if (halfPlayed || fourMinutes) {
                 scrobbleSent = true;
-                broadcastToWebView("scrobble", lastTrack, lastArtist, null, lastPackage, trackDuration, true);
+                Log.d(TAG, "Scrobble triggered (playing check): " + lastTrack);
+                broadcastToWebView("scrobble", lastTrack, lastArtist, lastAlbum, lastPackage, trackDuration, true);
             }
         }
     }
 
     private void broadcastToWebView(String type, String track, String artist,
                                      String album, String pkg, long duration, boolean playing) {
+        Log.d(TAG, "Broadcasting: type=" + type + " track=" + track + " artist=" + artist);
         Intent intent = new Intent("EXTERNAL_MEDIA_EVENT");
         intent.putExtra("type", type);
         intent.putExtra("track", track != null ? track : "");

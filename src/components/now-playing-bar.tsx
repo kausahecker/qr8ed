@@ -460,165 +460,220 @@ export default function NowPlayingSidebar() {
   const progress = stableDuration > 0 ? effectivePosition / stableDuration : 0;
   const VolumeIcon = isMuted || volume === 0 ? VolumeX : volume < 50 ? Volume1 : Volume2;
 
+  const isAndroidApp = typeof navigator !== "undefined" && /qr8ed\/android/i.test(navigator.userAgent);
+  const deviceLabel = isAndroidApp ? "This Phone" : "This PC";
+
   return (
-    <div className="relative border-t border-white/[0.06] bg-surface backdrop-blur-2xl px-3 py-2.5 player-controls">
+    <div className="fixed bottom-[52px] left-0 right-0 z-40 sm:bottom-0 sm:left-[220px]">
       {/* Queue panel */}
       <QueuePanel open={showQueue} onClose={() => setShowQueue(false)} />
 
-      {/* Track info row — click to open queue */}
-      <div
-        className="flex items-center gap-2.5 cursor-pointer rounded-md -mx-1 px-1 py-0.5 hover:bg-surface-hover/50 transition-colors"
-        onClick={() => setShowQueue(!showQueue)}
-      >
-        <div className="relative shrink-0">
-          {stableImage ? (
-            <img src={stableImage} alt="" className="h-11 w-11 rounded-md object-cover shadow-md" />
-          ) : (
-            <div className="flex h-11 w-11 items-center justify-center rounded-md bg-accent/10">
-              <Music className="h-4.5 w-4.5 text-accent" />
+      <div className="bg-surface/95 backdrop-blur-2xl border-t border-white/[0.06] shadow-2xl px-4 py-2 player-controls">
+        {/* Desktop: single-row layout */}
+        <div className="hidden sm:flex items-center gap-3">
+          {/* Track info */}
+          <div
+            className="flex items-center gap-3 min-w-0 w-[240px] shrink-0 cursor-pointer"
+            onClick={() => setShowQueue(!showQueue)}
+          >
+            <div className="relative shrink-0">
+              {stableImage ? (
+                <img src={stableImage} alt="" className="h-12 w-12 rounded-lg object-cover shadow-md" />
+              ) : (
+                <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-accent/10">
+                  <Music className="h-5 w-5 text-accent" />
+                </div>
+              )}
+              <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
+                <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-40 ${isYtCurrent ? "bg-accent" : "bg-[#1DB954]"}`} />
+                <span className={`relative inline-flex h-2 w-2 rounded-full ${isYtCurrent ? "bg-accent" : "bg-[#1DB954]"}`} />
+              </span>
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium truncate leading-tight">{current.track}</p>
+              <p className="text-xs text-muted truncate leading-tight mt-0.5">{current.artist}</p>
+              <p className="text-[9px] text-muted-foreground/50 font-mono truncate mt-0.5">
+                {current.app ?? current.device ?? ""}
+                {audioDevice ? ` · ${audioDevice}` : isDesktop ? ` · ${deviceLabel}` : ""}
+                {!isDesktop && sseState?.track ? " · via desktop" : ""}
+              </p>
+            </div>
+          </div>
+
+          {/* Center: controls + progress */}
+          <div className="flex-1 max-w-[600px] mx-auto">
+            <div className="flex items-center justify-center gap-3 mb-1">
+              {isYtCurrent && (
+                <button
+                  onClick={() => yt.toggleShuffle()}
+                  aria-label={yt.shuffle ? "Disable shuffle" : "Enable shuffle"}
+                  className={`transition-colors ${yt.shuffle ? "text-accent" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  <Shuffle className="h-3.5 w-3.5" />
+                </button>
+              )}
+              <button
+                onClick={() => isYtCurrent ? yt.skipPrev() : sendCommand("prev")}
+                aria-label="Previous track"
+                className="text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <SkipBack className="h-4 w-4" fill="currentColor" />
+              </button>
+              <button
+                onClick={() => isYtCurrent ? (effectiveIsPlaying ? yt.pause() : yt.resume()) : sendCommand("playpause")}
+                aria-label={effectiveIsPlaying ? "Pause" : "Play"}
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-foreground text-background hover:scale-105 transition-transform"
+              >
+                {effectiveIsPlaying ? (
+                  <Pause className="h-4 w-4" fill="currentColor" />
+                ) : (
+                  <Play className="h-4 w-4 ml-0.5" fill="currentColor" />
+                )}
+              </button>
+              <button
+                onClick={() => isYtCurrent ? yt.skipNext() : sendCommand("next")}
+                aria-label="Next track"
+                className="text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <SkipForward className="h-4 w-4" fill="currentColor" />
+              </button>
+              {isYtCurrent && (
+                <button
+                  onClick={() => yt.cycleRepeat()}
+                  aria-label={`Repeat: ${yt.repeatMode}`}
+                  className={`transition-colors ${yt.repeatMode !== "off" ? "text-accent" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  {yt.repeatMode === "one" ? <Repeat1 className="h-3.5 w-3.5" /> : <Repeat className="h-3.5 w-3.5" />}
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-2 group">
+              <span className="text-[10px] font-mono text-muted-foreground/60 w-8 text-right">{stableDuration > 0 ? formatTime(effectivePosition) : ""}</span>
+              <div
+                ref={seekRef}
+                role="slider"
+                aria-label="Seek"
+                aria-valuemin={0}
+                aria-valuemax={Math.round(stableDuration)}
+                aria-valuenow={Math.round(effectivePosition)}
+                className={`relative h-3 flex-1 flex items-center ${stableDuration > 0 ? "cursor-pointer" : "cursor-default"}`}
+                onMouseDown={stableDuration > 0 ? handleSeekDown : undefined}
+                onTouchStart={stableDuration > 0 ? handleSeekDown : undefined}
+              >
+                <div className="relative h-1 w-full rounded-full bg-white/[0.08]">
+                  <div
+                    className="absolute inset-y-0 left-0 rounded-full bg-foreground/70 group-hover:bg-accent transition-colors"
+                    style={{ width: `${progress * 100}%` }}
+                  />
+                </div>
+                {stableDuration > 0 && (
+                  <div
+                    className="absolute h-2.5 w-2.5 rounded-full bg-foreground shadow-md opacity-0 group-hover:opacity-100 transition-opacity -translate-x-1/2 pointer-events-none"
+                    style={{ left: `${progress * 100}%` }}
+                  />
+                )}
+              </div>
+              <span className="text-[10px] font-mono text-muted-foreground/60 w-8">{stableDuration > 0 ? formatTime(stableDuration) : ""}</span>
+            </div>
+          </div>
+
+          {/* Right: volume + queue */}
+          <div className="flex items-center gap-2 w-[200px] shrink-0 justify-end">
+            <button
+              onClick={toggleMute}
+              aria-label={isMuted ? "Unmute" : "Mute"}
+              className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
+            >
+              <VolumeIcon className="h-3.5 w-3.5" />
+            </button>
+            <div
+              ref={volRef}
+              role="slider"
+              aria-label="Volume"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={volume}
+              className="relative h-3 w-24 flex items-center cursor-pointer group/vol"
+              onMouseDown={handleVolDown}
+              onTouchStart={handleVolDown}
+            >
+              <div className="relative h-1 w-full rounded-full bg-white/[0.08]">
+                <div
+                  className="absolute inset-y-0 left-0 rounded-full bg-foreground/50 group-hover/vol:bg-accent transition-colors"
+                  style={{ width: `${volume}%` }}
+                />
+              </div>
+              <div
+                className="absolute h-2 w-2 rounded-full bg-foreground shadow-md opacity-0 group-hover/vol:opacity-100 transition-opacity -translate-x-1/2 pointer-events-none"
+                style={{ left: `${volume}%` }}
+              />
+            </div>
+            <button
+              onClick={() => setShowQueue(!showQueue)}
+              aria-label={showQueue ? "Close queue" : "Open queue"}
+              className={`flex items-center gap-1 text-xs font-medium transition-colors ml-2 ${showQueue ? "text-accent" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              <ListMusic className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile: compact layout (hidden on desktop since BottomNav handles mobile) */}
+        <div className="sm:hidden">
+          <div className="flex items-center gap-2.5">
+            <div
+              className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer"
+              onClick={() => setShowQueue(!showQueue)}
+            >
+              <div className="relative shrink-0">
+                {stableImage ? (
+                  <img src={stableImage} alt="" className="h-10 w-10 rounded-lg object-cover shadow-md" />
+                ) : (
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/10">
+                    <Music className="h-4 w-4 text-accent" />
+                  </div>
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-medium truncate leading-tight">{current.track}</p>
+                <p className="text-[11px] text-muted truncate leading-tight mt-0.5">{current.artist}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                onClick={() => isYtCurrent ? yt.skipPrev() : sendCommand("prev")}
+                aria-label="Previous track"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground active:bg-white/10"
+              >
+                <SkipBack className="h-4 w-4" fill="currentColor" />
+              </button>
+              <button
+                onClick={() => isYtCurrent ? (effectiveIsPlaying ? yt.pause() : yt.resume()) : sendCommand("playpause")}
+                aria-label={effectiveIsPlaying ? "Pause" : "Play"}
+                className="flex h-9 w-9 items-center justify-center rounded-full active:bg-white/10"
+              >
+                {effectiveIsPlaying ? (
+                  <Pause className="h-5 w-5 text-foreground" fill="currentColor" />
+                ) : (
+                  <Play className="h-5 w-5 text-foreground ml-0.5" fill="currentColor" />
+                )}
+              </button>
+              <button
+                onClick={() => isYtCurrent ? yt.skipNext() : sendCommand("next")}
+                aria-label="Next track"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground active:bg-white/10"
+              >
+                <SkipForward className="h-4 w-4" fill="currentColor" />
+              </button>
+            </div>
+          </div>
+          {/* Thin progress bar at bottom */}
+          {stableDuration > 0 && (
+            <div className="mt-1 h-[2px] rounded-full bg-white/[0.06] overflow-hidden">
+              <div className="h-full bg-accent transition-[width] duration-1000 ease-linear" style={{ width: `${progress * 100}%` }} />
             </div>
           )}
-          <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
-            <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-40 ${isYtCurrent ? "bg-[#FF0000]" : "bg-[#1DB954]"}`} />
-            <span className={`relative inline-flex h-2 w-2 rounded-full ${isYtCurrent ? "bg-[#FF0000]" : "bg-[#1DB954]"}`} />
-          </span>
         </div>
-
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium truncate leading-tight">{current.track}</p>
-          <p className="text-[10px] text-muted truncate leading-tight mt-0.5">{current.artist}</p>
-        </div>
-      </div>
-
-      {/* Progress bar */}
-      <div className="mt-2 group">
-        <div
-          ref={seekRef}
-          role="slider"
-          aria-label="Seek"
-          aria-valuemin={0}
-          aria-valuemax={Math.round(stableDuration)}
-          aria-valuenow={Math.round(effectivePosition)}
-          className={`relative h-3 w-full flex items-center ${stableDuration > 0 ? "cursor-pointer" : "cursor-default"}`}
-          onMouseDown={stableDuration > 0 ? handleSeekDown : undefined}
-          onTouchStart={stableDuration > 0 ? handleSeekDown : undefined}
-        >
-          <div className="relative h-1 w-full rounded-full bg-white/[0.08]">
-            <div
-              className="absolute inset-y-0 left-0 rounded-full bg-foreground/70 group-hover:bg-accent transition-colors"
-              style={{ width: `${progress * 100}%` }}
-            />
-          </div>
-          {stableDuration > 0 && (
-            <div
-              className="absolute h-2.5 w-2.5 rounded-full bg-foreground shadow-md opacity-0 group-hover:opacity-100 transition-opacity -translate-x-1/2 pointer-events-none"
-              style={{ left: `${progress * 100}%` }}
-            />
-          )}
-        </div>
-        {stableDuration > 0 && (
-          <div className="flex justify-between mt-0.5">
-            <span className="text-[9px] font-mono text-muted-foreground/60">{formatTime(effectivePosition)}</span>
-            <span className="text-[9px] font-mono text-muted-foreground/60">{formatTime(stableDuration)}</span>
-          </div>
-        )}
-      </div>
-
-      {/* Controls */}
-      <div className="flex items-center justify-center gap-2.5 mt-1 py-0.5">
-        {isYtCurrent && (
-          <button
-            onClick={() => yt.toggleShuffle()}
-            aria-label={yt.shuffle ? "Disable shuffle" : "Enable shuffle"}
-            className={`transition-colors ${yt.shuffle ? "text-accent" : "text-muted-foreground hover:text-foreground"}`}
-          >
-            <Shuffle className="h-3.5 w-3.5" />
-          </button>
-        )}
-        <button
-          onClick={() => isYtCurrent ? yt.skipPrev() : sendCommand("prev")}
-          aria-label="Previous track"
-          className="text-muted-foreground hover:text-foreground transition-colors"
-        >
-          <SkipBack className="h-3.5 w-3.5" fill="currentColor" />
-        </button>
-        <button
-          onClick={() => isYtCurrent ? (effectiveIsPlaying ? yt.pause() : yt.resume()) : sendCommand("playpause")}
-          aria-label={effectiveIsPlaying ? "Pause" : "Play"}
-          className="flex h-7 w-7 items-center justify-center rounded-full bg-foreground text-background hover:scale-105 transition-transform"
-        >
-          {effectiveIsPlaying ? (
-            <Pause className="h-3.5 w-3.5" fill="currentColor" />
-          ) : (
-            <Play className="h-3.5 w-3.5 ml-0.5" fill="currentColor" />
-          )}
-        </button>
-        <button
-          onClick={() => isYtCurrent ? yt.skipNext() : sendCommand("next")}
-          aria-label="Next track"
-          className="text-muted-foreground hover:text-foreground transition-colors"
-        >
-          <SkipForward className="h-3.5 w-3.5" fill="currentColor" />
-        </button>
-        {isYtCurrent && (
-          <button
-            onClick={() => yt.cycleRepeat()}
-            aria-label={`Repeat: ${yt.repeatMode}`}
-            className={`transition-colors ${yt.repeatMode !== "off" ? "text-accent" : "text-muted-foreground hover:text-foreground"}`}
-          >
-            {yt.repeatMode === "one" ? <Repeat1 className="h-3.5 w-3.5" /> : <Repeat className="h-3.5 w-3.5" />}
-          </button>
-        )}
-      </div>
-
-      {/* Volume */}
-      <div className="flex items-center gap-1.5 mt-1.5 px-1 group/vol">
-        <button
-          onClick={toggleMute}
-          aria-label={isMuted ? "Unmute" : "Mute"}
-          className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
-        >
-          <VolumeIcon className="h-3 w-3" />
-        </button>
-        <div
-          ref={volRef}
-          role="slider"
-          aria-label="Volume"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={volume}
-          className="relative h-3 flex-1 flex items-center cursor-pointer"
-          onMouseDown={handleVolDown}
-          onTouchStart={handleVolDown}
-        >
-          <div className="relative h-1 w-full rounded-full bg-white/[0.08]">
-            <div
-              className="absolute inset-y-0 left-0 rounded-full bg-foreground/50 group-hover/vol:bg-accent transition-colors"
-              style={{ width: `${volume}%` }}
-            />
-          </div>
-          <div
-            className="absolute h-2 w-2 rounded-full bg-foreground shadow-md opacity-0 group-hover/vol:opacity-100 transition-opacity -translate-x-1/2 pointer-events-none"
-            style={{ left: `${volume}%` }}
-          />
-        </div>
-      </div>
-
-      {/* Queue toggle + Source */}
-      <div className="flex items-center justify-between mt-1.5 px-1">
-        <p className="text-[9px] text-muted-foreground/50 font-mono truncate flex-1">
-          {current.app ?? current.device ?? ""}
-          {audioDevice ? ` · ${audioDevice}` : isDesktop ? ` · ${typeof navigator !== "undefined" && /android/i.test(navigator.userAgent) ? "This Phone" : "This PC"}` : ""}
-          {!isDesktop && sseState?.track ? " · via desktop" : ""}
-        </p>
-        <button
-          onClick={() => setShowQueue(!showQueue)}
-          aria-label={showQueue ? "Close queue" : "Open queue"}
-          className={`flex items-center gap-1 text-[9px] font-medium transition-colors ${showQueue ? "text-accent" : "text-muted-foreground hover:text-foreground"}`}
-        >
-          <ListMusic className="h-3 w-3" />
-          {yt.queue.length > 0 ? `Queue (${yt.queue.length - (yt.queueIndex + 1)} next)` : "Queue"}
-        </button>
       </div>
     </div>
   );
