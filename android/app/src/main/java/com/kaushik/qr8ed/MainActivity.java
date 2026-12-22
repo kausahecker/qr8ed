@@ -1,11 +1,14 @@
 package com.kaushik.qr8ed;
 
+import android.app.AlertDialog;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -125,6 +128,23 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         // Don't stop service on resume — let it keep running for notification controls
+        checkNotificationListenerPermission();
+    }
+
+    private void checkNotificationListenerPermission() {
+        String flat = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+        ComponentName cn = new ComponentName(this, MediaListenerService.class);
+        boolean enabled = flat != null && flat.contains(cn.flattenToString());
+        if (!enabled) {
+            new AlertDialog.Builder(this)
+                .setTitle("Enable Music Scrobbling")
+                .setMessage("To scrobble songs from Spotify and other music apps, qr8ed needs notification access. Tap OK to open settings and enable it.")
+                .setPositiveButton("OK", (d, w) -> {
+                    startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+                })
+                .setNegativeButton("Not now", null)
+                .show();
+        }
     }
 
     @Override
