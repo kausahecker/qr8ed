@@ -83,6 +83,7 @@ public class MainActivity extends BridgeActivity {
                 String album = intent.getStringExtra("album");
                 String pkg = intent.getStringExtra("package");
                 long duration = intent.getLongExtra("duration", 0);
+                long position = intent.getLongExtra("position", 0);
                 boolean playing = intent.getBooleanExtra("playing", false);
                 Log.d("MediaListener", "Receiver got: type=" + type + " track=" + track);
                 if (type == null || track == null) return;
@@ -99,6 +100,7 @@ public class MainActivity extends BridgeActivity {
                     "album:'" + safeAlbum + "'," +
                     "pkg:'" + safePkg + "'," +
                     "duration:" + duration + "," +
+                    "position:" + position + "," +
                     "playing:" + playing +
                     "})";
 

@@ -226,7 +226,9 @@ public class MediaListenerService extends NotificationListenerService {
 
     private void broadcastToWebView(String type, String track, String artist,
                                      String album, String pkg, long duration, boolean playing) {
-        Log.d(TAG, "Broadcasting: type=" + type + " track=" + track + " artist=" + artist);
+        long elapsed = (trackStartTime > 0) ? (System.currentTimeMillis() - trackStartTime) : 0;
+        long positionMs = Math.min(elapsed, duration > 0 ? duration : Long.MAX_VALUE);
+        Log.d(TAG, "Broadcasting: type=" + type + " track=" + track + " artist=" + artist + " pos=" + positionMs + "ms");
         Intent intent = new Intent("EXTERNAL_MEDIA_EVENT");
         intent.putExtra("type", type);
         intent.putExtra("track", track != null ? track : "");
@@ -234,6 +236,7 @@ public class MediaListenerService extends NotificationListenerService {
         if (album != null) intent.putExtra("album", album);
         intent.putExtra("package", pkg != null ? pkg : "");
         intent.putExtra("duration", duration);
+        intent.putExtra("position", positionMs);
         intent.putExtra("playing", playing);
         intent.setPackage(getPackageName());
         sendBroadcast(intent);

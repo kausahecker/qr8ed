@@ -811,7 +811,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
       return null;
     };
 
-    const handler = async (event: { type: string; track: string; artist: string; album?: string; pkg: string; duration: number; playing: boolean }) => {
+    const handler = async (event: { type: string; track: string; artist: string; album?: string; pkg: string; duration: number; position?: number; playing: boolean }) => {
       if (!event.track || !event.artist) return;
       const appName = friendlyAppName(event.pkg);
       if (event.type === "scrobble") {
@@ -831,6 +831,8 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
       }
       if (event.type === "media_detected" || event.type === "media_playing") {
         const image = await fetchArt(event.track, event.artist);
+        const posSeconds = event.position ? event.position / 1000 : 0;
+        const durSeconds = event.duration > 0 ? event.duration / 1000 : 0;
         fetch("/api/media-status", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -840,8 +842,8 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
             album: event.album || null,
             image,
             playbackStatus: "playing",
-            position: 0,
-            duration: event.duration > 0 ? event.duration / 1000 : 0,
+            position: posSeconds,
+            duration: durSeconds,
             app: appName,
           }),
         }).catch(() => {});
