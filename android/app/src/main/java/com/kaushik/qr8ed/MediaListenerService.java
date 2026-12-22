@@ -70,15 +70,19 @@ public class MediaListenerService extends NotificationListenerService {
         scrobbleChecker = new Runnable() {
             @Override
             public void run() {
-                if (lastPlaying && !scrobbleSent && lastTrack != null) {
-                    long elapsed = System.currentTimeMillis() - trackStartTime;
-                    boolean halfPlayed = trackDuration > 0 && elapsed > (trackDuration / 2);
-                    boolean fourMinutes = elapsed > 240_000;
-                    if (halfPlayed || fourMinutes) {
-                        scrobbleSent = true;
-                        Log.d(TAG, "Scrobble triggered (checker): " + lastTrack + " by " + lastArtist);
-                        broadcastToWebView("scrobble", lastTrack, lastArtist, lastAlbum, lastPackage, trackDuration, true);
+                if (lastPlaying && lastTrack != null) {
+                    if (!scrobbleSent) {
+                        long elapsed = System.currentTimeMillis() - trackStartTime;
+                        boolean halfPlayed = trackDuration > 0 && elapsed > (trackDuration / 2);
+                        boolean fourMinutes = elapsed > 240_000;
+                        if (halfPlayed || fourMinutes) {
+                            scrobbleSent = true;
+                            Log.d(TAG, "Scrobble triggered (checker): " + lastTrack + " by " + lastArtist);
+                            broadcastToWebView("scrobble", lastTrack, lastArtist, lastAlbum, lastPackage, trackDuration, true);
+                        }
                     }
+                    // Re-broadcast current state every tick so WebView stays in sync
+                    broadcastToWebView("media_playing", lastTrack, lastArtist, lastAlbum, lastPackage, trackDuration, true);
                 }
                 handler.postDelayed(this, 5000);
             }

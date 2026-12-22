@@ -222,6 +222,7 @@ export default function NowPlayingSidebar() {
   }, [isPlaying, duration]);
 
   const sendCommand = useCallback(async (action: string, value?: number) => {
+    const nativeBridge = (window as any).QR8EDNative;
     if (window.deviceConnector?.mediaControl) {
       if (action === "volume" && window.deviceConnector.mediaVolume) {
         await window.deviceConnector.mediaVolume(value ?? 0);
@@ -244,6 +245,9 @@ export default function NowPlayingSidebar() {
           }
         });
       }, 300);
+    } else if (nativeBridge?.externalMediaControl) {
+      nativeBridge.externalMediaControl(action);
+      if (action === "playpause") setIsPlaying((p) => !p);
     } else {
       await fetch("/api/media-control", {
         method: "POST",

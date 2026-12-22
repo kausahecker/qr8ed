@@ -795,7 +795,23 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
       };
       return map[pkg] ?? pkg.split(".").pop() ?? pkg;
     };
-    const handler = (event: { type: string; track: string; artist: string; album?: string; pkg: string; duration: number; playing: boolean }) => {
+    let cachedArt: { key: string; url: string | null } = { key: "", url: null };
+    const fetchArt = async (track: string, artist: string) => {
+      const key = `${track}|${artist}`;
+      if (cachedArt.key === key) return cachedArt.url;
+      try {
+        const r = await fetch(`/api/album-art?track=${encodeURIComponent(track)}&artist=${encodeURIComponent(artist)}`);
+        if (r.ok) {
+          const d = await r.json();
+          cachedArt = { key, url: d.image ?? null };
+          return cachedArt.url;
+        }
+      } catch {}
+      cachedArt = { key, url: null };
+      return null;
+    };
+
+    const handler = async (event: { type: string; track: string; artist: string; album?: string; pkg: string; duration: number; playing: boolean }) => {
       if (!event.track || !event.artist) return;
       const appName = friendlyAppName(event.pkg);
       if (event.type === "scrobble") {
@@ -814,6 +830,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
         }).catch(() => {});
       }
       if (event.type === "media_detected" || event.type === "media_playing") {
+        const image = await fetchArt(event.track, event.artist);
         fetch("/api/media-status", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -821,6 +838,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
             track: event.track,
             artist: event.artist,
             album: event.album || null,
+            image,
             playbackStatus: "playing",
             position: 0,
             duration: event.duration > 0 ? event.duration / 1000 : 0,
@@ -829,6 +847,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
         }).catch(() => {});
       }
       if (event.type === "media_paused") {
+        const image = cachedArt.key === `${event.track}|${event.artist}` ? cachedArt.url : null;
         fetch("/api/media-status", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -836,6 +855,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
             track: event.track,
             artist: event.artist,
             album: event.album || null,
+            image,
             playbackStatus: "paused",
             app: appName,
           }),

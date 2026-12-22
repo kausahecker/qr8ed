@@ -9,9 +9,16 @@ import android.content.IntentFilter;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.media.session.MediaController;
+import android.media.session.MediaSessionManager;
+import android.media.session.PlaybackState;
+import android.service.notification.NotificationListenerService;
+import android.util.Log;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+
+import java.util.List;
 
 import com.getcapacitor.BridgeActivity;
 
@@ -77,6 +84,7 @@ public class MainActivity extends BridgeActivity {
                 String pkg = intent.getStringExtra("package");
                 long duration = intent.getLongExtra("duration", 0);
                 boolean playing = intent.getBooleanExtra("playing", false);
+                Log.d("MediaListener", "Receiver got: type=" + type + " track=" + track);
                 if (type == null || track == null) return;
 
                 String safeTrack = escapeJs(track);
@@ -104,7 +112,7 @@ public class MainActivity extends BridgeActivity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(externalMediaReceiver,
                 new IntentFilter("EXTERNAL_MEDIA_EVENT"),
-                Context.RECEIVER_NOT_EXPORTED);
+                Context.RECEIVER_EXPORTED);
         } else {
             registerReceiver(externalMediaReceiver,
                 new IntentFilter("EXTERNAL_MEDIA_EVENT"));
@@ -127,15 +135,68 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
-        // Don't stop service on resume — let it keep running for notification controls
         checkNotificationListenerPermission();
+        // Push current external media state to WebView immediately
+        pushCurrentMediaToWebView();
+    }
+
+    private void pushCurrentMediaToWebView() {
+        try {
+            MediaSessionManager mgr = (MediaSessionManager) getSystemService(Context.MEDIA_SESSION_SERVICE);
+            ComponentName cn = new ComponentName(this, MediaListenerService.class);
+            List<MediaController> controllers = mgr.getActiveSessions(cn);
+            if (controllers == null) return;
+            for (MediaController c : controllers) {
+                if (getPackageName().equals(c.getPackageName())) continue;
+                android.media.MediaMetadata meta = c.getMetadata();
+                PlaybackState state = c.getPlaybackState();
+                if (meta == null || state == null) continue;
+                String track = meta.getString(android.media.MediaMetadata.METADATA_KEY_TITLE);
+                String artist = meta.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST);
+                if (artist == null) artist = meta.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM_ARTIST);
+                String album = meta.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM);
+                long duration = meta.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION);
+                boolean playing = state.getState() == PlaybackState.STATE_PLAYING;
+                if (track == null || track.isEmpty()) continue;
+
+                String safeTrack = escapeJs(track);
+                String safeArtist = escapeJs(artist != null ? artist : "");
+                String safeAlbum = escapeJs(album != null ? album : "");
+                String safePkg = escapeJs(c.getPackageName());
+                String type = playing ? "media_playing" : "media_paused";
+
+                String js = "window.__qr8edExternalMedia && window.__qr8edExternalMedia({" +
+                    "type:'" + type + "'," +
+                    "track:'" + safeTrack + "'," +
+                    "artist:'" + safeArtist + "'," +
+                    "album:'" + safeAlbum + "'," +
+                    "pkg:'" + safePkg + "'," +
+                    "duration:" + duration + "," +
+                    "playing:" + playing +
+                    "})";
+                runOnUiThread(() -> {
+                    WebView wv = getBridge().getWebView();
+                    wv.evaluateJavascript(js, null);
+                });
+                break; // Only push the first external session
+            }
+        } catch (SecurityException e) {
+            Log.d("MediaListener", "No permission to read media sessions on resume");
+        }
     }
 
     private void checkNotificationListenerPermission() {
         String flat = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
         ComponentName cn = new ComponentName(this, MediaListenerService.class);
         boolean enabled = flat != null && flat.contains(cn.flattenToString());
-        if (!enabled && !getSharedPreferences("qr8ed", MODE_PRIVATE).getBoolean("notif_dismissed", false)) {
+        if (enabled) {
+            // Permission granted — ensure the service is bound
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                NotificationListenerService.requestRebind(cn);
+            }
+            return;
+        }
+        if (!getSharedPreferences("qr8ed", MODE_PRIVATE).getBoolean("notif_dismissed", false)) {
             new AlertDialog.Builder(this)
                 .setTitle("Enable Music Detection")
                 .setMessage("Allow qr8ed to detect songs playing in Spotify and other apps?")
@@ -226,7 +287,42 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    private MediaController findExternalController() {
+        try {
+            MediaSessionManager mgr = (MediaSessionManager) getSystemService(Context.MEDIA_SESSION_SERVICE);
+            ComponentName cn = new ComponentName(this, MediaListenerService.class);
+            List<MediaController> controllers = mgr.getActiveSessions(cn);
+            if (controllers != null) {
+                for (MediaController c : controllers) {
+                    if (!getPackageName().equals(c.getPackageName())) return c;
+                }
+            }
+        } catch (SecurityException e) {
+            Log.e("MediaListener", "No permission for media sessions", e);
+        }
+        return null;
+    }
+
     public class PlaybackBridge {
+        @JavascriptInterface
+        public void externalMediaControl(String action) {
+            MediaController controller = findExternalController();
+            if (controller == null) return;
+            MediaController.TransportControls tc = controller.getTransportControls();
+            switch (action) {
+                case "playpause":
+                    PlaybackState state = controller.getPlaybackState();
+                    if (state != null && state.getState() == PlaybackState.STATE_PLAYING) {
+                        tc.pause();
+                    } else {
+                        tc.play();
+                    }
+                    break;
+                case "next": tc.skipToNext(); break;
+                case "prev": tc.skipToPrevious(); break;
+            }
+        }
+
         @JavascriptInterface
         public void setPlaying(boolean playing) {
             isPlaying = playing;
