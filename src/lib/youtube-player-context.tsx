@@ -779,6 +779,30 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
     return () => { delete (window as any).__qr8edMediaCommand; };
   }, [resume, pause, skipNext, skipPrev, stop, seek]);
 
+  // Android external media scrobbler (Spotify, etc.)
+  useEffect(() => {
+    if (!isAndroidApp) return;
+    const handler = (event: { type: string; track: string; artist: string; album?: string; pkg: string; duration: number; playing: boolean }) => {
+      if (event.type === "scrobble" && event.track && event.artist) {
+        fetch("/api/scrobble", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            track: event.track,
+            artist: event.artist,
+            album: event.album || null,
+            source: "android-media-listener",
+            app: event.pkg,
+          }),
+        }).then((r) => {
+          if (r.ok) window.dispatchEvent(new Event("qr8ed:scrobbled"));
+        }).catch(() => {});
+      }
+    };
+    (window as any).__qr8edExternalMedia = handler;
+    return () => { delete (window as any).__qr8edExternalMedia; };
+  }, []);
+
   return (
     <YouTubePlayerContext.Provider value={{ ...state, play, pause, resume, stop, seek, changeVideo, playQueue, skipNext, skipPrev, addToQueue, addToQueueNext, removeFromQueue, clearQueue, moveInQueue, toggleShuffle, cycleRepeat }}>
       {children}

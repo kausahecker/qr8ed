@@ -17,6 +17,7 @@ public class MainActivity extends BridgeActivity {
     private boolean isPlaying = false;
     private boolean serviceRunning = false;
     private BroadcastReceiver mediaCommandReceiver;
+    private BroadcastReceiver externalMediaReceiver;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -61,6 +62,55 @@ public class MainActivity extends BridgeActivity {
             registerReceiver(mediaCommandReceiver,
                 new IntentFilter("MEDIA_COMMAND"));
         }
+
+        // Listen for external media events from MediaListenerService
+        externalMediaReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                String type = intent.getStringExtra("type");
+                String track = intent.getStringExtra("track");
+                String artist = intent.getStringExtra("artist");
+                String album = intent.getStringExtra("album");
+                String pkg = intent.getStringExtra("package");
+                long duration = intent.getLongExtra("duration", 0);
+                boolean playing = intent.getBooleanExtra("playing", false);
+                if (type == null || track == null) return;
+
+                String safeTrack = escapeJs(track);
+                String safeArtist = escapeJs(artist != null ? artist : "");
+                String safeAlbum = escapeJs(album != null ? album : "");
+                String safePkg = escapeJs(pkg != null ? pkg : "");
+
+                String js = "window.__qr8edExternalMedia && window.__qr8edExternalMedia({" +
+                    "type:'" + type + "'," +
+                    "track:'" + safeTrack + "'," +
+                    "artist:'" + safeArtist + "'," +
+                    "album:'" + safeAlbum + "'," +
+                    "pkg:'" + safePkg + "'," +
+                    "duration:" + duration + "," +
+                    "playing:" + playing +
+                    "})";
+
+                runOnUiThread(() -> {
+                    WebView wv = getBridge().getWebView();
+                    wv.evaluateJavascript(js, null);
+                });
+            }
+        };
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(externalMediaReceiver,
+                new IntentFilter("EXTERNAL_MEDIA_EVENT"),
+                Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(externalMediaReceiver,
+                new IntentFilter("EXTERNAL_MEDIA_EVENT"));
+        }
+    }
+
+    private String escapeJs(String s) {
+        if (s == null) return "";
+        return s.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n").replace("\r", "");
     }
 
     @Override
@@ -81,6 +131,9 @@ public class MainActivity extends BridgeActivity {
     public void onDestroy() {
         if (mediaCommandReceiver != null) {
             unregisterReceiver(mediaCommandReceiver);
+        }
+        if (externalMediaReceiver != null) {
+            unregisterReceiver(externalMediaReceiver);
         }
         stopAudioService();
         super.onDestroy();
