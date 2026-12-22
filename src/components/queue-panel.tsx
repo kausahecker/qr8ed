@@ -13,6 +13,10 @@ type SearchResults = { tracks: SearchTrack[]; albums: SearchAlbum[]; playlists: 
 async function resolveYouTube(track: string, artist: string): Promise<string | null> {
   try {
     const res = await fetch(`/api/music/youtube?track=${encodeURIComponent(track)}&artist=${encodeURIComponent(artist)}`);
+    if (res.status === 503) {
+      toast.error("YouTube API quota exhausted — try again later");
+      return null;
+    }
     const data = await res.json();
     return data.videoId ?? null;
   } catch { return null; }
@@ -344,7 +348,14 @@ function QueueTab({ yt }: { yt: ReturnType<typeof useYouTubePlayer> }) {
               setDragIdx(null);
               setDropTarget(null);
             } : undefined}
-            className={`relative flex items-center gap-2 px-3 py-1.5 group/qi ${isCurrent ? "bg-accent/10" : isPast ? "opacity-50" : "hover:bg-surface-hover"} ${dragIdx === i ? "opacity-40" : ""} transition-colors`}
+            onClick={() => {
+              if (isCurrent) {
+                yt.playing ? yt.pause() : yt.resume();
+              } else {
+                yt.playQueue(yt.queue, i);
+              }
+            }}
+            className={`relative flex items-center gap-2 px-3 py-1.5 group/qi cursor-pointer ${isCurrent ? "bg-accent/10" : isPast ? "opacity-50" : "hover:bg-surface-hover"} ${dragIdx === i ? "opacity-40" : ""} transition-colors`}
           >
             {dropTarget === i && dragIdx !== null && dragIdx !== i && (
               <div className="absolute inset-x-3 top-0 h-0.5 bg-accent rounded-full" />

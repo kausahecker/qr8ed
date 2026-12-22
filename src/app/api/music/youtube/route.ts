@@ -1,6 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { searchYouTubeVideo } from "@/lib/music-services";
+import { searchYouTubeVideo, type YouTubeSearchResult } from "@/lib/music-services";
+
+const QUOTA_RESPONSE = { error: "YouTube API quota exhausted. Try again later.", quotaExhausted: true };
+
+function respondWithSearchResult(result: YouTubeSearchResult) {
+  if (result && "error" in result) {
+    return NextResponse.json(QUOTA_RESPONSE, { status: 503 });
+  }
+  return NextResponse.json({ videoId: result?.videoId ?? null });
+}
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -22,8 +31,7 @@ export async function GET(request: Request) {
 
     if (!track) {
       if (trackName && artistName) {
-        const videoId = await searchYouTubeVideo(trackName, artistName);
-        return NextResponse.json({ videoId: videoId ?? null });
+        return respondWithSearchResult(await searchYouTubeVideo(trackName, artistName));
       }
       return NextResponse.json({ error: "Track not found" }, { status: 404 });
     }
@@ -32,27 +40,26 @@ export async function GET(request: Request) {
       return NextResponse.json({ videoId: track.youtubeVideoId });
     }
 
-    const videoId = await searchYouTubeVideo(
+    const result = await searchYouTubeVideo(
       track.name,
       track.artist.name,
       track.durationMs
     );
 
-    if (!videoId) {
-      return NextResponse.json({ videoId: null });
+    if (!result || "error" in result) {
+      return respondWithSearchResult(result);
     }
 
     await prisma.track.update({
       where: { id: track.id },
-      data: { youtubeVideoId: videoId },
+      data: { youtubeVideoId: result.videoId },
     }).catch(() => {});
 
-    return NextResponse.json({ videoId });
+    return NextResponse.json({ videoId: result.videoId });
   }
 
   if (trackName && artistName) {
-    const videoId = await searchYouTubeVideo(trackName, artistName);
-    return NextResponse.json({ videoId: videoId ?? null });
+    return respondWithSearchResult(await searchYouTubeVideo(trackName, artistName));
   }
 
   return NextResponse.json({ error: "trackId or track+artist required" }, { status: 400 });

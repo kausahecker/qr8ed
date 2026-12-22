@@ -212,14 +212,17 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
           queueIndexRef.current = data.queueIndex ?? -1;
           shuffleRef.current = data.shuffle ?? false;
           repeatModeRef.current = data.repeatMode ?? "off";
+          const restoredTrack = data.track ?? (data.queueIndex >= 0 && data.queueIndex < data.queue.length ? data.queue[data.queueIndex].track : null);
+          const restoredVideoId = data.queueIndex >= 0 && data.queueIndex < data.queue.length ? data.queue[data.queueIndex].videoId : null;
           setState(prev => ({
             ...prev,
             queue: data.queue,
             queueIndex: data.queueIndex ?? -1,
             shuffle: data.shuffle ?? false,
             repeatMode: data.repeatMode ?? "off",
-            track: data.track ?? null,
-            active: false,
+            track: restoredTrack,
+            videoId: restoredVideoId,
+            active: !!restoredTrack,
             playing: false,
           }));
         }
@@ -531,8 +534,12 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
   }, []);
 
   const resume = useCallback(() => {
-    try { playerRef.current?.playVideo(); } catch {}
-  }, []);
+    if (playerRef.current) {
+      try { playerRef.current.playVideo(); } catch {}
+    } else if (stateRef.current.videoId && stateRef.current.track) {
+      createPlayer(stateRef.current.videoId, stateRef.current.track);
+    }
+  }, [createPlayer]);
 
   const seek = useCallback((seconds: number) => {
     try { playerRef.current?.seekTo(seconds, true); } catch {}

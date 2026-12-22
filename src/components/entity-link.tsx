@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, type ReactNode, type MouseEvent } from "react";
+import { useCallback, useState, type ReactNode, type MouseEvent } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 
 type EntityLinkProps = {
   track?: string;
@@ -15,10 +16,13 @@ type EntityLinkProps = {
 
 export default function EntityLink({ track, artist, album, spotifyId, type, className, children }: EntityLinkProps) {
   const router = useRouter();
+  const [loading, setLoading] = useState(false);
 
   const handleClick = useCallback(
     (e: MouseEvent) => {
       e.preventDefault();
+      if (loading) return;
+      setLoading(true);
       const params = new URLSearchParams();
       if (track) params.set("track", track);
       if (artist) params.set("artist", artist);
@@ -27,15 +31,23 @@ export default function EntityLink({ track, artist, album, spotifyId, type, clas
       params.set("type", type);
 
       fetch(`/api/music/resolve?${params}`)
-        .then((r) => r.json())
+        .then((r) => {
+          if (!r.ok) throw new Error(`${r.status}`);
+          return r.json();
+        })
         .then((d) => {
           if (d.slug && d.type) {
             router.push(`/${d.type}/${d.slug}`);
+          } else {
+            toast.error("Couldn't find that page");
           }
         })
-        .catch(() => {});
+        .catch(() => {
+          toast.error("Failed to load — try again");
+        })
+        .finally(() => setLoading(false));
     },
-    [track, artist, album, spotifyId, type, router]
+    [track, artist, album, spotifyId, type, router, loading]
   );
 
   return (

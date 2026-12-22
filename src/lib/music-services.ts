@@ -1381,21 +1381,22 @@ function getNextYouTubeKey(): string | null {
   return key;
 }
 
+export type YouTubeSearchResult = { videoId: string } | { error: "quota_exhausted" } | null;
+
 export async function searchYouTubeVideo(
   trackName: string,
   artistName: string,
   _durationMs?: number | null
-): Promise<string | null> {
-  if (YOUTUBE_API_KEYS.length === 0) return null;
+): Promise<YouTubeSearchResult> {
+  if (YOUTUBE_API_KEYS.length === 0) return { error: "quota_exhausted" };
 
   const query = `${artistName} ${trackName}`;
 
-  // Try each key until one works (skip quota-exhausted keys)
   for (let attempt = 0; attempt < YOUTUBE_API_KEYS.length; attempt++) {
     const apiKey = getNextYouTubeKey()!;
     const results = await youtubeSearch(apiKey, query);
-    if (results === null) continue; // quota hit, try next key
-    if (results.length === 0) return null; // worked but no results
+    if (results === null) continue;
+    if (results.length === 0) return null;
 
     const LYRICS_CHANNELS = /lyric|letra|camp|karaoke/i;
     const OFFICIAL_CHANNELS = /official|vevo|- topic$/i;
@@ -1411,11 +1412,11 @@ export async function searchYouTubeVideo(
     });
     scored.sort((a, b) => b.score - a.score);
 
-    return scored[0].videoId;
+    return { videoId: scored[0].videoId };
   }
 
   console.error("[YouTube Search] All API keys exhausted");
-  return null;
+  return { error: "quota_exhausted" };
 }
 
 type YTResult = { videoId: string; title: string; channelTitle: string };

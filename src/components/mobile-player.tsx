@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { Music, Play, Pause, SkipBack, SkipForward, Shuffle, Repeat, Repeat1, ChevronDown, ListMusic } from "lucide-react";
 import { useYouTubePlayer } from "@/lib/youtube-player-context";
+import QueuePanel from "@/components/queue-panel";
 
 function formatTime(s: number) {
   const m = Math.floor(s / 60);
@@ -22,6 +23,7 @@ export default function MobilePlayer({ open, onClose }: { open: boolean; onClose
   const swipeStartY = useRef(0);
   const [swipeOffset, setSwipeOffset] = useState(0);
   const isSwiping = useRef(false);
+  const [showQueue, setShowQueue] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -158,6 +160,7 @@ export default function MobilePlayer({ open, onClose }: { open: boolean; onClose
           </button>
           <p className="text-xs font-medium text-muted uppercase tracking-widest">Now Playing</p>
           <button
+            onClick={() => setShowQueue(!showQueue)}
             aria-label="Queue"
             className="relative flex h-11 w-11 items-center justify-center rounded-full -mr-2 active:bg-white/10 transition-colors"
           >
@@ -169,6 +172,8 @@ export default function MobilePlayer({ open, onClose }: { open: boolean; onClose
             )}
           </button>
         </div>
+
+        <QueuePanel open={showQueue} onClose={() => setShowQueue(false)} />
 
         <div className="flex-1 flex items-center justify-center px-10 py-4 min-h-0">
           {track?.image ? (

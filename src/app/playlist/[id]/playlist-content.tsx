@@ -75,6 +75,10 @@ function primaryArtist(name: string): string {
   return name.split(/\s*(?:&(?!\s*the\b)|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i)[0].trim();
 }
 
+function titleCase(s: string) {
+  return s === s.toLowerCase() ? s.replace(/\b\w/g, c => c.toUpperCase()) : s;
+}
+
 function formatDuration(ms: number) {
   const mins = Math.floor(ms / 60000);
   const secs = Math.floor((ms % 60000) / 1000);
@@ -142,6 +146,7 @@ export default function PlaylistContent() {
     : tracks;
 
   const fetchedYtKeys = useRef(new Set<string>());
+  const quotaWarned = useRef(false);
   useEffect(() => {
     if (tracks.length === 0) return;
     tracks.forEach((t) => {
@@ -153,7 +158,13 @@ export default function PlaylistContent() {
         ? `trackId=${t.spotifyId}&${nameArtist}`
         : nameArtist;
       fetch(`/api/music/youtube?${params}`)
-        .then((r) => r.ok ? r.json() : null)
+        .then((r) => {
+          if (r.status === 503 && !quotaWarned.current) {
+            quotaWarned.current = true;
+            toast.error("YouTube API quota exhausted — only cached songs are playable right now");
+          }
+          return r.ok ? r.json() : null;
+        })
         .then((d) => {
           if (d?.videoId) setYtVideoIds((prev) => new Map(prev).set(key, d.videoId));
         })
@@ -546,7 +557,7 @@ export default function PlaylistContent() {
   }
 
   return (
-    <div className="flex flex-1 flex-col h-full">
+    <div className="flex flex-col h-screen overflow-hidden">
       {/* Header */}
       <header className="flex items-center justify-between px-4 py-3 sm:px-6 shrink-0 shadow-[0_1px_0_0_rgba(255,255,255,0.04)]">
         <div className="flex items-center gap-3">
@@ -1221,7 +1232,7 @@ export default function PlaylistContent() {
               <span className="w-8 text-center">#</span>
               <span className="w-10" />
               <span className="flex-1">Title</span>
-              {tracks.some((t) => t.album) && <span className="hidden sm:block w-40 truncate">Album</span>}
+              {tracks.some((t) => t.album && t.album.trim()) && <span className="hidden sm:block w-40 truncate">Album</span>}
               {tracks.some((t) => t.duration_ms > 0) && <span className="w-12 text-right">
                 <Clock className="inline h-3.5 w-3.5" />
               </span>}
@@ -1278,12 +1289,12 @@ export default function PlaylistContent() {
                     {track.artists.split(/\s*(?:&(?!\s*the\b)|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i).filter(Boolean).map((name, i, arr) => (
                       <span key={name.trim()}>
                         {i > 0 && (i === arr.length - 1 ? " & " : ", ")}
-                        <Link href={`/artist/${slugify(name.trim())}?name=${encodeURIComponent(name.trim())}`} className="hover:text-accent transition-colors">{name.trim()}</Link>
+                        <Link href={`/artist/${slugify(name.trim())}?name=${encodeURIComponent(name.trim())}`} className="hover:text-accent transition-colors">{titleCase(name.trim())}</Link>
                       </span>
                     ))}
                   </span>
                 </div>
-                {tracks.some((t) => t.album) && (track.album ? (
+                {tracks.some((t) => t.album && t.album.trim()) && (track.album && track.album.trim() ? (
                   <Link href={`/album/${slugify(`${primaryArtist(track.artists)}-${track.album}`)}?album=${encodeURIComponent(track.album)}&artist=${encodeURIComponent(primaryArtist(track.artists))}`} className="hidden sm:block w-40 truncate text-xs text-muted hover:text-accent transition-colors">{track.album}</Link>
                 ) : (
                   <span className="hidden sm:block w-40 truncate text-xs text-muted" />

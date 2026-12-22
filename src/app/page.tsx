@@ -10,6 +10,10 @@ import { useMediaSSE } from "@/lib/use-media-sse";
 import { useYouTubePlayer } from "@/lib/youtube-player-context";
 import { useImageColors } from "@/lib/use-image-color";
 
+function titleCase(s: string) {
+  return s === s.toLowerCase() ? s.replace(/\b\w/g, c => c.toUpperCase()) : s;
+}
+
 type Annotation = { body: string; referentText: string; votes: number };
 type LyricsData = { plain: string | null; synced: string | null; geniusId: string | null; annotations: Annotation[] };
 const lyricsCache = new Map<string, LyricsData>();
@@ -507,7 +511,7 @@ export default function Home() {
                             type="artist"
                             className="hover:text-accent transition-colors"
                           >
-                            {name.trim()}
+                            {titleCase(name.trim())}
                           </EntityLink>
                         </span>
                       ))}

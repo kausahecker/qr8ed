@@ -139,6 +139,10 @@ function slugify(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 200);
 }
 
+function titleCase(s: string) {
+  return s === s.toLowerCase() ? s.replace(/\b\w/g, c => c.toUpperCase()) : s;
+}
+
 function primaryArtist(name: string): string {
   return name.split(/\s*(?:&(?!\s*the\b)|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i)[0].trim();
 }
@@ -514,7 +518,7 @@ export default function FriendsPage() {
                   className="hover:text-accent transition-colors"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  {name.trim()}
+                  {titleCase(name.trim())}
                 </Link>
               </span>
             ))}
@@ -541,7 +545,7 @@ export default function FriendsPage() {
                 className="hover:text-accent transition-colors"
                 onClick={(e) => e.stopPropagation()}
               >
-                {name.trim()}
+                {titleCase(name.trim())}
               </Link>
             </span>
           ))}
@@ -920,7 +924,7 @@ export default function FriendsPage() {
                             return (
                               <p className="text-[11px] text-muted-foreground truncate flex items-center gap-1">
                                 <span className="h-1.5 w-1.5 rounded-full bg-[#1DB954] shrink-0" />
-                                {act.track.name} · {act.track.artist}
+                                {act.track.name} · {titleCase(act.track.artist)}
                               </p>
                             );
                           }
@@ -959,14 +963,14 @@ export default function FriendsPage() {
                         return (
                           <p className="mt-1 text-xs text-muted-foreground flex items-center gap-1.5">
                             <span className="h-1.5 w-1.5 rounded-full bg-[#1DB954] shrink-0" />
-                            Listening to {act.track.name} by {act.track.artist}
+                            Listening to {act.track.name} by {titleCase(act.track.artist)}
                           </p>
                         );
                       }
                       if (act?.lastPlayed) {
                         return (
                           <p className="mt-1 text-xs text-muted-foreground">
-                            Last played {act.lastPlayed.name} by {act.lastPlayed.artist}
+                            Last played {act.lastPlayed.name} by {titleCase(act.lastPlayed.artist)}
                           </p>
                         );
                       }

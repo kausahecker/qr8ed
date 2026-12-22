@@ -17,6 +17,10 @@ type HistoryItem = {
   timestamp: string;
 };
 
+function titleCase(s: string) {
+  return s === s.toLowerCase() ? s.replace(/\b\w/g, c => c.toUpperCase()) : s;
+}
+
 function toSlug(track: string, artist: string) {
   const raw = `${artist}-${track}`.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
   return raw || "track";
@@ -169,7 +173,7 @@ export default function HistoryPage() {
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium truncate group-hover:text-accent transition-colors">{item.track}</p>
                         <p className="text-xs text-muted-foreground truncate">
-                          {item.artist}
+                          {titleCase(item.artist)}
                           {item.album ? ` · ${item.album}` : ""}
                         </p>
                       </div>

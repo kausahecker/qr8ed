@@ -9,6 +9,10 @@ import EntityLink from "@/components/entity-link";
 import CollectionRow from "@/components/collection-row";
 import { useImageColor } from "@/lib/use-image-color";
 
+function titleCase(s: string) {
+  return s === s.toLowerCase() ? s.replace(/\b\w/g, c => c.toUpperCase()) : s;
+}
+
 type Track = {
   id: string; name: string; artist: string; album: string;
   image?: string; duration_ms: number; url?: string;
@@ -402,7 +406,7 @@ function DiscoverContent() {
                             </div>
                           </div>
                           <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover/sleeve:text-accent">{a.name}</p>
-                          <p className="truncate text-xs text-muted">{a.artist} &middot; {a.releaseDate?.slice(0, 4)} &middot; {a.type}</p>
+                          <p className="truncate text-xs text-muted">{titleCase(a.artist)} &middot; {a.releaseDate?.slice(0, 4)} &middot; {a.type}</p>
                         </EntityLink>
                       ))}
                     </div>
@@ -458,7 +462,7 @@ function DiscoverContent() {
                             </div>
                           </div>
                           <p className="mt-2.5 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-accent">{t.name}</p>
-                          <p className="truncate text-xs text-muted">{t.artist}</p>
+                          <p className="truncate text-xs text-muted">{titleCase(t.artist)}</p>
                         </EntityLink>
                       ))}
                     </div>
