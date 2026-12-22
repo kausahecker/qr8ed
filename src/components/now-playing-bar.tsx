@@ -81,6 +81,10 @@ export default function NowPlayingSidebar() {
   const [showQueue, setShowQueue] = useState(false);
   const seekRef = useRef<HTMLDivElement>(null);
   const volRef = useRef<HTMLDivElement>(null);
+  const [androidMedia, setAndroidMedia] = useState<{
+    track: string; artist: string; album: string | null; image: string | null;
+    playbackStatus: string; position: number; duration: number; app: string;
+  } | null>(null);
 
   // Shared SSE for real-time media state from desktop (must be before effects that use it)
   const sseState = useMediaSSE();
@@ -93,6 +97,23 @@ export default function NowPlayingSidebar() {
     const t = setTimeout(check, 500);
     return () => clearTimeout(t);
   }, []);
+
+  // Android: listen for local external media events (bypasses SSE round-trip)
+  useEffect(() => {
+    const onExtMedia = (e: Event) => {
+      const d = (e as CustomEvent).detail;
+      if (!d?.track) return;
+      setAndroidMedia(d);
+      setIsPlaying(d.playbackStatus === "playing");
+      if (d.duration > 0) {
+        setDuration(d.duration);
+        lastGoodDuration.current = d.duration;
+      }
+      if (!seekDragging && d.position != null) setPosition(d.position);
+    };
+    window.addEventListener("qr8ed:external-media", onExtMedia);
+    return () => window.removeEventListener("qr8ed:external-media", onExtMedia);
+  }, [seekDragging]);
 
   const fetchActivity = useCallback(() => {
     fetch("/api/scrobble/activity")
@@ -265,8 +286,11 @@ export default function NowPlayingSidebar() {
     } else {
       const newPos = pct * duration;
       setPosition(newPos);
+      const nativeBridge = (window as any).QR8EDNative;
       if (window.deviceConnector?.mediaSeek) {
         window.deviceConnector.mediaSeek(newPos);
+      } else if (nativeBridge?.externalMediaSeek) {
+        nativeBridge.externalMediaSeek(Math.round(newPos * 1000));
       } else {
         fetch("/api/media-control", {
           method: "POST",
@@ -383,9 +407,9 @@ export default function NowPlayingSidebar() {
     }
   }, [isMuted, volume, prevVolume, sendCommand]);
 
-  // Merge desktop + server + remote sessions
-  // On web with active SSE, use SSE as primary source to avoid flicker from competing data
-  const remoteSrc = !isDesktop ? sseState : null;
+  // Merge desktop + android-local + server + remote sessions
+  const isAndroidLocal = !!androidMedia?.track;
+  const remoteSrc = !isDesktop && !isAndroidLocal ? sseState : null;
   const hasRemote = !!remoteSrc?.track;
 
   const desktopKeys = new Set(desktopSessions.map((s) => `${s.track}|${s.artist}|${s.app}`));
@@ -403,6 +427,19 @@ export default function NowPlayingSidebar() {
       app: "qr8ed",
       device: null,
       source: "youtube",
+    });
+  }
+
+  if (isAndroidLocal) {
+    const serverMatch = serverByKey.get(`${androidMedia!.track}|${androidMedia!.artist}`);
+    allSessions.push({
+      track: androidMedia!.track,
+      artist: androidMedia!.artist,
+      album: androidMedia!.album,
+      image: androidMedia!.image ?? serverMatch?.image ?? null,
+      app: androidMedia!.app,
+      device: "This Phone",
+      source: "android-local",
     });
   }
 
@@ -496,8 +533,8 @@ export default function NowPlayingSidebar() {
               <p className="text-xs text-muted truncate leading-tight mt-0.5">{current.artist}</p>
               <p className="text-[9px] text-muted-foreground/50 font-mono truncate mt-0.5">
                 {current.app ?? current.device ?? ""}
-                {audioDevice ? ` · ${audioDevice}` : isDesktop ? ` · ${deviceLabel}` : ""}
-                {!isDesktop && sseState?.track ? " · via desktop" : ""}
+                {audioDevice ? ` · ${audioDevice}` : isDesktop ? ` · ${deviceLabel}` : isAndroidLocal ? ` · ${deviceLabel}` : ""}
+                {!isDesktop && !isAndroidLocal && sseState?.track ? " · via desktop" : ""}
               </p>
             </div>
           </div>

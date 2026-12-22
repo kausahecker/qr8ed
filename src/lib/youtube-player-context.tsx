@@ -811,6 +811,10 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
       return null;
     };
 
+    const dispatchLocal = (detail: Record<string, unknown>) => {
+      window.dispatchEvent(new CustomEvent("qr8ed:external-media", { detail }));
+    };
+
     const handler = async (event: { type: string; track: string; artist: string; album?: string; pkg: string; duration: number; position?: number; playing: boolean }) => {
       if (!event.track || !event.artist) return;
       console.log("[qr8ed-ext]", event.type, event.track, "by", event.artist);
@@ -834,37 +838,35 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
         const posSeconds = event.position ? event.position / 1000 : 0;
         const durSeconds = event.duration > 0 ? event.duration / 1000 : 0;
         const cachedImage = cachedArt.key === `${event.track}|${event.artist}` ? cachedArt.url : null;
-        // Push immediately with cached image (or null)
+        dispatchLocal({
+          track: event.track, artist: event.artist, album: event.album || null,
+          image: cachedImage, playbackStatus: "playing",
+          position: posSeconds, duration: durSeconds, app: appName,
+        });
         fetch("/api/media-status", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            track: event.track,
-            artist: event.artist,
-            album: event.album || null,
-            image: cachedImage,
-            playbackStatus: "playing",
-            position: posSeconds,
-            duration: durSeconds,
-            app: appName,
+            track: event.track, artist: event.artist, album: event.album || null,
+            image: cachedImage, playbackStatus: "playing",
+            position: posSeconds, duration: durSeconds, app: appName,
           }),
         }).catch(() => {});
-        // Fetch art in background, re-push if found
         if (!cachedImage) {
           fetchArt(event.track, event.artist).then((image) => {
             if (image) {
+              dispatchLocal({
+                track: event.track, artist: event.artist, album: event.album || null,
+                image, playbackStatus: "playing",
+                position: posSeconds, duration: durSeconds, app: appName,
+              });
               fetch("/api/media-status", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                  track: event.track,
-                  artist: event.artist,
-                  album: event.album || null,
-                  image,
-                  playbackStatus: "playing",
-                  position: posSeconds,
-                  duration: durSeconds,
-                  app: appName,
+                  track: event.track, artist: event.artist, album: event.album || null,
+                  image, playbackStatus: "playing",
+                  position: posSeconds, duration: durSeconds, app: appName,
                 }),
               }).catch(() => {});
             }
@@ -872,17 +874,21 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
         }
       }
       if (event.type === "media_paused") {
+        const posSeconds = event.position ? event.position / 1000 : 0;
+        const durSeconds = event.duration > 0 ? event.duration / 1000 : 0;
         const image = cachedArt.key === `${event.track}|${event.artist}` ? cachedArt.url : null;
+        dispatchLocal({
+          track: event.track, artist: event.artist, album: event.album || null,
+          image, playbackStatus: "paused",
+          position: posSeconds, duration: durSeconds, app: appName,
+        });
         fetch("/api/media-status", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            track: event.track,
-            artist: event.artist,
-            album: event.album || null,
-            image,
-            playbackStatus: "paused",
-            app: appName,
+            track: event.track, artist: event.artist, album: event.album || null,
+            image, playbackStatus: "paused",
+            position: posSeconds, duration: durSeconds, app: appName,
           }),
         }).catch(() => {});
       }

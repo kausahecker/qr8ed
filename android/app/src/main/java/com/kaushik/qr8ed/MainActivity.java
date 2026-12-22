@@ -310,8 +310,12 @@ public class MainActivity extends BridgeActivity {
     public class PlaybackBridge {
         @JavascriptInterface
         public void externalMediaControl(String action) {
+            Log.d("MediaListener", "externalMediaControl called: " + action);
             MediaController controller = findExternalController();
-            if (controller == null) return;
+            if (controller == null) {
+                Log.d("MediaListener", "No external controller found");
+                return;
+            }
             MediaController.TransportControls tc = controller.getTransportControls();
             switch (action) {
                 case "playpause":
@@ -325,6 +329,14 @@ public class MainActivity extends BridgeActivity {
                 case "next": tc.skipToNext(); break;
                 case "prev": tc.skipToPrevious(); break;
             }
+        }
+
+        @JavascriptInterface
+        public void externalMediaSeek(long positionMs) {
+            Log.d("MediaListener", "externalMediaSeek called: " + positionMs + "ms");
+            MediaController controller = findExternalController();
+            if (controller == null) return;
+            controller.getTransportControls().seekTo(positionMs);
         }
 
         @JavascriptInterface
