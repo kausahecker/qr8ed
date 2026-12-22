@@ -102,7 +102,8 @@ type ActivityEntry = {
 
 const SOURCE_LABELS: Record<string, string> = {
   "device-connector": "Desktop App",
-  scrobbler: "API",
+  scrobbler: "Desktop",
+  "android-media-listener": "Phone",
   web: "Web",
   youtube: "qr8ed",
 };
@@ -537,10 +538,13 @@ export default function Home() {
                           {audioDevice ? (
                             <><DeviceIcon name={audioDevice} className="h-3 w-3" />{audioDevice}</>
                           ) : activeEntry.source === "youtube" || activeEntry.app === "qr8ed" ? (
-                            <><Monitor className="h-3 w-3" />This Browser</>
+                            typeof navigator !== "undefined" && /android/i.test(navigator.userAgent)
+                              ? <><Smartphone className="h-3 w-3" />This Phone</>
+                              : <><Monitor className="h-3 w-3" />This PC</>
                           ) : (
-                            <><Monitor className="h-3 w-3" />{activeEntry.device ?? (typeof navigator !== "undefined" && /android/i.test(navigator.userAgent) ? "This Phone" : "This PC")}</>
-
+                            typeof navigator !== "undefined" && /android/i.test(navigator.userAgent)
+                              ? <><Smartphone className="h-3 w-3" />{activeEntry.device ?? "This Phone"}</>
+                              : <><Monitor className="h-3 w-3" />{activeEntry.device ?? "This PC"}</>
                           )}
                         </span>
                       ) : activeEntry.device ? (

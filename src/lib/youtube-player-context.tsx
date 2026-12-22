@@ -782,8 +782,23 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
   // Android external media scrobbler (Spotify, etc.)
   useEffect(() => {
     if (!isAndroidApp) return;
+    const friendlyAppName = (pkg: string) => {
+      const map: Record<string, string> = {
+        "com.spotify.music": "Spotify",
+        "com.google.android.apps.youtube.music": "YouTube Music",
+        "com.apple.android.music": "Apple Music",
+        "com.amazon.mp3": "Amazon Music",
+        "deezer.android.app": "Deezer",
+        "com.soundcloud.android": "SoundCloud",
+        "com.pandora.android": "Pandora",
+        "com.aspiro.tidal": "Tidal",
+      };
+      return map[pkg] ?? pkg.split(".").pop() ?? pkg;
+    };
     const handler = (event: { type: string; track: string; artist: string; album?: string; pkg: string; duration: number; playing: boolean }) => {
-      if (event.type === "scrobble" && event.track && event.artist) {
+      if (!event.track || !event.artist) return;
+      const appName = friendlyAppName(event.pkg);
+      if (event.type === "scrobble") {
         fetch("/api/scrobble", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -792,10 +807,38 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
             artist: event.artist,
             album: event.album || null,
             source: "android-media-listener",
-            app: event.pkg,
+            app: appName,
           }),
         }).then((r) => {
           if (r.ok) window.dispatchEvent(new Event("qr8ed:scrobbled"));
+        }).catch(() => {});
+      }
+      if (event.type === "media_detected" || event.type === "media_playing") {
+        fetch("/api/media-status", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            track: event.track,
+            artist: event.artist,
+            album: event.album || null,
+            playbackStatus: "playing",
+            position: 0,
+            duration: event.duration > 0 ? event.duration / 1000 : 0,
+            app: appName,
+          }),
+        }).catch(() => {});
+      }
+      if (event.type === "media_paused") {
+        fetch("/api/media-status", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            track: event.track,
+            artist: event.artist,
+            album: event.album || null,
+            playbackStatus: "paused",
+            app: appName,
+          }),
         }).catch(() => {});
       }
     };

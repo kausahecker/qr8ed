@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
-import { Music, Loader2, Clock, Play, Radio, Monitor, ChevronDown } from "lucide-react";
+import { Music, Loader2, Clock, Play, Radio, Monitor, Smartphone, ChevronDown } from "lucide-react";
 import AppShell from "@/components/app-shell";
 
 type HistoryItem = {
@@ -58,11 +58,19 @@ function SourceBadge({ source }: { source: string }) {
       </span>
     );
   }
-  if (source === "scrobbler") {
+  if (source === "scrobbler" || source === "device-connector") {
     return (
       <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-green-400 bg-green-400/10 px-1.5 py-0.5 rounded-full">
         <Monitor className="h-2.5 w-2.5" />
         Desktop
+      </span>
+    );
+  }
+  if (source === "android-media-listener") {
+    return (
+      <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-cyan-400 bg-cyan-400/10 px-1.5 py-0.5 rounded-full">
+        <Smartphone className="h-2.5 w-2.5" />
+        Phone
       </span>
     );
   }
