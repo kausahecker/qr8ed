@@ -138,8 +138,10 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         checkNotificationListenerPermission();
-        // Push current external media state to WebView immediately
+        // Push current external media state to WebView — immediately + delayed for WebView load
         pushCurrentMediaToWebView();
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(this::pushCurrentMediaToWebView, 3000);
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(this::pushCurrentMediaToWebView, 8000);
     }
 
     private void pushCurrentMediaToWebView() {

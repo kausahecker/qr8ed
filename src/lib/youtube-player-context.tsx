@@ -830,9 +830,10 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
         }).catch(() => {});
       }
       if (event.type === "media_detected" || event.type === "media_playing") {
-        const image = await fetchArt(event.track, event.artist);
         const posSeconds = event.position ? event.position / 1000 : 0;
         const durSeconds = event.duration > 0 ? event.duration / 1000 : 0;
+        const cachedImage = cachedArt.key === `${event.track}|${event.artist}` ? cachedArt.url : null;
+        // Push immediately with cached image (or null)
         fetch("/api/media-status", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -840,13 +841,34 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
             track: event.track,
             artist: event.artist,
             album: event.album || null,
-            image,
+            image: cachedImage,
             playbackStatus: "playing",
             position: posSeconds,
             duration: durSeconds,
             app: appName,
           }),
         }).catch(() => {});
+        // Fetch art in background, re-push if found
+        if (!cachedImage) {
+          fetchArt(event.track, event.artist).then((image) => {
+            if (image) {
+              fetch("/api/media-status", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  track: event.track,
+                  artist: event.artist,
+                  album: event.album || null,
+                  image,
+                  playbackStatus: "playing",
+                  position: posSeconds,
+                  duration: durSeconds,
+                  app: appName,
+                }),
+              }).catch(() => {});
+            }
+          });
+        }
       }
       if (event.type === "media_paused") {
         const image = cachedArt.key === `${event.track}|${event.artist}` ? cachedArt.url : null;

@@ -32,6 +32,7 @@ public class MediaListenerService extends NotificationListenerService {
     private long trackDuration = 0;
     private boolean scrobbleSent = false;
     private Runnable scrobbleChecker;
+    private long lastBroadcastTime = 0;
     private boolean connected = false;
 
     @Override
@@ -80,6 +81,11 @@ public class MediaListenerService extends NotificationListenerService {
                             Log.d(TAG, "Scrobble triggered (checker): " + lastTrack + " by " + lastArtist);
                             broadcastToWebView("scrobble", lastTrack, lastArtist, lastAlbum, lastPackage, trackDuration, true);
                         }
+                    }
+                    // Re-broadcast every 15s so WebView picks up state if it missed the initial
+                    long now = System.currentTimeMillis();
+                    if (now - lastBroadcastTime > 15000) {
+                        broadcastToWebView("media_playing", lastTrack, lastArtist, lastAlbum, lastPackage, trackDuration, true);
                     }
                 }
                 handler.postDelayed(this, 5000);
@@ -226,6 +232,7 @@ public class MediaListenerService extends NotificationListenerService {
                                      String album, String pkg, long duration, boolean playing) {
         long elapsed = (trackStartTime > 0) ? (System.currentTimeMillis() - trackStartTime) : 0;
         long positionMs = Math.min(elapsed, duration > 0 ? duration : Long.MAX_VALUE);
+        lastBroadcastTime = System.currentTimeMillis();
         Log.d(TAG, "Broadcasting: type=" + type + " track=" + track + " artist=" + artist + " pos=" + positionMs + "ms");
         Intent intent = new Intent("EXTERNAL_MEDIA_EVENT");
         intent.putExtra("type", type);
