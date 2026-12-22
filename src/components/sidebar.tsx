@@ -4,7 +4,6 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { Home, Library, Compass, Users, Link2, Download, ExternalLink, Clock } from "lucide-react";
-import NowPlayingSidebar from "@/components/now-playing-bar";
 
 type SidebarProps = {
   sidebarOpen: boolean;
@@ -91,8 +90,6 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab }: Side
             navItem("/download", "download", <Download className="h-4 w-4 shrink-0" />, "Get the App")
           )}
         </nav>
-
-        <NowPlayingSidebar mode="sidebar" />
       </aside>
     </>
   );

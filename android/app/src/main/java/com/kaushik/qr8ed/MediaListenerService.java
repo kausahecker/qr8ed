@@ -81,8 +81,6 @@ public class MediaListenerService extends NotificationListenerService {
                             broadcastToWebView("scrobble", lastTrack, lastArtist, lastAlbum, lastPackage, trackDuration, true);
                         }
                     }
-                    // Re-broadcast current state every tick so WebView stays in sync
-                    broadcastToWebView("media_playing", lastTrack, lastArtist, lastAlbum, lastPackage, trackDuration, true);
                 }
                 handler.postDelayed(this, 5000);
             }

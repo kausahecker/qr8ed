@@ -87,12 +87,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           activeTab={activeTab}
         />
 
-        <main className="flex-1 overflow-y-auto pb-40 sm:pb-4 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.03)]">
+        <main className="flex-1 overflow-y-auto pb-40 sm:pb-24 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.03)]">
           {children}
         </main>
       </div>
 
-      <NowPlayingBar mode="mobile" />
+      <NowPlayingBar />
       <BottomNav />
     </div>
   );
