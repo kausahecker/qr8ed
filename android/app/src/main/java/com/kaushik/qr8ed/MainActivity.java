@@ -135,14 +135,17 @@ public class MainActivity extends BridgeActivity {
         String flat = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
         ComponentName cn = new ComponentName(this, MediaListenerService.class);
         boolean enabled = flat != null && flat.contains(cn.flattenToString());
-        if (!enabled) {
+        if (!enabled && !getSharedPreferences("qr8ed", MODE_PRIVATE).getBoolean("notif_dismissed", false)) {
             new AlertDialog.Builder(this)
-                .setTitle("Enable Music Scrobbling")
-                .setMessage("To scrobble songs from Spotify and other music apps, qr8ed needs notification access. Tap OK to open settings and enable it.")
-                .setPositiveButton("OK", (d, w) -> {
+                .setTitle("Enable Music Detection")
+                .setMessage("Allow qr8ed to detect songs playing in Spotify and other apps?")
+                .setPositiveButton("Enable", (d, w) -> {
                     startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
                 })
-                .setNegativeButton("Not now", null)
+                .setNegativeButton("Not now", (d, w) -> {
+                    getSharedPreferences("qr8ed", MODE_PRIVATE).edit()
+                        .putBoolean("notif_dismissed", true).apply();
+                })
                 .show();
         }
     }

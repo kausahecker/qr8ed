@@ -539,7 +539,8 @@ export default function Home() {
                           ) : activeEntry.source === "youtube" || activeEntry.app === "qr8ed" ? (
                             <><Monitor className="h-3 w-3" />This Browser</>
                           ) : (
-                            <><Monitor className="h-3 w-3" />{activeEntry.device ?? "This PC"}</>
+                            <><Monitor className="h-3 w-3" />{activeEntry.device ?? (typeof navigator !== "undefined" && /android/i.test(navigator.userAgent) ? "This Phone" : "This PC")}</>
+
                           )}
                         </span>
                       ) : activeEntry.device ? (

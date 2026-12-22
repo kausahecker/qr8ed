@@ -237,7 +237,7 @@ function updateTrayMenu(nowPlaying) {
       },
     },
     {
-      label: scrobbler?.enabled ? "Pause Scrobbling" : "Resume Scrobbling",
+      label: scrobbler?.enabled ? "Pause Listening" : "Resume Listening",
       click: () => {
         if (scrobbler) {
           scrobbler.enabled = !scrobbler.enabled;

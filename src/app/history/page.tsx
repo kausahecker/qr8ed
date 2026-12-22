@@ -52,9 +52,9 @@ function dateLabel(ts: string): string {
 function SourceBadge({ source }: { source: string }) {
   if (source === "youtube") {
     return (
-      <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-red-400 bg-red-400/10 px-1.5 py-0.5 rounded-full">
+      <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-purple-400 bg-purple-400/10 px-1.5 py-0.5 rounded-full">
         <Play className="h-2.5 w-2.5" />
-        YT
+        qr8ed
       </span>
     );
   }
@@ -123,7 +123,7 @@ export default function HistoryPage() {
           <div>
             <h1 className="text-xl font-bold tracking-tight">Listening History</h1>
             {total > 0 && (
-              <p className="text-xs text-muted-foreground">{total.toLocaleString()} {total === 1 ? "scrobble" : "scrobbles"}</p>
+              <p className="text-xs text-muted-foreground">{total.toLocaleString()} {total === 1 ? "listen" : "listens"}</p>
             )}
           </div>
         </div>
@@ -147,7 +147,7 @@ export default function HistoryPage() {
           <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
             <Clock className="h-14 w-14 mb-3 opacity-30" />
             <p className="text-sm font-medium">No listening history yet</p>
-            <p className="text-xs mt-1 opacity-60">Start playing music and your scrobbles will appear here</p>
+            <p className="text-xs mt-1 opacity-60">Start playing music and your listens will appear here</p>
           </div>
         ) : (
           <>

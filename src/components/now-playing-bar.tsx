@@ -608,7 +608,7 @@ export default function NowPlayingSidebar() {
       <div className="flex items-center justify-between mt-1.5 px-1">
         <p className="text-[9px] text-muted-foreground/50 font-mono truncate flex-1">
           {current.app ?? current.device ?? ""}
-          {audioDevice ? ` · ${audioDevice}` : isDesktop ? " · This PC" : ""}
+          {audioDevice ? ` · ${audioDevice}` : isDesktop ? ` · ${typeof navigator !== "undefined" && /android/i.test(navigator.userAgent) ? "This Phone" : "This PC"}` : ""}
           {!isDesktop && sseState?.track ? " · via desktop" : ""}
         </p>
         <button
