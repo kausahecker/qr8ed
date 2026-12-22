@@ -361,13 +361,22 @@ function TrackContent() {
   const togglePreview = () => {
     if (!track?.previewUrl) return;
     if (audio) {
-      if (playing) { audio.pause(); setPlaying(false); }
-      else { pauseExternalPlayer(); audio.play().catch(() => setPlaying(false)); setPlaying(true); }
+      if (playing) {
+        audio.pause();
+        setPlaying(false);
+        if (yt.active) yt.resume();
+      } else {
+        if (yt.playing) yt.pause();
+        pauseExternalPlayer();
+        audio.play().catch(() => setPlaying(false));
+        setPlaying(true);
+      }
     } else {
+      if (yt.playing) yt.pause();
       pauseExternalPlayer();
       const a = new Audio(track.previewUrl);
-      a.addEventListener("ended", () => setPlaying(false));
-      a.addEventListener("error", () => setPlaying(false));
+      a.addEventListener("ended", () => { setPlaying(false); if (yt.active) yt.resume(); });
+      a.addEventListener("error", () => { setPlaying(false); });
       a.play().catch(() => setPlaying(false));
       setAudio(a);
       setPlaying(true);

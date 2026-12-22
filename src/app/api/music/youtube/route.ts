@@ -40,6 +40,12 @@ export async function GET(request: Request) {
       return NextResponse.json({ videoId: track.youtubeVideoId });
     }
 
+    // If only trackId was provided (no track+artist hints), don't burn YouTube API quota
+    // Return null so the client can resolve on-demand when the user clicks play
+    if (!trackName || !artistName) {
+      return NextResponse.json({ videoId: null });
+    }
+
     const result = await searchYouTubeVideo(
       track.name,
       track.artist.name,

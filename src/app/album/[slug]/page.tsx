@@ -216,11 +216,13 @@ function AlbumContent() {
     audio?.pause();
     if (playingTrack === trackId) {
       setPlayingTrack(null);
+      if (yt.active) yt.resume();
       return;
     }
+    if (yt.playing) yt.pause();
     pauseExternalPlayer();
     const a = new Audio(url);
-    a.addEventListener("ended", () => { setPlayingTrack(null); setProgress(0); });
+    a.addEventListener("ended", () => { setPlayingTrack(null); setProgress(0); if (yt.active) yt.resume(); });
     a.addEventListener("timeupdate", () => {
       if (a.duration) setProgress(a.currentTime / a.duration);
     });

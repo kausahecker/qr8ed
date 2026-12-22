@@ -147,24 +147,41 @@ export default function PlaylistContent() {
 
   const fetchedYtKeys = useRef(new Set<string>());
   const quotaWarned = useRef(false);
+
+  const resolveYtId = useCallback(async (t: Track): Promise<string | null> => {
+    const key = `${t.name}|${primaryArtist(t.artists)}`;
+    const cached = ytVideoIds.get(key);
+    if (cached) return cached;
+    if (fetchedYtKeys.current.has(key)) return null;
+    fetchedYtKeys.current.add(key);
+    const nameArtist = `track=${encodeURIComponent(t.name)}&artist=${encodeURIComponent(primaryArtist(t.artists))}`;
+    const params = t.spotifyId ? `trackId=${t.spotifyId}&${nameArtist}` : nameArtist;
+    try {
+      const r = await fetch(`/api/music/youtube?${params}`);
+      if (r.status === 503) {
+        if (!quotaWarned.current) { quotaWarned.current = true; toast.error("YouTube API quota exhausted — only cached songs are playable right now"); }
+        return null;
+      }
+      if (!r.ok) return null;
+      const d = await r.json();
+      if (d?.videoId) {
+        setYtVideoIds((prev) => new Map(prev).set(key, d.videoId));
+        return d.videoId;
+      }
+    } catch {}
+    return null;
+  }, [ytVideoIds]);
+
+  // Only batch-fetch cached IDs (trackId lookup hits DB cache, no YouTube API cost)
   useEffect(() => {
     if (tracks.length === 0) return;
     tracks.forEach((t) => {
+      if (!t.spotifyId) return;
       const key = `${t.name}|${primaryArtist(t.artists)}`;
       if (fetchedYtKeys.current.has(key)) return;
       fetchedYtKeys.current.add(key);
-      const nameArtist = `track=${encodeURIComponent(t.name)}&artist=${encodeURIComponent(primaryArtist(t.artists))}`;
-      const params = t.spotifyId
-        ? `trackId=${t.spotifyId}&${nameArtist}`
-        : nameArtist;
-      fetch(`/api/music/youtube?${params}`)
-        .then((r) => {
-          if (r.status === 503 && !quotaWarned.current) {
-            quotaWarned.current = true;
-            toast.error("YouTube API quota exhausted — only cached songs are playable right now");
-          }
-          return r.ok ? r.json() : null;
-        })
+      fetch(`/api/music/youtube?trackId=${t.spotifyId}`)
+        .then((r) => r.ok ? r.json() : null)
         .then((d) => {
           if (d?.videoId) setYtVideoIds((prev) => new Map(prev).set(key, d.videoId));
         })
@@ -172,14 +189,22 @@ export default function PlaylistContent() {
     });
   }, [tracks]);
 
-  const playTrackYt = (track: Track, trackIndex: number) => {
+  const [resolvingTrack, setResolvingTrack] = useState<string | null>(null);
+
+  const playTrackYt = async (track: Track, trackIndex: number) => {
     const key = `${track.name}|${primaryArtist(track.artists)}`;
-    const videoId = ytVideoIds.get(key);
-    if (!videoId) { toast("Song currently unavailable"); return; }
+    let videoId = ytVideoIds.get(key);
+    if (!videoId) {
+      setResolvingTrack(track.id);
+      videoId = await resolveYtId(track) ?? undefined;
+      setResolvingTrack(null);
+      if (!videoId) { toast("Song currently unavailable"); return; }
+    }
+    // Build queue from already-resolved tracks
     const items = tracks
       .map((t) => {
         const k = `${t.name}|${primaryArtist(t.artists)}`;
-        const vid = ytVideoIds.get(k);
+        const vid = k === key ? videoId : ytVideoIds.get(k);
         if (!vid) return null;
         return {
           videoId: vid,
@@ -199,7 +224,16 @@ export default function PlaylistContent() {
     yt.playQueue(items, queueIdx >= 0 ? queueIdx : 0);
   };
 
-  const playAllYt = () => {
+  const playAllYt = async () => {
+    // Resolve the first track if needed
+    if (tracks.length > 0) {
+      const firstKey = `${tracks[0].name}|${primaryArtist(tracks[0].artists)}`;
+      if (!ytVideoIds.get(firstKey)) {
+        setResolvingTrack(tracks[0].id);
+        await resolveYtId(tracks[0]);
+        setResolvingTrack(null);
+      }
+    }
     const items = tracks
       .map((t) => {
         const k = `${t.name}|${primaryArtist(t.artists)}`;
