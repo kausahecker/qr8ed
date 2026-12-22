@@ -47,17 +47,25 @@ async function poll() {
   } catch {}
 }
 
+function schedulePoll() {
+  if (refCount === 0) return;
+  const delay = state?.playbackStatus === "playing" ? 3000 : 10000;
+  pollTimer = setTimeout(async () => {
+    await poll();
+    schedulePoll();
+  }, delay);
+}
+
 function startPolling() {
   if (typeof window === "undefined") return;
   if ((window as unknown as { deviceConnector?: unknown }).deviceConnector) return;
 
-  poll();
-  pollTimer = setInterval(poll, 3000);
+  poll().then(schedulePoll);
 }
 
 function stopPolling() {
   if (pollTimer) {
-    clearInterval(pollTimer);
+    clearTimeout(pollTimer);
     pollTimer = null;
   }
 }

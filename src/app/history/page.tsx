@@ -18,7 +18,8 @@ type HistoryItem = {
 };
 
 function toSlug(track: string, artist: string) {
-  return `${track}-${artist}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/-+$/, "");
+  const raw = `${artist}-${track}`.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+  return raw || "track";
 }
 
 function relativeTime(ts: string): string {
@@ -118,7 +119,7 @@ export default function HistoryPage() {
           <div>
             <h1 className="text-xl font-bold tracking-tight">Listening History</h1>
             {total > 0 && (
-              <p className="text-xs text-muted-foreground">{total.toLocaleString()} scrobbles</p>
+              <p className="text-xs text-muted-foreground">{total.toLocaleString()} {total === 1 ? "scrobble" : "scrobbles"}</p>
             )}
           </div>
         </div>

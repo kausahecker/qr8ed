@@ -307,6 +307,13 @@ export default function LibraryPage() {
   const [createError, setCreateError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!modal) return;
+    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") setModal(null); };
+    document.addEventListener("keydown", handler);
+    return () => document.removeEventListener("keydown", handler);
+  }, [modal]);
+
+  useEffect(() => {
     Promise.all([
       fetch("/api/library", { cache: "no-store" }).then((r) => r.json()),
       fetch("/api/library/saved", { cache: "no-store" }).then((r) => r.json()),

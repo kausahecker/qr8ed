@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { Menu, ChevronLeft, Music, Clock, Plus, X, Check, Camera, Disc, LogOut, Trash2, BookmarkPlus, Bookmark, Search, Globe, Lock, Play, Pause, Users, UserPlus, UserMinus, ListMusic } from "lucide-react";
 import { toast } from "sonner";
 import Sidebar from "@/components/sidebar";
+import BottomNav from "@/components/bottom-nav";
 import { useImageColors } from "@/lib/use-image-color";
 import { useYouTubePlayer, type QueueItem } from "@/lib/youtube-player-context";
 import { pauseExternalPlayer } from "@/lib/pause-external";
@@ -62,11 +63,12 @@ function decodeHtml(html: string): string {
 }
 
 function slugify(text: string): string {
-  return text
+  const slug = text
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 200);
+  return slug || "unknown";
 }
 
 function primaryArtist(name: string): string {
@@ -110,6 +112,13 @@ export default function PlaylistContent() {
 
   const [filterQuery, setFilterQuery] = useState("");
 
+  useEffect(() => {
+    if (!showAddTrack) return;
+    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") { setShowAddTrack(false); setSearchQuery(""); setSearchResults([]); } };
+    document.addEventListener("keydown", handler);
+    return () => document.removeEventListener("keydown", handler);
+  }, [showAddTrack]);
+
   const [showCollabPanel, setShowCollabPanel] = useState(false);
   const [friends, setFriends] = useState<{ id: string; name: string | null; image: string | null }[]>([]);
   const [friendsLoaded, setFriendsLoaded] = useState(false);
@@ -139,9 +148,10 @@ export default function PlaylistContent() {
       const key = `${t.name}|${primaryArtist(t.artists)}`;
       if (fetchedYtKeys.current.has(key)) return;
       fetchedYtKeys.current.add(key);
+      const nameArtist = `track=${encodeURIComponent(t.name)}&artist=${encodeURIComponent(primaryArtist(t.artists))}`;
       const params = t.spotifyId
-        ? `trackId=${t.spotifyId}`
-        : `track=${encodeURIComponent(t.name)}&artist=${encodeURIComponent(primaryArtist(t.artists))}`;
+        ? `trackId=${t.spotifyId}&${nameArtist}`
+        : nameArtist;
       fetch(`/api/music/youtube?${params}`)
         .then((r) => r.ok ? r.json() : null)
         .then((d) => {
@@ -560,7 +570,7 @@ export default function PlaylistContent() {
       <div className="flex flex-1 overflow-hidden">
         <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
 
-        <main className="flex-1 overflow-y-auto">
+        <main className="flex-1 overflow-y-auto pb-36 sm:pb-0">
           {/* Playlist hero — cassette tape style */}
           {playlist && (
             <div className="relative p-6 sm:p-8 pb-4">
@@ -684,7 +694,7 @@ export default function PlaylistContent() {
                               </svg>
                             </div>
                           )}
-                          <span className="text-white/50 text-[9px] sm:text-[10px] font-medium">{trackTotal} tracks</span>
+                          <span className="text-white/50 text-[9px] sm:text-[10px] font-medium">{trackTotal} {trackTotal === 1 ? "track" : "tracks"}</span>
                         </div>
                       </div>
                     </div>
@@ -1293,7 +1303,7 @@ export default function PlaylistContent() {
                       });
                       toast("Added to queue");
                     }}
-                    className="w-8 flex justify-center text-muted opacity-0 group-hover:opacity-100 transition-all hover:text-accent rounded-full p-1 hover:bg-accent/10"
+                    className="w-8 flex justify-center text-muted sm:opacity-0 sm:group-hover:opacity-100 transition-all hover:text-accent rounded-full p-1 hover:bg-accent/10"
                     title="Add to queue"
                   >
                     <ListMusic className="h-3.5 w-3.5" />
@@ -1302,7 +1312,7 @@ export default function PlaylistContent() {
                 {isCustomResolved && (
                   <button
                     onClick={() => handleRemoveTrack(track.id)}
-                    className="w-8 flex justify-center text-muted opacity-0 group-hover:opacity-100 transition-all hover:text-red-400 rounded-full p-1 hover:bg-red-400/10"
+                    className="w-8 flex justify-center text-muted sm:opacity-0 sm:group-hover:opacity-100 transition-all hover:text-red-400 rounded-full p-1 hover:bg-red-400/10"
                     title="Remove track"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -1346,6 +1356,8 @@ export default function PlaylistContent() {
           </div>
         </main>
       </div>
+
+      <BottomNav />
     </div>
   );
 }

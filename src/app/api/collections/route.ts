@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-helpers";
 
+function plural(n: number, word: string) { return `${n} ${word}${n === 1 ? "" : "s"}`; }
+
 type CollectionItem = {
   type: "track" | "artist" | "album" | "user" | "playlist";
   id: string;
@@ -196,7 +198,7 @@ async function oneHitCheck(userId: string): Promise<Collection | null> {
       type: "artist" as const,
       id: a.artist,
       name: a.artist,
-      subtitle: `${a.plays} plays of "${a.track}"`,
+      subtitle: `${plural(a.plays, "play")} of "${a.track}"`,
       image: a.image,
     })),
   };
@@ -234,7 +236,7 @@ async function artistsYourFriendsFollow(userId: string): Promise<Collection | nu
       type: "artist",
       id: fa.artist,
       name: fa.artist,
-      subtitle: `${fa._count.id} plays by friends`,
+      subtitle: `${plural(fa._count.id, "play")} by friends`,
       image: latest?.image,
     });
     if (items.length >= 15) break;
@@ -341,7 +343,7 @@ async function peopleWhoListenTo(userId: string): Promise<Collection | null> {
         type: "user" as const,
         id: l.userId,
         name: u?.name ?? "Unknown",
-        subtitle: `${l._count.id} plays`,
+        subtitle: `${plural(l._count.id, "play")}`,
         image: u?.image,
       };
     }),
@@ -382,7 +384,7 @@ async function topCurators(): Promise<Collection | null> {
       type: "user" as const,
       id: s.user.id,
       name: s.user.name ?? "Unknown",
-      subtitle: `${s.playlistCount} playlists · ${s.totalTracks} tracks`,
+      subtitle: `${plural(s.playlistCount, "playlist")} · ${plural(s.totalTracks, "track")}`,
       image: s.user.image,
     })),
   };
@@ -581,7 +583,7 @@ async function completeTheDiscography(userId: string): Promise<Collection | null
           type: "album",
           id: album.id,
           name: album.name,
-          subtitle: `${artist.name} · ${albumTracks.length} tracks`,
+          subtitle: `${artist.name} · ${plural(albumTracks.length, "track")}`,
           image: album.image,
           slug: album.slug,
         });

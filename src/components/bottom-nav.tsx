@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { useState } from "react";
-import { Home, Library, Compass, Clock, Music, Play, Pause, SkipForward } from "lucide-react";
+import { Home, Library, Compass, Users, Clock, Music, Play, Pause, SkipForward } from "lucide-react";
 import { useYouTubePlayer } from "@/lib/youtube-player-context";
 import { useMediaSSE } from "@/lib/use-media-sse";
 import { slugify } from "@/lib/music-services";
@@ -13,6 +13,7 @@ const tabs = [
   { href: "/", key: "home", icon: Home, label: "Home" },
   { href: "/library", key: "library", icon: Library, label: "Library" },
   { href: "/discover", key: "discover", icon: Compass, label: "Discover" },
+  { href: "/friends", key: "friends", icon: Users, label: "Friends" },
   { href: "/history", key: "history", icon: Clock, label: "History" },
 ] as const;
 

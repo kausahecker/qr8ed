@@ -74,7 +74,7 @@ function TrackCard({ item }: { item: CollectionItem }) {
       <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-accent w-full">{item.name}</p>
       <p className="truncate text-xs text-muted w-full">
         {item.extra?.friendName ? `${item.extra.friendName} · ` : ""}
-        {item.extra?.plays ? `${item.extra.plays} plays · ` : ""}
+        {item.extra?.plays ? `${item.extra.plays} ${(item.extra.plays as number) === 1 ? "play" : "plays"} · ` : ""}
         {item.subtitle}
       </p>
     </EntityLink>

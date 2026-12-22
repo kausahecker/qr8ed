@@ -1,9 +1,10 @@
 export function slugify(text: string): string {
-  return text
+  const slug = text
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 200);
+  return slug || "unknown";
 }
 
 export function makeTrackSlug(track: string, artist: string): string {

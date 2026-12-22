@@ -630,7 +630,7 @@ function renderPlaylistPanel() {
         <button class="qr8ed-playlist-item" data-playlist-id="${escapeHtml(p.id)}">
           ${p.image ? `<img class="qr8ed-playlist-img" src="${escapeHtml(p.image)}" alt="">` : `<div class="qr8ed-playlist-img" style="display:flex;align-items:center;justify-content:center;font-size:16px">♫</div>`}
           <span class="qr8ed-playlist-name">${escapeHtml(p.name)}</span>
-          <span class="qr8ed-playlist-count">${p.tracks || 0} tracks</span>
+          <span class="qr8ed-playlist-count">${p.tracks || 0} ${(p.tracks || 0) === 1 ? 'track' : 'tracks'}</span>
         </button>
       `;
     }

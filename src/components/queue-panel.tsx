@@ -121,7 +121,7 @@ export default function QueuePanel({ open, onClose }: { open: boolean; onClose: 
   const upcomingCount = yt.queue.length - (yt.queueIndex + 1);
 
   return (
-    <div className="absolute inset-x-0 bottom-full z-50 flex flex-col rounded-t-2xl border-t border-border/60 bg-surface/95 backdrop-blur-xl shadow-2xl" style={{ maxHeight: "65vh", animation: "slideUp 200ms ease-out", willChange: "transform" }}>
+    <div className="absolute inset-x-0 bottom-full z-50 flex flex-col rounded-t-2xl border-t border-border/60 bg-surface backdrop-blur-xl shadow-2xl" style={{ maxHeight: "65vh", animation: "slideUp 200ms ease-out", willChange: "transform" }}>
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-border/40">
         <div className="flex items-center gap-1 rounded-lg bg-surface-hover p-0.5">
@@ -231,7 +231,7 @@ export default function QueuePanel({ open, onClose }: { open: boolean; onClose: 
                           )}
                           <div className="min-w-0 flex-1">
                             <p className="text-[11px] font-medium truncate">{a.name}</p>
-                            <p className="text-[9px] text-muted-foreground truncate">{a.artist} · {a.totalTracks} tracks</p>
+                            <p className="text-[9px] text-muted-foreground truncate">{a.artist} · {a.totalTracks} {a.totalTracks === 1 ? "track" : "tracks"}</p>
                           </div>
                           <button
                             onClick={() => queueAlbum(a)}
@@ -259,7 +259,7 @@ export default function QueuePanel({ open, onClose }: { open: boolean; onClose: 
                           )}
                           <div className="min-w-0 flex-1">
                             <p className="text-[11px] font-medium truncate">{p.name}</p>
-                            <p className="text-[9px] text-muted-foreground truncate">{p.owner} · {p.totalTracks} tracks</p>
+                            <p className="text-[9px] text-muted-foreground truncate">{p.owner} · {p.totalTracks} {p.totalTracks === 1 ? "track" : "tracks"}</p>
                           </div>
                           <button
                             onClick={() => queuePlaylist(p)}

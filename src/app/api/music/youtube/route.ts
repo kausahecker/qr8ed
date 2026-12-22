@@ -21,6 +21,10 @@ export async function GET(request: Request) {
     });
 
     if (!track) {
+      if (trackName && artistName) {
+        const videoId = await searchYouTubeVideo(trackName, artistName);
+        return NextResponse.json({ videoId: videoId ?? null });
+      }
       return NextResponse.json({ error: "Track not found" }, { status: 404 });
     }
 

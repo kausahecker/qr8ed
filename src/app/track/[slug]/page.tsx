@@ -184,6 +184,13 @@ function TrackContent() {
   const [previewAvailable, setPreviewAvailable] = useState(false);
   const [youtubeVideoId, setYoutubeVideoId] = useState<string | null>(null);
   const [youtubeLoading, setYoutubeLoading] = useState(false);
+  useEffect(() => {
+    if (!showPlaylistPicker) return;
+    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") setShowPlaylistPicker(false); };
+    document.addEventListener("keydown", handler);
+    return () => document.removeEventListener("keydown", handler);
+  }, [showPlaylistPicker]);
+
   const openPlaylistPicker = async () => {
     setShowPlaylistPicker(true);
     if (customPlaylists.length > 0) return;

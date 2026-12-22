@@ -184,6 +184,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
   const queueIndexRef = useRef(-1);
   const shuffleRef = useRef(false);
   const repeatModeRef = useRef<"off" | "all" | "one">("off");
+  const playHistoryRef = useRef<number[]>([]);
   const stateRef = useRef(state);
   stateRef.current = state;
 
@@ -431,6 +432,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
                 const cur = q[curIdx];
                 createPlayer(cur.videoId, cur.track);
               } else if (shuffleRef.current && q.length > 1) {
+                if (curIdx >= 0) playHistoryRef.current.push(curIdx);
                 const candidates = Array.from({ length: q.length }, (_, i) => i).filter((i) => i !== curIdx);
                 const nextIdx = candidates[Math.floor(Math.random() * candidates.length)];
                 queueIndexRef.current = nextIdx;
@@ -520,6 +522,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
 
   const playQueue = useCallback((items: QueueItem[], startIndex = 0) => {
     if (items.length === 0) return;
+    playHistoryRef.current = [];
     queueRef.current = items;
     queueIndexRef.current = startIndex;
     setState((prev) => ({ ...prev, queue: items, queueIndex: startIndex }));
@@ -531,9 +534,11 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
   const skipNext = useCallback(() => {
     const q = queueRef.current;
     if (q.length === 0) return;
+    const curIdx = queueIndexRef.current;
     let nextIdx: number;
     if (shuffleRef.current && q.length > 1) {
-      const candidates = Array.from({ length: q.length }, (_, i) => i).filter((i) => i !== queueIndexRef.current);
+      if (curIdx >= 0) playHistoryRef.current.push(curIdx);
+      const candidates = Array.from({ length: q.length }, (_, i) => i).filter((i) => i !== curIdx);
       nextIdx = candidates[Math.floor(Math.random() * candidates.length)];
     } else {
       nextIdx = queueIndexRef.current + 1;
@@ -554,6 +559,15 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
     if (pos > 3) {
       try { playerRef.current?.seekTo(0, true); } catch {}
       setState((prev) => ({ ...prev, position: 0 }));
+      return;
+    }
+    if (shuffleRef.current && playHistoryRef.current.length > 0) {
+      const histIdx = playHistoryRef.current.pop()!;
+      if (histIdx < q.length) {
+        queueIndexRef.current = histIdx;
+        setState((s) => ({ ...s, queueIndex: histIdx }));
+        createPlayer(q[histIdx].videoId, q[histIdx].track);
+      }
       return;
     }
     const prevIdx = queueIndexRef.current - 1;
@@ -615,6 +629,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
   }, []);
 
   const clearQueue = useCallback(() => {
+    playHistoryRef.current = [];
     const curIdx = queueIndexRef.current;
     const current = queueRef.current[curIdx];
     if (current) {

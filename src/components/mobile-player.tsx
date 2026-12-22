@@ -18,13 +18,11 @@ export default function MobilePlayer({ open, onClose }: { open: boolean; onClose
   const [mounted, setMounted] = useState(false);
   const [visible, setVisible] = useState(false);
 
-  // Swipe-to-dismiss state
   const dragHandleRef = useRef<HTMLDivElement>(null);
   const swipeStartY = useRef(0);
   const [swipeOffset, setSwipeOffset] = useState(0);
   const isSwiping = useRef(false);
 
-  // Animate in/out
   useEffect(() => {
     if (open) {
       setMounted(true);
@@ -37,8 +35,6 @@ export default function MobilePlayer({ open, onClose }: { open: boolean; onClose
       return () => clearTimeout(t);
     }
   }, [open]);
-
-  if (!mounted) return null;
 
   const track = yt.track;
   const position = seekDragging ? dragPosition : yt.position;
@@ -62,7 +58,6 @@ export default function MobilePlayer({ open, onClose }: { open: boolean; onClose
     setDragPosition(pct * duration);
   }, [duration]);
 
-  // Seek drag listeners
   useEffect(() => {
     if (!seekDragging) return;
     const getClientX = (e: MouseEvent | TouchEvent) => "touches" in e ? e.touches[0]?.clientX ?? 0 : e.clientX;
@@ -92,7 +87,6 @@ export default function MobilePlayer({ open, onClose }: { open: boolean; onClose
     };
   }, [seekDragging, duration, commitSeek]);
 
-  // Swipe-to-dismiss handlers
   const onSwipeStart = useCallback((e: React.TouchEvent) => {
     swipeStartY.current = e.touches[0].clientY;
     isSwiping.current = true;
@@ -114,6 +108,9 @@ export default function MobilePlayer({ open, onClose }: { open: boolean; onClose
     setSwipeOffset(0);
   }, [swipeOffset, onClose]);
 
+  // All hooks are above — safe to return null here
+  if (!mounted) return null;
+
   const remaining = duration > 0 ? duration - position : 0;
   const queueRemaining = yt.queue.length - (yt.queueIndex + 1);
 
@@ -130,7 +127,6 @@ export default function MobilePlayer({ open, onClose }: { open: boolean; onClose
         willChange: "transform",
       }}
     >
-      {/* Background with blurred album art */}
       <div className="absolute inset-0 bg-background">
         {track?.image && (
           <div
@@ -141,9 +137,7 @@ export default function MobilePlayer({ open, onClose }: { open: boolean; onClose
         <div className="absolute inset-0 bg-gradient-to-b from-background/40 via-background/70 to-background" />
       </div>
 
-      {/* Content */}
       <div className="relative flex flex-col flex-1 overflow-hidden">
-        {/* Drag handle + close button */}
         <div
           ref={dragHandleRef}
           className="flex items-center justify-center pt-3 pb-1 shrink-0"
@@ -176,7 +170,6 @@ export default function MobilePlayer({ open, onClose }: { open: boolean; onClose
           </button>
         </div>
 
-        {/* Album art */}
         <div className="flex-1 flex items-center justify-center px-10 py-4 min-h-0">
           {track?.image ? (
             <img
@@ -191,7 +184,6 @@ export default function MobilePlayer({ open, onClose }: { open: boolean; onClose
           )}
         </div>
 
-        {/* Track info */}
         <div className="px-8 shrink-0">
           <h2 className="text-xl font-bold truncate">{track?.name ?? "Not Playing"}</h2>
           <p className="text-sm text-muted truncate mt-0.5">{track?.artistName ?? ""}</p>
@@ -200,7 +192,6 @@ export default function MobilePlayer({ open, onClose }: { open: boolean; onClose
           )}
         </div>
 
-        {/* Seek bar */}
         <div className="px-8 mt-5 shrink-0">
           <div
             ref={seekRef}
@@ -232,7 +223,6 @@ export default function MobilePlayer({ open, onClose }: { open: boolean; onClose
           </div>
         </div>
 
-        {/* Controls */}
         <div className="flex items-center justify-center gap-5 mt-4 px-8 shrink-0">
           <button
             onClick={() => yt.toggleShuffle()}
@@ -283,7 +273,6 @@ export default function MobilePlayer({ open, onClose }: { open: boolean; onClose
           </button>
         </div>
 
-        {/* Bottom safe area spacer */}
         <div className="shrink-0 h-8" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }} />
       </div>
     </div>

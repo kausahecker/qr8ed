@@ -247,7 +247,7 @@ export async function GET(
 
   const { id } = await params;
 
-  const playlist = await prisma.playlist.findUnique({
+  let playlist = await prisma.playlist.findUnique({
     where: { id },
     include: {
       items: { orderBy: { position: "asc" } },
@@ -256,11 +256,21 @@ export async function GET(
   });
 
   if (!playlist) {
+    playlist = await prisma.playlist.findFirst({
+      where: { OR: [{ youtubeId: id }, { spotifyId: id }] },
+      include: {
+        items: { orderBy: { position: "asc" } },
+        user: { select: { name: true } },
+      },
+    });
+  }
+
+  if (!playlist) {
     return NextResponse.json({ error: "Playlist not found" }, { status: 404 });
   }
 
   const collaborator = await prisma.playlistCollaborator.findUnique({
-    where: { playlistId_userId: { playlistId: id, userId: user.id } },
+    where: { playlistId_userId: { playlistId: playlist.id, userId: user.id } },
   });
 
   if (playlist.userId !== user.id && !playlist.isPublic && !collaborator) {
@@ -289,7 +299,7 @@ export async function GET(
   if (isSpotify) {
     try {
       const synced = await syncSpotifyPlaylist(
-        id,
+        playlist.id,
         playlist.spotifyId!,
         playlist.items.map((t) => ({ id: t.id, spotifyId: t.spotifyId, trackName: t.trackName, artist: t.artist }))
       );
@@ -311,7 +321,7 @@ export async function GET(
   } else if (isYouTube) {
     try {
       const synced = await syncYouTubePlaylist(
-        id,
+        playlist.id,
         playlist.youtubeId!,
         playlist.userId,
         playlist.items.map((t) => ({ id: t.id, youtubeId: t.youtubeId, trackName: t.trackName, artist: t.artist }))
@@ -354,7 +364,7 @@ export async function GET(
           tracks.map((t, i) =>
             prisma.playlistTrack.create({
               data: {
-                playlistId: id,
+                playlistId: playlist.id,
                 trackName: t.name,
                 artist: t.artists,
                 album: "",
@@ -374,11 +384,11 @@ export async function GET(
   }
 
   const updatedPlaylist = (isSpotify || isYouTube)
-    ? await prisma.playlist.findUnique({ where: { id }, select: { name: true, description: true, image: true } })
+    ? await prisma.playlist.findUnique({ where: { id: playlist.id }, select: { name: true, description: true, image: true } })
     : null;
 
   const collaborators = await prisma.playlistCollaborator.findMany({
-    where: { playlistId: id },
+    where: { playlistId: playlist.id },
     include: { user: { select: { id: true, name: true, image: true } } },
     orderBy: { joinedAt: "asc" },
   });

@@ -568,7 +568,7 @@ function TrackRow({ track, index, albumImage, albumArtist, playing, progress, ha
       {onAddToQueue && (
         <button
           onClick={(e) => { e.stopPropagation(); onAddToQueue(); }}
-          className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-accent transition-all shrink-0 p-1 rounded hover:bg-accent/10"
+          className="sm:opacity-0 sm:group-hover:opacity-100 text-muted-foreground hover:text-accent transition-all shrink-0 p-1 rounded hover:bg-accent/10"
           title="Add to queue"
         >
           <ListMusic className="h-3.5 w-3.5" />
