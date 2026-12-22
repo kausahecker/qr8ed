@@ -813,6 +813,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
 
     const handler = async (event: { type: string; track: string; artist: string; album?: string; pkg: string; duration: number; position?: number; playing: boolean }) => {
       if (!event.track || !event.artist) return;
+      console.log("[qr8ed-ext]", event.type, event.track, "by", event.artist);
       const appName = friendlyAppName(event.pkg);
       if (event.type === "scrobble") {
         fetch("/api/scrobble", {
