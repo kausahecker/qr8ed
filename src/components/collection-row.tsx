@@ -244,13 +244,6 @@ function UserCard({ item }: { item: CollectionItem }) {
       className="group flex flex-col items-center shrink-0 w-[120px] text-center"
     >
       <div className="relative flex flex-col items-center">
-        {/* Lanyard clip */}
-        <div className="relative z-10 h-3 w-8 rounded-b-md" style={{ background: "linear-gradient(180deg, #3f3f46 0%, #27272a 100%)", boxShadow: "0 1px 3px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.1)" }}>
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 h-1.5 w-3 rounded-t-sm bg-[#52525b]" style={{ top: "-2px" }} />
-        </div>
-        {/* Lanyard strap */}
-        <div className="w-[3px] h-4" style={{ background: "linear-gradient(180deg, rgba(168,85,247,0.7), rgba(168,85,247,0.5))" }} />
-        {/* Badge card */}
         <div
           className="relative w-[108px] rounded-xl overflow-hidden transition-all duration-300 group-hover:shadow-purple-500/25 group-active:shadow-purple-500/25"
           style={{
@@ -259,11 +252,9 @@ function UserCard({ item }: { item: CollectionItem }) {
             border: "1px solid rgba(168,85,247,0.1)",
           }}
         >
-          {/* Purple header strip */}
           <div className="h-5 w-full flex items-center justify-center" style={{ background: "linear-gradient(135deg, rgba(168,85,247,0.3) 0%, rgba(139,92,246,0.2) 100%)" }}>
             <p className="text-[7px] font-bold uppercase tracking-[0.15em] text-purple-300/70">qr8ed</p>
           </div>
-          {/* Photo */}
           <div className="flex justify-center mt-2.5 mb-2">
             <div className="h-[56px] w-[56px] overflow-hidden rounded-lg" style={{ boxShadow: "0 2px 8px rgba(0,0,0,0.4), inset 0 0 0 1px rgba(255,255,255,0.06)" }}>
               {item.image ? (
@@ -275,12 +266,10 @@ function UserCard({ item }: { item: CollectionItem }) {
               )}
             </div>
           </div>
-          {/* Name + subtitle */}
           <div className="px-2 pb-2.5 text-center">
             <p className="truncate text-[11px] font-semibold text-foreground/90 transition-colors group-hover:text-purple-300 group-active:text-purple-300">{item.name}</p>
             {item.subtitle && <p className="truncate text-[9px] text-muted mt-0.5">{item.subtitle}</p>}
           </div>
-          {/* Bottom barcode strip */}
           <div className="h-4 mx-3 mb-2 rounded-sm flex items-center justify-center gap-px overflow-hidden opacity-30">
             {Array.from({ length: 18 }).map((_, i) => (
               <div key={i} className="h-full bg-purple-400/60" style={{ width: i % 3 === 0 ? "2px" : "1px" }} />

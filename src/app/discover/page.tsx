@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Search, X, Music, User, UserPlus, Check, Clock, ListMusic, Eye, EyeOff } from "lucide-react";
+import { Search, X, Music, User, UserPlus, Check, Clock, ListMusic } from "lucide-react";
 import AppShell from "@/components/app-shell";
 import EntityLink from "@/components/entity-link";
 import CollectionRow, { CollectionCard } from "@/components/collection-row";
@@ -332,13 +332,6 @@ function DiscoverContent() {
                         return (
                           <div key={u.id} className="group flex flex-col items-center">
                             <Link href={`/user/${u.id}`} className="flex flex-col items-center">
-                              {/* Lanyard clip */}
-                              <div className="relative z-10 h-3 w-8 rounded-b-md" style={{ background: "linear-gradient(180deg, #3f3f46 0%, #27272a 100%)", boxShadow: "0 1px 3px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.1)" }}>
-                                <div className="absolute left-1/2 -translate-x-1/2 h-1.5 w-3 rounded-t-sm bg-[#52525b]" style={{ top: "-2px" }} />
-                              </div>
-                              {/* Strap */}
-                              <div className="w-[3px] h-4" style={{ background: "linear-gradient(180deg, rgba(168,85,247,0.7), rgba(168,85,247,0.5))" }} />
-                              {/* Badge */}
                               <div
                                 className="relative w-[120px] rounded-xl overflow-hidden transition-all duration-300 group-hover:shadow-purple-500/25 group-active:shadow-purple-500/25"
                                 style={{
@@ -541,18 +534,14 @@ function DiscoverContent() {
             <div className="h-7 w-7 animate-spin rounded-full border-2 border-muted border-t-accent" />
           </div>
         ) : collections.length > 0 ? (
-          <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-8">
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
               {collections.map((c) => {
                 const isHidden = hiddenCollections.has(c.key);
                 const isEmpty = c.empty;
                 return (
-                  <div key={c.key} className="relative">
-                    <div
-                      className={`transition-opacity duration-300 ${isHidden ? "opacity-30 grayscale" : ""} ${isEmpty && !isHidden ? "opacity-50" : ""}`}
-                    >
-                      <CollectionCard title={c.title} description={c.description} items={c.items} collectionKey={c.key} showEye eyeHidden={isHidden} onToggleEye={() => toggleCollectionVisibility(c.key)} />
-                    </div>
+                  <div key={c.key} className={`relative transition-opacity duration-300 ${isHidden ? "opacity-30 grayscale" : ""} ${isEmpty && !isHidden ? "opacity-50" : ""}`}>
+                    <CollectionCard title={c.title} description={c.description} items={c.items} collectionKey={c.key} showEye eyeHidden={isHidden} onToggleEye={() => toggleCollectionVisibility(c.key)} />
                     {isEmpty && !isHidden && (
                       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                         <p className="text-[10px] text-muted bg-background/80 px-2 py-1 rounded-md">No data yet</p>
