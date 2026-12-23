@@ -106,13 +106,23 @@ export default function NowPlayingSidebar() {
     const onExtMedia = (e: Event) => {
       const d = (e as CustomEvent).detail;
       if (!d?.track) return;
-      setAndroidMedia(d);
+      setAndroidMedia((prev) => {
+        // On track change, reset position to avoid stale position from old track
+        if (prev && (prev.track !== d.track || prev.artist !== d.artist)) {
+          setPosition(0);
+        }
+        return d;
+      });
       setIsPlaying(d.playbackStatus === "playing");
-      if (d.duration > 0) {
-        setDuration(d.duration);
-        lastGoodDuration.current = d.duration;
+      const dur = d.duration > 0 ? d.duration : 0;
+      if (dur > 0) {
+        setDuration(dur);
+        lastGoodDuration.current = dur;
       }
-      if (!seekDragging && d.position != null && Date.now() > seekCooldownUntil.current) setPosition(d.position);
+      if (!seekDragging && d.position != null && Date.now() > seekCooldownUntil.current) {
+        const clampedPos = dur > 0 ? Math.min(d.position, dur) : d.position;
+        setPosition(Math.max(0, clampedPos));
+      }
     };
     window.addEventListener("qr8ed:external-media", onExtMedia);
     return () => window.removeEventListener("qr8ed:external-media", onExtMedia);
@@ -234,13 +244,18 @@ export default function NowPlayingSidebar() {
   }, [sseState, seekDragging, volDragging]);
 
   // Tick position forward when playing (only when no native timestamp polling)
+  const durationRef = useRef(duration);
+  durationRef.current = duration > 0 ? duration : lastGoodDuration.current;
   useEffect(() => {
     if (positionTimer.current) clearInterval(positionTimer.current);
     const hasNativeTimestamp = !!window.deviceConnector?.mediaTimestamp;
-    const effectiveDuration = duration > 0 ? duration : lastGoodDuration.current;
-    if (isPlaying && effectiveDuration > 0 && !hasNativeTimestamp && !seekDragging) {
+    if (isPlaying && durationRef.current > 0 && !hasNativeTimestamp && !seekDragging) {
       positionTimer.current = setInterval(() => {
-        setPosition((p) => Math.min(p + 1, effectiveDuration));
+        setPosition((p) => {
+          const maxDur = durationRef.current;
+          if (maxDur <= 0) return p;
+          return Math.min(p + 1, maxDur);
+        });
       }, 1000);
     }
     return () => { if (positionTimer.current) clearInterval(positionTimer.current); };
@@ -513,7 +528,7 @@ export default function NowPlayingSidebar() {
   const effectiveIsPlaying = isYtCurrent ? yt.playing : isPlaying;
 
   const stableDuration = effectiveDuration;
-  const progress = stableDuration > 0 ? effectivePosition / stableDuration : 0;
+  const progress = stableDuration > 0 ? Math.max(0, Math.min(1, effectivePosition / stableDuration)) : 0;
   const VolumeIcon = isMuted || volume === 0 ? VolumeX : volume < 50 ? Volume1 : Volume2;
 
   const isAndroidApp = typeof navigator !== "undefined" && /qr8ed\/android/i.test(navigator.userAgent);

@@ -179,19 +179,16 @@ export default function Home() {
   const yt = useYouTubePlayer();
 
   const fetchActivity = useCallback(() => {
+    const androidEntry = androidActiveRef.current;
+    if (androidEntry) {
+      // Android is actively playing — skip server poll entirely to prevent flickering.
+      // The Android CustomEvent listener already keeps `playing` up to date.
+      return;
+    }
     fetch("/api/scrobble/activity")
       .then((r) => r.json())
       .then((d) => {
         const nowPlaying: ActivityEntry[] = d.playing ?? [];
-        const androidEntry = androidActiveRef.current;
-        if (androidEntry) {
-          const alreadyInServer = nowPlaying.some(
-            (p) => p.track === androidEntry.track && p.artist === androidEntry.artist
-          );
-          if (!alreadyInServer) {
-            nowPlaying.unshift(androidEntry);
-          }
-        }
         setPlaying(nowPlaying);
         const raw: ActivityEntry[] = d.history ?? [];
         const seen = new Set<string>();
@@ -219,6 +216,7 @@ export default function Home() {
   }, [fetchActivity]);
 
   // Android: listen for external media events directly for instant updates
+  const lastAndroidTrackRef = useRef<string>("");
   useEffect(() => {
     const onExtMedia = (e: Event) => {
       const d = (e as CustomEvent).detail;
@@ -233,10 +231,27 @@ export default function Home() {
         app: d.app || "External",
         source: "android",
         timestamp: new Date().toISOString(),
-        scrobbler: "Android",
       };
       if (d.playbackStatus === "paused") {
         androidActiveRef.current = null;
+        // On pause, fetch to restore server-based state
+        fetch("/api/scrobble/activity")
+          .then((r) => r.json())
+          .then((data) => {
+            setPlaying(data.playing ?? []);
+            const raw: ActivityEntry[] = data.history ?? [];
+            const seen = new Set<string>();
+            for (const p of (data.playing ?? [])) {
+              seen.add(`${p.track.toLowerCase().trim()}|${p.artist.toLowerCase().trim()}`);
+            }
+            setHistory(raw.filter((h: ActivityEntry) => {
+              const key = `${h.track.toLowerCase().trim()}|${h.artist.toLowerCase().trim()}`;
+              if (seen.has(key)) return false;
+              seen.add(key);
+              return true;
+            }));
+          })
+          .catch(() => {});
       } else {
         androidActiveRef.current = entry;
       }
@@ -248,6 +263,28 @@ export default function Home() {
         }
         return [entry, ...prev.filter(p => p.track !== d.track || p.artist !== d.artist)];
       });
+      // On track change, fetch history (but not playing) to keep history list fresh
+      const trackKey = `${d.track}|${d.artist}`;
+      if (trackKey !== lastAndroidTrackRef.current) {
+        lastAndroidTrackRef.current = trackKey;
+        fetch("/api/scrobble/activity")
+          .then((r) => r.json())
+          .then((data) => {
+            const raw: ActivityEntry[] = data.history ?? [];
+            const currentAndroid = androidActiveRef.current;
+            const seen = new Set<string>();
+            if (currentAndroid) {
+              seen.add(`${currentAndroid.track.toLowerCase().trim()}|${currentAndroid.artist.toLowerCase().trim()}`);
+            }
+            setHistory(raw.filter((h: ActivityEntry) => {
+              const key = `${h.track.toLowerCase().trim()}|${h.artist.toLowerCase().trim()}`;
+              if (seen.has(key)) return false;
+              seen.add(key);
+              return true;
+            }));
+          })
+          .catch(() => {});
+      }
     };
     window.addEventListener("qr8ed:external-media", onExtMedia);
     return () => window.removeEventListener("qr8ed:external-media", onExtMedia);
