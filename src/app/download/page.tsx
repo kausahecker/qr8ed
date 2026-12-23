@@ -41,10 +41,10 @@ export default function DownloadPage() {
           <div className="rounded-2xl ring-1 ring-border bg-surface p-4">
             <div className="flex items-center gap-2 mb-1">
               <WindowsIcon className="h-4 w-4 text-[#0078D4]" />
-              <h3 className="text-sm font-semibold">Windows Desktop App</h3>
+              <h3 className="text-sm font-semibold">Windows App</h3>
             </div>
             <p className="text-[11px] text-muted-foreground mb-3 text-left">
-              Activity tracking, system tray, auto-scrobbling
+              Full qr8ed experience on your PC
             </p>
 
             <a
@@ -91,9 +91,9 @@ export default function DownloadPage() {
             <ul className="space-y-2">
               {[
                 { title: "Everything from the web app", desc: "Library, discover, playlists, friends" },
-                { title: "Auto-tracking (Windows)", desc: "Spotify, YouTube, VLC — anything on your PC" },
+                { title: "Auto-tracking", desc: "Detects music from Spotify, YouTube, and more" },
                 { title: "No API keys needed", desc: "Just sign in with Google" },
-                { title: "System tray (Windows)", desc: "Runs quietly in the background" },
+                { title: "Background playback", desc: "Keeps running when you switch apps" },
               ].map((item) => (
                 <li key={item.title} className="flex items-start gap-2">
                   <Check className="mt-0.5 h-3 w-3 shrink-0 text-accent" />

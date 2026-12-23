@@ -683,7 +683,7 @@ export default function ConnectionsPage() {
                         </div>
                         <div>
                           <p className="text-sm font-medium">qr8ed for Windows</p>
-                          <p className="text-[11px] text-muted-foreground">Desktop app with activity tracking</p>
+                          <p className="text-[11px] text-muted-foreground">Full experience with activity tracking</p>
                         </div>
                       </div>
                       <a
