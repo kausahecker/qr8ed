@@ -102,7 +102,7 @@ type ActivityEntry = {
 };
 
 function sourceLabel(source: string, clientId?: string | null, app?: string | null): string {
-  if (source === "youtube") return clientId === "android" ? "qr8ed (Phone)" : "qr8ed";
+  if (source === "youtube") return clientId === "android" ? "qr8ed (Phone)" : clientId === "windows" ? "qr8ed (Windows)" : "qr8ed";
   if (source === "device-connector" || source === "scrobbler") return app || "Desktop";
   if (source === "android-media-listener") return app ? `${app} (Phone)` : "Phone";
   return source;

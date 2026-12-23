@@ -52,14 +52,23 @@ function dateLabel(ts: string): string {
 
 function SourceBadge({ source, clientId, app }: { source: string; clientId?: string | null; app?: string | null }) {
   const isAndroidQr8ed = source === "youtube" && clientId === "android";
-  const isWebQr8ed = source === "youtube" && clientId !== "android";
-  const isDesktopScrobble = source === "device-connector" || source === "scrobbler";
+  const isWindowsQr8ed = source === "youtube" && clientId === "windows";
+  const isWebQr8ed = source === "youtube" && clientId !== "android" && clientId !== "windows";
+  const isWindowsScrobble = source === "device-connector" || source === "scrobbler";
   const isAndroidScrobble = source === "android-media-listener";
 
   if (isAndroidQr8ed) {
     return (
       <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-purple-400 bg-purple-400/10 px-1.5 py-0.5 rounded-full" title="Played on qr8ed (Android)">
         <Smartphone className="h-2.5 w-2.5" />
+        qr8ed
+      </span>
+    );
+  }
+  if (isWindowsQr8ed) {
+    return (
+      <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-purple-400 bg-purple-400/10 px-1.5 py-0.5 rounded-full" title="Played on qr8ed (Windows)">
+        <Monitor className="h-2.5 w-2.5" />
         qr8ed
       </span>
     );
@@ -72,11 +81,11 @@ function SourceBadge({ source, clientId, app }: { source: string; clientId?: str
       </span>
     );
   }
-  if (isDesktopScrobble) {
+  if (isWindowsScrobble) {
     return (
-      <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-purple-400 bg-purple-400/10 px-1.5 py-0.5 rounded-full" title={app ? `Scrobbled from ${app} (Desktop)` : "Desktop scrobble"}>
+      <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-purple-400 bg-purple-400/10 px-1.5 py-0.5 rounded-full" title={app ? `Scrobbled from ${app} (Windows)` : "Windows scrobble"}>
         <Monitor className="h-2.5 w-2.5" />
-        {app || "Desktop"}
+        {app || "Windows"}
       </span>
     );
   }
