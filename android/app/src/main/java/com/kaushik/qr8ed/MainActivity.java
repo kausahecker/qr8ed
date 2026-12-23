@@ -8,13 +8,17 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Build;
 import android.os.Bundle;
+import android.net.Uri;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
 import android.service.notification.NotificationListenerService;
 import android.util.Log;
+import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 
@@ -45,6 +49,14 @@ public class MainActivity extends BridgeActivity {
                 WebView.RENDERER_PRIORITY_IMPORTANT, false
             );
         }
+
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage msg) {
+                Log.d("WebConsole", msg.message());
+                return true;
+            }
+        });
 
         webView.addJavascriptInterface(new PlaybackBridge(), "QR8EDNative");
 
@@ -138,10 +150,25 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         checkNotificationListenerPermission();
+        requestBatteryOptimizationExemption();
         // Push current external media state to WebView — immediately + delayed for WebView load
         pushCurrentMediaToWebView();
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(this::pushCurrentMediaToWebView, 3000);
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(this::pushCurrentMediaToWebView, 8000);
+    }
+
+    private void requestBatteryOptimizationExemption() {
+        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+        if (pm == null || pm.isIgnoringBatteryOptimizations(getPackageName())) return;
+        if (getSharedPreferences("qr8ed", MODE_PRIVATE).getBoolean("battery_opt_asked", false)) return;
+        getSharedPreferences("qr8ed", MODE_PRIVATE).edit().putBoolean("battery_opt_asked", true).apply();
+        Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+        intent.setData(Uri.parse("package:" + getPackageName()));
+        try {
+            startActivity(intent);
+        } catch (Exception e) {
+            Log.d("qr8ed", "Could not request battery optimization exemption", e);
+        }
     }
 
     private void pushCurrentMediaToWebView() {

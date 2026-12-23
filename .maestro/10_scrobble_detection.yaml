@@ -1,0 +1,28 @@
+appId: com.kaushik.qr8ed
+tags:
+  - smoke
+  - scrobble
+name: "Scrobble - External Media Detection"
+---
+- launchApp:
+    appId: com.kaushik.qr8ed
+    clearState: false
+
+- extendedWaitUntil:
+    visible: "qr8ed"
+    timeout: 15000
+
+# Wait for media detection from external apps (Spotify etc)
+# The MediaListenerService broadcasts events to the WebView
+- waitForAnimationToEnd
+
+# Take screenshot to see if any media is showing in the now-playing bar
+- takeScreenshot: scrobble_initial_state
+
+# Wait longer for detection to propagate
+- swipe:
+    start: "50%, 50%"
+    end: "50%, 50%"
+    duration: 100
+
+- takeScreenshot: scrobble_after_wait

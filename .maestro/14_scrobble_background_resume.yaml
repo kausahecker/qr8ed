@@ -1,0 +1,40 @@
+appId: com.kaushik.qr8ed
+tags:
+  - smoke
+  - scrobble
+  - lifecycle
+name: "Scrobble - Background and Resume"
+---
+- launchApp:
+    appId: com.kaushik.qr8ed
+    clearState: false
+
+- extendedWaitUntil:
+    visible: "qr8ed"
+    timeout: 15000
+
+- waitForAnimationToEnd
+- takeScreenshot: before_background
+
+# Press Home to background the app
+- pressKey: Home
+
+# Wait a few seconds in background
+- swipe:
+    start: "50%, 50%"
+    end: "50%, 50%"
+    duration: 100
+
+# Re-launch the app (should resume, not cold start)
+- launchApp:
+    appId: com.kaushik.qr8ed
+    clearState: false
+
+- extendedWaitUntil:
+    visible: "qr8ed"
+    timeout: 15000
+
+- waitForAnimationToEnd
+- takeScreenshot: after_resume
+
+# Media state should still be visible after resume

@@ -1,0 +1,43 @@
+appId: com.kaushik.qr8ed
+tags:
+  - smoke
+  - scrobble
+  - interaction
+name: "Scrobble - Scroll Pages While Playing"
+---
+- launchApp:
+    appId: com.kaushik.qr8ed
+    clearState: false
+
+- extendedWaitUntil:
+    visible: "qr8ed"
+    timeout: 15000
+
+- waitForAnimationToEnd
+
+# Scroll the home page while media is playing
+- swipe:
+    start: "50%, 60%"
+    end: "50%, 20%"
+    duration: 400
+
+- takeScreenshot: home_scroll_while_playing
+
+# Scroll back up
+- swipe:
+    start: "50%, 20%"
+    end: "50%, 60%"
+    duration: 400
+
+- takeScreenshot: home_scroll_back
+
+# Go to Library and scroll
+- tapOn: "Library"
+- waitForAnimationToEnd
+
+- swipe:
+    start: "50%, 60%"
+    end: "50%, 20%"
+    duration: 400
+
+- takeScreenshot: library_scroll_while_playing

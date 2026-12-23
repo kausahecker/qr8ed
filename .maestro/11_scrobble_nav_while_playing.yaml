@@ -1,0 +1,39 @@
+appId: com.kaushik.qr8ed
+tags:
+  - smoke
+  - scrobble
+  - navigation
+name: "Scrobble - Navigate While Media Playing"
+---
+- launchApp:
+    appId: com.kaushik.qr8ed
+    clearState: false
+
+- extendedWaitUntil:
+    visible: "qr8ed"
+    timeout: 15000
+
+- waitForAnimationToEnd
+- takeScreenshot: scrobble_nav_home
+
+# Navigate through all tabs while media is playing
+# The now-playing bar should persist across all pages
+- tapOn: "Library"
+- waitForAnimationToEnd
+- takeScreenshot: scrobble_nav_library
+
+- tapOn: "Discover"
+- waitForAnimationToEnd
+- takeScreenshot: scrobble_nav_discover
+
+- tapOn: "Friends"
+- waitForAnimationToEnd
+- takeScreenshot: scrobble_nav_friends
+
+- tapOn: "History"
+- waitForAnimationToEnd
+- takeScreenshot: scrobble_nav_history
+
+- tapOn: "Home"
+- waitForAnimationToEnd
+- takeScreenshot: scrobble_nav_home_return

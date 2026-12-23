@@ -1,0 +1,34 @@
+appId: com.kaushik.qr8ed
+tags:
+  - smoke
+  - scrobble
+  - slider
+name: "Scrobble - Seek Slider Interaction"
+---
+- launchApp:
+    appId: com.kaushik.qr8ed
+    clearState: false
+
+- extendedWaitUntil:
+    visible: "qr8ed"
+    timeout: 15000
+
+- waitForAnimationToEnd
+- takeScreenshot: seek_before
+
+# The now-playing bar with seek slider is near the bottom
+# Try dragging the seek slider from left to right
+- swipe:
+    start: "10%, 88%"
+    end: "60%, 88%"
+    duration: 800
+
+- takeScreenshot: seek_mid_drag
+
+# Try dragging back
+- swipe:
+    start: "60%, 88%"
+    end: "20%, 88%"
+    duration: 800
+
+- takeScreenshot: seek_after_drag

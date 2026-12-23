@@ -800,13 +800,18 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
       const key = `${track}|${artist}`;
       if (cachedArt.key === key) return cachedArt.url;
       try {
+        console.log("[qr8ed-ext] fetching art for:", track, artist);
         const r = await fetch(`/api/album-art?track=${encodeURIComponent(track)}&artist=${encodeURIComponent(artist)}`);
         if (r.ok) {
           const d = await r.json();
+          console.log("[qr8ed-ext] art result:", d.image ? "found" : "null");
           cachedArt = { key, url: d.image ?? null };
           return cachedArt.url;
         }
-      } catch {}
+        console.log("[qr8ed-ext] art fetch failed:", r.status);
+      } catch (e) {
+        console.error("[qr8ed-ext] art fetch error:", e);
+      }
       cachedArt = { key, url: null };
       return null;
     };
@@ -817,7 +822,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
 
     const handler = async (event: { type: string; track: string; artist: string; album?: string; pkg: string; duration: number; position?: number; playing: boolean }) => {
       if (!event.track || !event.artist) return;
-      console.log("[qr8ed-ext]", event.type, event.track, "by", event.artist);
+      console.log("[qr8ed-ext]", event.type, event.track, "by", event.artist, "dur=" + event.duration, "pos=" + event.position);
       const appName = friendlyAppName(event.pkg);
       if (event.type === "scrobble") {
         fetch("/api/scrobble", {
@@ -830,9 +835,11 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
             source: "android-media-listener",
             app: appName,
           }),
-        }).then((r) => {
+        }).then(async (r) => {
+          const txt = await r.text().catch(() => "");
+          console.log("[qr8ed-ext] scrobble response:", r.status, txt);
           if (r.ok) window.dispatchEvent(new Event("qr8ed:scrobbled"));
-        }).catch(() => {});
+        }).catch((e) => console.error("[qr8ed-ext] scrobble fetch error:", e));
       }
       if (event.type === "media_detected" || event.type === "media_playing") {
         const posSeconds = event.position ? event.position / 1000 : 0;
@@ -851,7 +858,8 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
             image: cachedImage, playbackStatus: "playing",
             position: posSeconds, duration: durSeconds, app: appName,
           }),
-        }).catch(() => {});
+        }).then(r => { if (!r.ok) console.log("[qr8ed-ext] media-status error:", r.status); })
+         .catch((e) => console.error("[qr8ed-ext] media-status fetch error:", e));
         if (!cachedImage) {
           fetchArt(event.track, event.artist).then((image) => {
             if (image) {
