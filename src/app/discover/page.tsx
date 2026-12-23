@@ -307,41 +307,48 @@ function DiscoverContent() {
                       <span className="h-1 w-1 rounded-full bg-purple-400" />
                       People
                     </h3>
-                    <div className="flex flex-col gap-0.5">
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                       {searchUsers.map((u) => {
                         const isFriend = u.friendship?.status === "accepted";
                         const isPending = u.friendship?.status === "pending";
                         return (
-                          <div key={u.id} className="flex items-center gap-3 rounded-lg p-2.5 transition-all hover:bg-surface-hover active:bg-surface-hover">
-                            <Link href={`/user/${u.id}`} className="flex items-center gap-3 min-w-0 flex-1">
-                              {u.image ? (
-                                <img src={u.image} alt="" className="h-10 w-10 rounded-full ring-1 ring-border shrink-0" referrerPolicy="no-referrer" />
-                              ) : (
-                                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-surface ring-1 ring-border text-muted shrink-0">
-                                  <User className="h-5 w-5 opacity-40" />
-                                </div>
-                              )}
-                              <p className="truncate text-sm font-medium">{u.name ?? "Unknown"}</p>
+                          <div key={u.id} className="group flex flex-col items-center gap-2.5 rounded-xl p-3 transition-all hover:bg-surface/80 active:bg-surface/80">
+                            <Link href={`/user/${u.id}`} className="relative">
+                              <div className="h-24 w-24 overflow-hidden rounded-full bg-surface shadow-md transition-all group-hover:shadow-purple-500/20 group-active:shadow-purple-500/20 group-hover:shadow-lg group-active:shadow-lg" style={{ boxShadow: "0 0 0 2px rgba(168,85,247,0.35), 0 4px 12px rgba(0,0,0,0.4)" }}>
+                                {u.image ? (
+                                  <img src={u.image} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 group-active:scale-105" referrerPolicy="no-referrer" />
+                                ) : (
+                                  <div className="flex h-full w-full items-center justify-center text-purple-400/60">
+                                    <User className="h-10 w-10" />
+                                  </div>
+                                )}
+                              </div>
+                              <div className="absolute -bottom-0.5 -right-0.5 h-5 w-5 rounded-full bg-purple-500 ring-2 ring-background flex items-center justify-center">
+                                <User className="h-2.5 w-2.5 text-white" />
+                              </div>
+                            </Link>
+                            <Link href={`/user/${u.id}`} className="w-full text-center">
+                              <p className="truncate text-sm font-medium transition-colors group-hover:text-purple-400 group-active:text-purple-400">{u.name ?? "Unknown"}</p>
                             </Link>
                             {isFriend ? (
-                              <Link href={`/user/${u.id}`} className="flex items-center gap-1 text-[11px] text-accent shrink-0">
+                              <Link href={`/user/${u.id}`} className="flex items-center gap-1 text-[11px] text-green-400">
                                 <Check className="h-3 w-3" />
                                 Friends
                               </Link>
                             ) : isPending && u.friendship?.direction === "sent" ? (
-                              <span className="flex items-center gap-1 text-[11px] text-muted shrink-0">
+                              <span className="flex items-center gap-1 text-[11px] text-muted">
                                 <Clock className="h-3 w-3" />
                                 Sent
                               </span>
                             ) : isPending && u.friendship?.direction === "received" ? (
-                              <Link href={`/user/${u.id}`} className="rounded-lg bg-accent px-3 py-1.5 text-[11px] font-medium text-white hover:opacity-90 active:opacity-90 shrink-0 press">
+                              <Link href={`/user/${u.id}`} className="rounded-lg bg-purple-500 px-3 py-1.5 text-[11px] font-medium text-white hover:opacity-90 active:opacity-90 press">
                                 View request
                               </Link>
                             ) : (
                               <button
                                 onClick={() => sendRequest(u.id)}
                                 disabled={requestLoading.has(u.id)}
-                                className="flex items-center gap-1 rounded-lg ring-1 ring-accent/50 px-3 py-1.5 text-[11px] font-medium text-accent hover:bg-accent/10 active:bg-accent/10 disabled:opacity-50 shrink-0 press"
+                                className="flex items-center gap-1 rounded-full ring-1 ring-purple-400/50 px-3 py-1 text-[11px] font-medium text-purple-400 hover:bg-purple-400/10 active:bg-purple-400/10 disabled:opacity-50 press"
                               >
                                 <UserPlus className="h-3 w-3" />
                                 Add

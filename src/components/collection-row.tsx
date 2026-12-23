@@ -2,12 +2,12 @@
 
 import { useRef } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Music, User, ListMusic } from "lucide-react";
+import { ChevronLeft, ChevronRight, Music, User, ListMusic, LayoutGrid } from "lucide-react";
 import EntityLink from "@/components/entity-link";
 import { useImageColor } from "@/lib/use-image-color";
 
 type CollectionItem = {
-  type: "track" | "artist" | "album" | "user" | "playlist";
+  type: "track" | "artist" | "album" | "user" | "playlist" | "collection";
   id: string;
   name: string;
   subtitle?: string;
@@ -243,17 +243,124 @@ function UserCard({ item }: { item: CollectionItem }) {
       href={`/user/${item.id}`}
       className="group flex flex-col items-center shrink-0 w-[130px] text-center"
     >
-      <div className="h-[100px] w-[100px] overflow-hidden rounded-full bg-surface ring-1 ring-border shadow-md transition-all group-hover:ring-accent/30 group-active:ring-accent/30 group-hover:shadow-lg group-active:shadow-lg">
-        {item.image ? (
-          <img src={item.image} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 group-active:scale-105" referrerPolicy="no-referrer" />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center text-muted">
-            <User className="h-8 w-8 opacity-40" />
-          </div>
-        )}
+      <div className="relative">
+        <div className="h-[100px] w-[100px] overflow-hidden rounded-full bg-surface shadow-md transition-all group-hover:shadow-purple-500/20 group-active:shadow-purple-500/20 group-hover:shadow-lg group-active:shadow-lg" style={{ boxShadow: "0 0 0 2px rgba(168,85,247,0.35), 0 4px 12px rgba(0,0,0,0.4)" }}>
+          {item.image ? (
+            <img src={item.image} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 group-active:scale-105" referrerPolicy="no-referrer" />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center text-purple-400/60">
+              <User className="h-8 w-8" />
+            </div>
+          )}
+        </div>
+        <div className="absolute -bottom-0.5 -right-0.5 h-5 w-5 rounded-full bg-purple-500 ring-2 ring-background flex items-center justify-center">
+          <User className="h-2.5 w-2.5 text-white" />
+        </div>
       </div>
-      <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-accent group-active:text-accent w-full">{item.name}</p>
+      <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-purple-400 group-active:text-purple-400 w-full">{item.name}</p>
       {item.subtitle && <p className="truncate text-xs text-muted w-full">{item.subtitle}</p>}
+    </Link>
+  );
+}
+
+function InternalCollectionCard({ item }: { item: CollectionItem }) {
+  const thumbs = (item.extra?.thumbs as string[] | undefined) ?? [];
+  const count = (item.extra?.count as number | undefined) ?? 0;
+  return (
+    <Link
+      href={`/discover#${item.id}`}
+      className="group flex flex-col shrink-0 w-[150px] text-left"
+    >
+      <div
+        className="relative aspect-square rounded-xl overflow-hidden transition-all duration-300 group-hover:shadow-xl group-active:shadow-xl"
+        style={{
+          background: "linear-gradient(145deg, #1a1424 0%, #12101a 40%, #1a1424 100%)",
+          boxShadow: "inset 0 1px 0 rgba(168,85,247,0.08), inset 0 -1px 0 rgba(0,0,0,0.4), 0 2px 12px rgba(0,0,0,0.5)",
+          border: "1px solid rgba(168,85,247,0.12)",
+        }}
+      >
+        <div className="absolute inset-0 rounded-xl" style={{ background: "linear-gradient(180deg, rgba(168,85,247,0.06) 0%, transparent 40%)" }} />
+        <div className="absolute top-[10%] left-[10%] right-[10%] bottom-[10%] grid grid-cols-2 grid-rows-2 gap-[6%] z-10">
+          {[0, 1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="rounded-lg overflow-hidden transition-transform duration-300 group-hover:scale-[1.03] group-active:scale-[1.03]"
+              style={{
+                boxShadow: "0 2px 8px rgba(0,0,0,0.5), inset 0 0.5px 0 rgba(255,255,255,0.06)",
+                border: "1px solid rgba(255,255,255,0.06)",
+              }}
+            >
+              {thumbs[i] ? (
+                <img src={thumbs[i]} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <div className="h-full w-full bg-purple-950/40 flex items-center justify-center">
+                  <Music className="h-3 w-3 text-purple-400/30" />
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+        <div
+          className="absolute bottom-0 left-0 right-0 h-[35%] z-20 pointer-events-none"
+          style={{ background: "linear-gradient(to top, rgba(10,8,16,0.9) 0%, transparent 100%)" }}
+        />
+        <div className="absolute bottom-[6%] left-[10%] right-[10%] z-20">
+          <p className="text-[10px] font-medium text-purple-300/80">{count} {count === 1 ? "item" : "items"}</p>
+        </div>
+      </div>
+      <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-purple-400 group-active:text-purple-400">{item.name}</p>
+      {item.subtitle && <p className="truncate text-xs text-muted">{item.subtitle}</p>}
+    </Link>
+  );
+}
+
+export function CollectionCard({ title, description, items, collectionKey }: { title: string; description: string; items: CollectionItem[]; collectionKey: string }) {
+  const thumbs = items.slice(0, 4).map((it) => it.image).filter(Boolean) as string[];
+  return (
+    <Link
+      href={`/discover#${collectionKey}`}
+      className="group flex flex-col shrink-0 w-[150px] text-left"
+    >
+      <div
+        className="relative aspect-square rounded-xl overflow-hidden transition-all duration-300 group-hover:shadow-xl group-active:shadow-xl"
+        style={{
+          background: "linear-gradient(145deg, #1a1424 0%, #12101a 40%, #1a1424 100%)",
+          boxShadow: "inset 0 1px 0 rgba(168,85,247,0.08), inset 0 -1px 0 rgba(0,0,0,0.4), 0 2px 12px rgba(0,0,0,0.5)",
+          border: "1px solid rgba(168,85,247,0.12)",
+        }}
+      >
+        <div className="absolute inset-0 rounded-xl" style={{ background: "linear-gradient(180deg, rgba(168,85,247,0.06) 0%, transparent 40%)" }} />
+        <div className="absolute top-[10%] left-[10%] right-[10%] bottom-[10%] grid grid-cols-2 grid-rows-2 gap-[6%] z-10">
+          {[0, 1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="rounded-lg overflow-hidden transition-transform duration-300 group-hover:scale-[1.03] group-active:scale-[1.03]"
+              style={{
+                boxShadow: "0 2px 8px rgba(0,0,0,0.5), inset 0 0.5px 0 rgba(255,255,255,0.06)",
+                border: "1px solid rgba(255,255,255,0.06)",
+              }}
+            >
+              {thumbs[i] ? (
+                <img src={thumbs[i]} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <div className="h-full w-full bg-purple-950/40 flex items-center justify-center">
+                  <Music className="h-3 w-3 text-purple-400/30" />
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+        <div
+          className="absolute bottom-0 left-0 right-0 h-[35%] z-20 pointer-events-none"
+          style={{ background: "linear-gradient(to top, rgba(10,8,16,0.9) 0%, transparent 100%)" }}
+        />
+        <div className="absolute bottom-[6%] left-[10%] right-[10%] z-20 flex items-center gap-1">
+          <LayoutGrid className="h-2.5 w-2.5 text-purple-400/60" />
+          <p className="text-[10px] font-medium text-purple-300/80">{items.length} {items.length === 1 ? "item" : "items"}</p>
+        </div>
+      </div>
+      <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-purple-400 group-active:text-purple-400">{title}</p>
+      <p className="truncate text-xs text-muted">{description}</p>
     </Link>
   );
 }
@@ -265,6 +372,7 @@ function ItemCard({ item }: { item: CollectionItem }) {
     case "album": return <AlbumCard item={item} />;
     case "playlist": return <PlaylistCard item={item} />;
     case "user": return <UserCard item={item} />;
+    case "collection": return <InternalCollectionCard item={item} />;
     default: return null;
   }
 }
