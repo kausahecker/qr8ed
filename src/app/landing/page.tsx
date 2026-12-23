@@ -656,7 +656,7 @@ export default function LandingPage() {
           </div>
           <div className="flex items-center gap-6 text-xs text-muted/40">
             <Link href="/privacy" className="hover:text-muted transition-colors">Privacy</Link>
-            <span>&copy; {new Date().getFullYear()} qr8ed</span>
+            <span>&copy; 2025 qr8ed</span>
           </div>
         </div>
       </footer>
