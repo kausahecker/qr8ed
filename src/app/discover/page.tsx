@@ -535,25 +535,31 @@ function DiscoverContent() {
           </div>
         ) : collections.length > 0 ? (
           <div className="flex flex-col gap-8">
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-              {collections.map((c) => {
-                const isHidden = hiddenCollections.has(c.key);
-                const isEmpty = c.empty;
-                return (
-                  <div key={c.key} className={`relative transition-opacity duration-300 ${isHidden ? "opacity-30 grayscale" : ""} ${isEmpty && !isHidden ? "opacity-50" : ""}`}>
-                    <CollectionCard title={c.title} description={c.description} items={c.items} collectionKey={c.key} showEye eyeHidden={isHidden} onToggleEye={() => toggleCollectionVisibility(c.key)} />
-                    {isEmpty && !isHidden && (
-                      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                        <p className="text-[10px] text-muted bg-background/80 px-2 py-1 rounded-md">No data yet</p>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
             {collections.filter((c) => !hiddenCollections.has(c.key) && c.items.length > 0).map((c) => (
               <CollectionRow key={c.key} title={c.title} description={c.description} items={c.items} />
             ))}
+            <div>
+              <h3 className="text-xs font-semibold text-muted uppercase tracking-widest mb-4 flex items-center gap-2">
+                <span className="h-1 w-1 rounded-full bg-purple-400" />
+                Collections
+              </h3>
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                {collections.map((c) => {
+                  const isHidden = hiddenCollections.has(c.key);
+                  const isEmpty = c.empty;
+                  return (
+                    <div key={c.key} className={`relative transition-opacity duration-300 ${isHidden ? "opacity-30 grayscale" : ""} ${isEmpty && !isHidden ? "opacity-50" : ""}`}>
+                      <CollectionCard title={c.title} description={c.description} items={c.items} collectionKey={c.key} showEye eyeHidden={isHidden} onToggleEye={() => toggleCollectionVisibility(c.key)} />
+                      {isEmpty && !isHidden && (
+                        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                          <p className="text-[10px] text-muted bg-background/80 px-2 py-1 rounded-md">No data yet</p>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center py-20 text-muted">
