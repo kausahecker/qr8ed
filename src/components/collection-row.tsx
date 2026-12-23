@@ -241,24 +241,53 @@ function UserCard({ item }: { item: CollectionItem }) {
   return (
     <Link
       href={`/user/${item.id}`}
-      className="group flex flex-col items-center shrink-0 w-[130px] text-center"
+      className="group flex flex-col items-center shrink-0 w-[120px] text-center"
     >
-      <div className="relative">
-        <div className="h-[100px] w-[100px] overflow-hidden rounded-full bg-surface shadow-md transition-all group-hover:shadow-purple-500/20 group-active:shadow-purple-500/20 group-hover:shadow-lg group-active:shadow-lg" style={{ boxShadow: "0 0 0 2px rgba(168,85,247,0.35), 0 4px 12px rgba(0,0,0,0.4)" }}>
-          {item.image ? (
-            <img src={item.image} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 group-active:scale-105" referrerPolicy="no-referrer" />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center text-purple-400/60">
-              <User className="h-8 w-8" />
-            </div>
-          )}
+      <div className="relative flex flex-col items-center">
+        {/* Lanyard clip */}
+        <div className="relative z-10 h-3 w-8 rounded-b-md" style={{ background: "linear-gradient(180deg, #3f3f46 0%, #27272a 100%)", boxShadow: "0 1px 3px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.1)" }}>
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 h-1.5 w-3 rounded-t-sm bg-[#52525b]" style={{ top: "-2px" }} />
         </div>
-        <div className="absolute -bottom-0.5 -right-0.5 h-5 w-5 rounded-full bg-purple-500 ring-2 ring-background flex items-center justify-center">
-          <User className="h-2.5 w-2.5 text-white" />
+        {/* Lanyard strap */}
+        <div className="w-[3px] h-4" style={{ background: "linear-gradient(180deg, rgba(168,85,247,0.7), rgba(168,85,247,0.5))" }} />
+        {/* Badge card */}
+        <div
+          className="relative w-[108px] rounded-xl overflow-hidden transition-all duration-300 group-hover:shadow-purple-500/25 group-active:shadow-purple-500/25"
+          style={{
+            background: "linear-gradient(170deg, #1e1726 0%, #15121c 50%, #1a1424 100%)",
+            boxShadow: "0 0 0 1px rgba(168,85,247,0.15), 0 4px 16px rgba(0,0,0,0.5)",
+            border: "1px solid rgba(168,85,247,0.1)",
+          }}
+        >
+          {/* Purple header strip */}
+          <div className="h-5 w-full flex items-center justify-center" style={{ background: "linear-gradient(135deg, rgba(168,85,247,0.3) 0%, rgba(139,92,246,0.2) 100%)" }}>
+            <p className="text-[7px] font-bold uppercase tracking-[0.15em] text-purple-300/70">qr8ed</p>
+          </div>
+          {/* Photo */}
+          <div className="flex justify-center mt-2.5 mb-2">
+            <div className="h-[56px] w-[56px] overflow-hidden rounded-lg" style={{ boxShadow: "0 2px 8px rgba(0,0,0,0.4), inset 0 0 0 1px rgba(255,255,255,0.06)" }}>
+              {item.image ? (
+                <img src={item.image} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-110 group-active:scale-110" referrerPolicy="no-referrer" />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center bg-purple-950/50">
+                  <User className="h-6 w-6 text-purple-400/50" />
+                </div>
+              )}
+            </div>
+          </div>
+          {/* Name + subtitle */}
+          <div className="px-2 pb-2.5 text-center">
+            <p className="truncate text-[11px] font-semibold text-foreground/90 transition-colors group-hover:text-purple-300 group-active:text-purple-300">{item.name}</p>
+            {item.subtitle && <p className="truncate text-[9px] text-muted mt-0.5">{item.subtitle}</p>}
+          </div>
+          {/* Bottom barcode strip */}
+          <div className="h-4 mx-3 mb-2 rounded-sm flex items-center justify-center gap-px overflow-hidden opacity-30">
+            {Array.from({ length: 18 }).map((_, i) => (
+              <div key={i} className="h-full bg-purple-400/60" style={{ width: i % 3 === 0 ? "2px" : "1px" }} />
+            ))}
+          </div>
         </div>
       </div>
-      <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-purple-400 group-active:text-purple-400 w-full">{item.name}</p>
-      {item.subtitle && <p className="truncate text-xs text-muted w-full">{item.subtitle}</p>}
     </Link>
   );
 }
