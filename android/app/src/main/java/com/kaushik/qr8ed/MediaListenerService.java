@@ -195,7 +195,20 @@ public class MediaListenerService extends NotificationListenerService {
     private void handleStateChange(MediaController controller, boolean playing) {
         String pkg = controller.getPackageName();
         if (OWN_PACKAGE.equals(pkg)) return;
-        if (!safeEquals(pkg, lastPackage)) return;
+
+        // If a different app starts playing, adopt it immediately.
+        // This handles the case where state fires before metadata (e.g. switching from qr8ed to Spotify).
+        if (!safeEquals(pkg, lastPackage)) {
+            if (playing) {
+                // New app is playing — read its metadata and adopt it
+                MediaMetadata meta = controller.getMetadata();
+                if (meta != null) {
+                    handleMetadataChange(controller, meta);
+                }
+            }
+            // If the new app is paused and doesn't match lastPackage, ignore it
+            if (!safeEquals(pkg, lastPackage)) return;
+        }
 
         if (playing != lastPlaying) {
             lastPlaying = playing;
