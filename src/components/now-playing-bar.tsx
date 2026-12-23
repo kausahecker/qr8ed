@@ -80,6 +80,8 @@ export default function NowPlayingSidebar() {
   const [volDragging, setVolDragging] = useState(false);
   const [showQueue, setShowQueue] = useState(false);
   const seekRef = useRef<HTMLDivElement>(null);
+  const seekRefMobile = useRef<HTMLDivElement>(null);
+  const activeSeekRef = useRef<HTMLDivElement | null>(null);
   const volRef = useRef<HTMLDivElement>(null);
   const [androidMedia, setAndroidMedia] = useState<{
     track: string; artist: string; album: string | null; image: string | null;
@@ -306,12 +308,18 @@ export default function NowPlayingSidebar() {
     return duration > 0 ? duration : lastGoodDuration.current;
   }, [ytActive, yt.duration, duration]);
 
+  const getSeekRect = useCallback(() => {
+    return seekRefMobile.current?.getBoundingClientRect() ?? seekRef.current?.getBoundingClientRect() ?? null;
+  }, []);
+
   const handleSeekDown = useCallback((e: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>) => {
     const dur = getSeekDuration();
     if (dur <= 0) return;
     e.preventDefault();
+    e.stopPropagation();
     setSeekDragging(true);
-    const rect = seekRef.current!.getBoundingClientRect();
+    activeSeekRef.current = e.currentTarget as HTMLDivElement;
+    const rect = e.currentTarget.getBoundingClientRect();
     const clientX = "touches" in e ? e.touches[0].clientX : e.clientX;
     const pct = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
     setPosition(pct * dur);
@@ -321,7 +329,8 @@ export default function NowPlayingSidebar() {
     if (!seekDragging) return;
     const getClientX = (e: MouseEvent | TouchEvent) => "touches" in e ? e.touches[0]?.clientX ?? 0 : e.clientX;
     const onMove = (e: MouseEvent | TouchEvent) => {
-      const rect = seekRef.current?.getBoundingClientRect();
+      e.preventDefault();
+      const rect = activeSeekRef.current?.getBoundingClientRect();
       const dur = getSeekDuration();
       if (!rect || dur <= 0) return;
       const pct = Math.max(0, Math.min(1, (getClientX(e) - rect.left) / rect.width));
@@ -329,7 +338,8 @@ export default function NowPlayingSidebar() {
     };
     const onUp = (e: MouseEvent | TouchEvent) => {
       setSeekDragging(false);
-      const rect = seekRef.current?.getBoundingClientRect();
+      activeSeekRef.current = null;
+      const rect = (seekRefMobile.current ?? seekRef.current)?.getBoundingClientRect();
       const dur = getSeekDuration();
       if (!rect || dur <= 0) return;
       const clientX = "changedTouches" in e ? e.changedTouches[0]?.clientX ?? 0 : e.clientX;
@@ -340,11 +350,13 @@ export default function NowPlayingSidebar() {
     window.addEventListener("mouseup", onUp);
     window.addEventListener("touchmove", onMove, { passive: false });
     window.addEventListener("touchend", onUp);
+    window.addEventListener("touchcancel", onUp);
     return () => {
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
       window.removeEventListener("touchmove", onMove);
       window.removeEventListener("touchend", onUp);
+      window.removeEventListener("touchcancel", onUp);
     };
   }, [seekDragging, getSeekDuration, commitSeek]);
 
@@ -643,21 +655,21 @@ export default function NowPlayingSidebar() {
             </div>
           </div>
           {/* Seek slider with timestamps */}
-          <div className="flex items-center gap-2 mt-1 group">
+          <div className="flex items-center gap-2 mt-1 group touch-none">
             <span className="text-[9px] font-mono text-muted-foreground/50 w-7 text-right">{stableDuration > 0 ? formatTime(effectivePosition) : ""}</span>
             <div
-              ref={seekRef}
+              ref={seekRefMobile}
               role="slider"
               aria-label="Seek"
-              className={`relative h-4 flex-1 flex items-center ${stableDuration > 0 ? "cursor-pointer" : "cursor-default"}`}
+              className={`relative h-10 flex-1 flex items-center ${stableDuration > 0 ? "cursor-pointer" : "cursor-default"}`}
               onMouseDown={stableDuration > 0 ? handleSeekDown : undefined}
               onTouchStart={stableDuration > 0 ? handleSeekDown : undefined}
             >
-              <div className="relative h-[3px] w-full rounded-full bg-white/[0.08]">
+              <div className="relative h-1 w-full rounded-full bg-white/[0.12]">
                 <div className="absolute inset-y-0 left-0 rounded-full bg-accent" style={{ width: `${progress * 100}%` }} />
               </div>
               {stableDuration > 0 && (
-                <div className="absolute h-3 w-3 rounded-full bg-foreground shadow-md -translate-x-1/2 pointer-events-none" style={{ left: `${progress * 100}%` }} />
+                <div className="absolute h-4 w-4 rounded-full bg-foreground shadow-md -translate-x-1/2 pointer-events-none" style={{ left: `${progress * 100}%` }} />
               )}
             </div>
             <span className="text-[9px] font-mono text-muted-foreground/50 w-7">{stableDuration > 0 ? formatTime(stableDuration) : ""}</span>
