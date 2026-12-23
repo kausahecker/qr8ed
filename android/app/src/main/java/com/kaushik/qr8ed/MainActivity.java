@@ -387,6 +387,27 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public void externalMediaVolume(int percent) {
+            Log.d("MediaListener", "externalMediaVolume called: " + percent + "%");
+            MediaController controller = findExternalController();
+            if (controller == null) return;
+            android.media.AudioManager am = (android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return;
+            int maxVol = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
+            int targetVol = Math.round(percent * maxVol / 100f);
+            am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, targetVol, 0);
+        }
+
+        @JavascriptInterface
+        public int getVolume() {
+            android.media.AudioManager am = (android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return -1;
+            int cur = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC);
+            int max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
+            return max > 0 ? Math.round(cur * 100f / max) : -1;
+        }
+
+        @JavascriptInterface
         public void setPlaying(boolean playing) {
             isPlaying = playing;
             runOnUiThread(() -> {

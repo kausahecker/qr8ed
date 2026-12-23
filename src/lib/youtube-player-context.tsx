@@ -905,6 +905,36 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
     return () => { delete (window as any).__qr8edExternalMedia; };
   }, []);
 
+  // Android: poll /api/media-control for cross-device commands (web → Android)
+  useEffect(() => {
+    if (!isAndroidApp) return;
+    const nativeBridge = (window as any).QR8EDNative;
+    if (!nativeBridge?.externalMediaControl) return;
+    let active = true;
+    const poll = async () => {
+      while (active) {
+        try {
+          const r = await fetch("/api/media-control");
+          if (r.ok) {
+            const data = await r.json();
+            if (data.command) {
+              if (data.command === "seek" && data.value != null) {
+                nativeBridge.externalMediaSeek(Math.round(data.value * 1000));
+              } else if (data.command === "volume" && data.value != null && nativeBridge.externalMediaVolume) {
+                nativeBridge.externalMediaVolume(Math.round(data.value * 100));
+              } else {
+                nativeBridge.externalMediaControl(data.command);
+              }
+            }
+          }
+        } catch {}
+        await new Promise(res => setTimeout(res, 3000));
+      }
+    };
+    poll();
+    return () => { active = false; };
+  }, []);
+
   return (
     <YouTubePlayerContext.Provider value={{ ...state, play, pause, resume, stop, seek, changeVideo, playQueue, skipNext, skipPrev, addToQueue, addToQueueNext, removeFromQueue, clearQueue, moveInQueue, toggleShuffle, cycleRepeat }}>
       {children}

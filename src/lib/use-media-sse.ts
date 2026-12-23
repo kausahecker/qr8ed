@@ -59,6 +59,7 @@ function schedulePoll() {
 function startPolling() {
   if (typeof window === "undefined") return;
   if ((window as unknown as { deviceConnector?: unknown }).deviceConnector) return;
+  if (navigator.userAgent.includes("qr8ed/android")) return;
 
   poll().then(schedulePoll);
 }

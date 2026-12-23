@@ -286,7 +286,11 @@ export default function NowPlayingSidebar() {
         });
       }, 300);
     } else if (nativeBridge?.externalMediaControl) {
-      nativeBridge.externalMediaControl(action);
+      if (action === "volume" && nativeBridge.externalMediaVolume) {
+        nativeBridge.externalMediaVolume(Math.round((value ?? 0) * 100));
+      } else {
+        nativeBridge.externalMediaControl(action);
+      }
       if (action === "playpause") setIsPlaying((p) => !p);
     } else {
       await fetch("/api/media-control", {
