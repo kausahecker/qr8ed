@@ -228,10 +228,33 @@ public class MediaListenerService extends NotificationListenerService {
         }
     }
 
+    private long getActualPosition() {
+        try {
+            MediaSessionManager mgr = (MediaSessionManager) getSystemService(Context.MEDIA_SESSION_SERVICE);
+            ComponentName cn = new ComponentName(this, MediaListenerService.class);
+            List<MediaController> controllers = mgr.getActiveSessions(cn);
+            if (controllers != null) {
+                for (MediaController c : controllers) {
+                    if (OWN_PACKAGE.equals(c.getPackageName())) continue;
+                    PlaybackState state = c.getPlaybackState();
+                    if (state != null) {
+                        long pos = state.getPosition();
+                        if (state.getState() == PlaybackState.STATE_PLAYING && state.getPlaybackSpeed() > 0) {
+                            long elapsed = android.os.SystemClock.elapsedRealtime() - state.getLastPositionUpdateTime();
+                            pos += (long)(elapsed * state.getPlaybackSpeed());
+                        }
+                        return pos;
+                    }
+                }
+            }
+        } catch (SecurityException e) { }
+        long elapsed = (trackStartTime > 0) ? (System.currentTimeMillis() - trackStartTime) : 0;
+        return Math.min(elapsed, trackDuration > 0 ? trackDuration : Long.MAX_VALUE);
+    }
+
     private void broadcastToWebView(String type, String track, String artist,
                                      String album, String pkg, long duration, boolean playing) {
-        long elapsed = (trackStartTime > 0) ? (System.currentTimeMillis() - trackStartTime) : 0;
-        long positionMs = Math.min(elapsed, duration > 0 ? duration : Long.MAX_VALUE);
+        long positionMs = getActualPosition();
         lastBroadcastTime = System.currentTimeMillis();
         Log.d(TAG, "Broadcasting: type=" + type + " track=" + track + " artist=" + artist + " pos=" + positionMs + "ms");
         Intent intent = new Intent("EXTERNAL_MEDIA_EVENT");

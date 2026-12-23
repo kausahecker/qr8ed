@@ -83,6 +83,7 @@ export default function NowPlayingSidebar() {
   const seekRefMobile = useRef<HTMLDivElement>(null);
   const activeSeekRef = useRef<HTMLDivElement | null>(null);
   const volRef = useRef<HTMLDivElement>(null);
+  const seekCooldownUntil = useRef(0);
   const [androidMedia, setAndroidMedia] = useState<{
     track: string; artist: string; album: string | null; image: string | null;
     playbackStatus: string; position: number; duration: number; app: string;
@@ -111,7 +112,7 @@ export default function NowPlayingSidebar() {
         setDuration(d.duration);
         lastGoodDuration.current = d.duration;
       }
-      if (!seekDragging && d.position != null) setPosition(d.position);
+      if (!seekDragging && d.position != null && Date.now() > seekCooldownUntil.current) setPosition(d.position);
     };
     window.addEventListener("qr8ed:external-media", onExtMedia);
     return () => window.removeEventListener("qr8ed:external-media", onExtMedia);
@@ -152,7 +153,7 @@ export default function NowPlayingSidebar() {
             setDuration(status.timeline.endTime);
             lastGoodDuration.current = status.timeline.endTime;
           }
-          if (!seekDragging) setPosition(status.timeline.position);
+          if (!seekDragging && Date.now() > seekCooldownUntil.current) setPosition(status.timeline.position);
         }
         fetch("/api/media-status", {
           method: "POST",
@@ -288,6 +289,7 @@ export default function NowPlayingSidebar() {
     } else {
       const newPos = pct * duration;
       setPosition(newPos);
+      seekCooldownUntil.current = Date.now() + 20000;
       const nativeBridge = (window as any).QR8EDNative;
       if (window.deviceConnector?.mediaSeek) {
         window.deviceConnector.mediaSeek(newPos);
