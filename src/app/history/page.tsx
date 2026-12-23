@@ -74,7 +74,7 @@ function SourceBadge({ source, clientId, app }: { source: string; clientId?: str
   }
   if (isDesktopScrobble) {
     return (
-      <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-green-400 bg-green-400/10 px-1.5 py-0.5 rounded-full" title={app ? `Scrobbled from ${app} (Desktop)` : "Desktop scrobble"}>
+      <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-purple-400 bg-purple-400/10 px-1.5 py-0.5 rounded-full" title={app ? `Scrobbled from ${app} (Desktop)` : "Desktop scrobble"}>
         <Monitor className="h-2.5 w-2.5" />
         {app || "Desktop"}
       </span>
@@ -82,14 +82,14 @@ function SourceBadge({ source, clientId, app }: { source: string; clientId?: str
   }
   if (isAndroidScrobble) {
     return (
-      <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-cyan-400 bg-cyan-400/10 px-1.5 py-0.5 rounded-full" title={app ? `Scrobbled from ${app} (Phone)` : "Phone scrobble"}>
+      <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-purple-400 bg-purple-400/10 px-1.5 py-0.5 rounded-full" title={app ? `Scrobbled from ${app} (Phone)` : "Phone scrobble"}>
         <Smartphone className="h-2.5 w-2.5" />
         {app || "Phone"}
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-blue-400 bg-blue-400/10 px-1.5 py-0.5 rounded-full">
+    <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-purple-400 bg-purple-400/10 px-1.5 py-0.5 rounded-full">
       <Radio className="h-2.5 w-2.5" />
       {source}
     </span>
