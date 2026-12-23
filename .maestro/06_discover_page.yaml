@@ -1,0 +1,24 @@
+appId: com.kaushik.qr8ed
+tags:
+  - smoke
+  - discover
+name: "Discover Page Load"
+---
+- launchApp:
+    appId: com.kaushik.qr8ed
+    clearState: false
+
+- extendedWaitUntil:
+    visible: "qr8ed"
+    timeout: 15000
+
+# Navigate to Discover
+- tapOn: "Discover"
+
+- extendedWaitUntil:
+    visible: "Discover"
+    timeout: 5000
+
+- waitForAnimationToEnd
+
+- takeScreenshot: discover_page

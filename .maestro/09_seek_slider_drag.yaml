@@ -1,0 +1,30 @@
+appId: com.kaushik.qr8ed
+tags:
+  - smoke
+  - media
+  - slider
+name: "Seek Slider Drag (if media playing)"
+---
+- launchApp:
+    appId: com.kaushik.qr8ed
+    clearState: false
+
+- extendedWaitUntil:
+    visible: "qr8ed"
+    timeout: 15000
+
+# Wait for potential media detection from Spotify/external apps
+- waitForAnimationToEnd
+
+- takeScreenshot: before_seek_test
+
+# Try to interact with the seek slider area at the bottom of the screen
+# The now-playing bar sits just above the bottom nav
+# The seek slider is inside the bar — try swiping across it
+- swipe:
+    start: "15%, 88%"
+    end: "85%, 88%"
+    duration: 500
+
+- waitForAnimationToEnd
+- takeScreenshot: after_seek_swipe

@@ -1,0 +1,20 @@
+appId: com.kaushik.qr8ed
+tags:
+  - smoke
+  - launch
+name: "App Launch & Home Screen"
+---
+- launchApp:
+    appId: com.kaushik.qr8ed
+    clearState: false
+
+# Wait for WebView to load (remote URL mode — loads from Vercel)
+- extendedWaitUntil:
+    visible: "qr8ed"
+    timeout: 15000
+
+# Verify the app title/branding is visible
+- assertVisible: "qr8ed"
+
+# Take a screenshot of the home screen
+- takeScreenshot: home_screen

@@ -1,0 +1,38 @@
+appId: com.kaushik.qr8ed
+tags:
+  - smoke
+  - navigation
+name: "Bottom Navigation Tabs"
+---
+- launchApp:
+    appId: com.kaushik.qr8ed
+    clearState: false
+
+- extendedWaitUntil:
+    visible: "qr8ed"
+    timeout: 15000
+
+# Navigate to Library tab
+- tapOn: "Library"
+- waitForAnimationToEnd
+- takeScreenshot: nav_library
+
+# Navigate to Discover tab
+- tapOn: "Discover"
+- waitForAnimationToEnd
+- takeScreenshot: nav_discover
+
+# Navigate to Friends tab
+- tapOn: "Friends"
+- waitForAnimationToEnd
+- takeScreenshot: nav_friends
+
+# Navigate to History tab
+- tapOn: "History"
+- waitForAnimationToEnd
+- takeScreenshot: nav_history
+
+# Navigate back to Home
+- tapOn: "Home"
+- waitForAnimationToEnd
+- takeScreenshot: nav_home_return

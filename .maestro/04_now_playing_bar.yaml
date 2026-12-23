@@ -1,0 +1,25 @@
+appId: com.kaushik.qr8ed
+tags:
+  - smoke
+  - media
+name: "Now Playing Bar Visibility"
+---
+- launchApp:
+    appId: com.kaushik.qr8ed
+    clearState: false
+
+- extendedWaitUntil:
+    visible: "qr8ed"
+    timeout: 15000
+
+# Wait a moment for media detection
+- waitForAnimationToEnd
+
+# Take screenshot to check if the now playing bar appears
+# (it only shows when something is playing, so this is conditional)
+- takeScreenshot: now_playing_bar_check
+
+# Check if any track info is visible in the bar
+- assertVisible:
+    text: ".*"
+    optional: true

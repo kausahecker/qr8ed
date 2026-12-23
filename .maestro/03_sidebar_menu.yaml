@@ -1,0 +1,27 @@
+appId: com.kaushik.qr8ed
+tags:
+  - smoke
+  - navigation
+name: "Sidebar / Hamburger Menu"
+---
+- launchApp:
+    appId: com.kaushik.qr8ed
+    clearState: false
+
+- extendedWaitUntil:
+    visible: "qr8ed"
+    timeout: 15000
+
+# Open hamburger menu (the Menu button with aria-label "Main menu")
+- tapOn:
+    text: "Main menu"
+    optional: true
+
+# If hamburger isn't visible (desktop layout), try tapping the menu icon area
+- tapOn:
+    point: "5%,3%"
+    optional: true
+
+- waitForAnimationToEnd
+
+- takeScreenshot: sidebar_open
