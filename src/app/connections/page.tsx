@@ -646,7 +646,7 @@ export default function ConnectionsPage() {
                 {/* Windows clients — one card per device */}
                 {clients.length > 0 ? (
                   clients.map((c) => (
-                    <div key={c.clientId} className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20"
+                    <div key={c.clientId} className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
                           <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#0078D420" }}>
@@ -666,7 +666,7 @@ export default function ConnectionsPage() {
                     </div>
                   ))
                 ) : isInstalled ? (
-                  <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20"
+                  <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
                         <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#0078D420" }}>
@@ -685,7 +685,7 @@ export default function ConnectionsPage() {
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20"
+                  <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
                         <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#0078D420" }}>
@@ -707,7 +707,7 @@ export default function ConnectionsPage() {
                 )}
 
                 {/* Web client */}
-                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20"
+                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/10">
@@ -725,7 +725,7 @@ export default function ConnectionsPage() {
                 </div>
 
                 {/* Android client */}
-                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20"
+                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#3DDC8420" }}>
@@ -753,7 +753,7 @@ export default function ConnectionsPage() {
               <p className="text-[10px] font-semibold text-muted uppercase tracking-wider mb-3">Services</p>
               <div className="flex flex-col gap-3">
                 {/* Spotify */}
-                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20"
+                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#1DB95420" }}>
@@ -771,7 +771,7 @@ export default function ConnectionsPage() {
                 </div>
 
                 {/* YouTube Music */}
-                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20"
+                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#FF000020" }}>
@@ -789,7 +789,7 @@ export default function ConnectionsPage() {
                 </div>
 
                 {/* Genius */}
-                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20"
+                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#FFFF6420" }}>
@@ -807,7 +807,7 @@ export default function ConnectionsPage() {
                 </div>
 
                 {/* Apple Music */}
-                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20"
+                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#FA233B20" }}>
@@ -825,7 +825,7 @@ export default function ConnectionsPage() {
                 </div>
 
                 {/* Deezer */}
-                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20"
+                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#A238FF20" }}>
@@ -843,7 +843,7 @@ export default function ConnectionsPage() {
                 </div>
 
                 {/* LRCLIB */}
-                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20"
+                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#1a1a5e20" }}>
@@ -861,7 +861,7 @@ export default function ConnectionsPage() {
                 </div>
 
                 {/* MusicBrainz */}
-                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20"
+                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#BA478F20" }}>

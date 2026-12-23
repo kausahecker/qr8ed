@@ -534,19 +534,19 @@ export default function LandingPage() {
                     </div>
                     {/* Controls */}
                     <div className="flex items-center justify-center gap-4">
-                      <button className="text-muted hover:text-white active:text-white transition-colors"
+                      <button className="text-muted hover:text-white active:text-white transition-colors">
                         <Headphones className="h-4 w-4" />
                       </button>
-                      <button className="text-muted hover:text-white active:text-white transition-colors"
+                      <button className="text-muted hover:text-white active:text-white transition-colors">
                         <Music className="h-4 w-4" />
                       </button>
                       <button className="h-10 w-10 rounded-full bg-accent flex items-center justify-center shadow-lg shadow-accent/20">
                         <Play className="h-4 w-4 text-white ml-0.5" fill="white" />
                       </button>
-                      <button className="text-muted hover:text-white active:text-white transition-colors"
+                      <button className="text-muted hover:text-white active:text-white transition-colors">
                         <ListMusic className="h-4 w-4" />
                       </button>
-                      <button className="text-muted hover:text-white active:text-white transition-colors"
+                      <button className="text-muted hover:text-white active:text-white transition-colors">
                         <Clock className="h-4 w-4" />
                       </button>
                     </div>
