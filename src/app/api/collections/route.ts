@@ -604,16 +604,16 @@ async function completeTheDiscography(userId: string): Promise<Collection | null
 }
 
 const ALL_COLLECTORS = [
-  { key: "recently-played-by-friends", fn: recentlyPlayedByFriends, needsUser: true },
-  { key: "top-songs-this-week", fn: topSongsThisWeek, needsUser: false },
-  { key: "one-hit-check", fn: oneHitCheck, needsUser: true },
-  { key: "artists-your-friends-follow", fn: artistsYourFriendsFollow, needsUser: true },
-  { key: "collaboration-graph", fn: collaborationGraph, needsUser: true },
-  { key: "taste-twins", fn: tasteTwins, needsUser: true },
-  { key: "people-who-listen-to", fn: peopleWhoListenTo, needsUser: true },
-  { key: "friends-of-friends", fn: friendsOfFriends, needsUser: true },
-  { key: "complete-the-discography", fn: completeTheDiscography, needsUser: true },
-  { key: "top-curators", fn: topCurators, needsUser: false },
+  { key: "recently-played-by-friends", title: "Recently Played by Friends", description: "Songs your friends just listened to", fn: recentlyPlayedByFriends, needsUser: true },
+  { key: "top-songs-this-week", title: "Top Songs This Week", description: "Trending tracks across all qr8ed users", fn: topSongsThisWeek, needsUser: false },
+  { key: "one-hit-check", title: "One-Hit Check", description: "You've only heard one song from these artists", fn: oneHitCheck, needsUser: true },
+  { key: "artists-your-friends-follow", title: "Artists Your Friends Follow", description: "Popular in your friend circle, unexplored by you", fn: artistsYourFriendsFollow, needsUser: true },
+  { key: "collaboration-graph", title: "Collaboration Graph", description: "Artists who've featured on tracks with artists you love", fn: collaborationGraph, needsUser: true },
+  { key: "taste-twins", title: "Taste Twins", description: "Users with the highest listening overlap with you", fn: tasteTwins, needsUser: true },
+  { key: "people-who-listen-to", title: "People Who Listen To...", description: "Find users who share your favorite artist", fn: peopleWhoListenTo, needsUser: true },
+  { key: "friends-of-friends", title: "Friends of Friends", description: "Second-degree connections you might know", fn: friendsOfFriends, needsUser: true },
+  { key: "complete-the-discography", title: "Complete the Discography", description: "Albums you're missing from artists you love", fn: completeTheDiscography, needsUser: true },
+  { key: "top-curators", title: "Top Curators", description: "Users with the most popular playlists", fn: topCurators, needsUser: false },
 ] as const;
 
 export async function GET() {
@@ -631,9 +631,18 @@ export async function GET() {
     })
   );
 
-  const collections = results
-    .map((r) => (r.status === "fulfilled" ? r.value : null))
-    .filter((c): c is Collection => c !== null && c.items.length > 0);
+  const collections = ALL_COLLECTORS.map((c, i) => {
+    const r = results[i];
+    const data = r.status === "fulfilled" ? r.value : null;
+    return {
+      key: c.key,
+      title: data?.title ?? c.title,
+      description: data?.description ?? c.description,
+      entityTypes: data?.entityTypes ?? [],
+      items: data?.items ?? [],
+      empty: !data || data.items.length === 0,
+    };
+  });
 
   return NextResponse.json({ collections });
 }

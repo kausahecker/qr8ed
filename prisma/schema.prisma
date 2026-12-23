@@ -16,6 +16,7 @@ model User {
 
   mediaCommand     String?
   mediaState       String?
+  preferences      Json?
 
   receivedRequests  Friendship[]      @relation("FriendshipReceiver")
   sentRequests      Friendship[]      @relation("FriendshipSender")

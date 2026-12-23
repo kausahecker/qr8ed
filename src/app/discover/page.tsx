@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Search, X, Music, User, UserPlus, Check, Clock, ListMusic } from "lucide-react";
+import { Search, X, Music, User, UserPlus, Check, Clock, ListMusic, Eye, EyeOff } from "lucide-react";
 import AppShell from "@/components/app-shell";
 import EntityLink from "@/components/entity-link";
 import CollectionRow, { CollectionCard } from "@/components/collection-row";
@@ -43,6 +43,7 @@ type CollectionData = {
   title: string;
   description: string;
   entityTypes: string[];
+  empty?: boolean;
   items: {
     type: "track" | "artist" | "album" | "user" | "playlist";
     id: string;
@@ -179,15 +180,32 @@ function DiscoverContent() {
   const [collections, setCollections] = useState<CollectionData[]>([]);
   const [collectionsLoading, setCollectionsLoading] = useState(true);
   const [openCollections, setOpenCollections] = useState<Set<string>>(new Set());
+  const [hiddenCollections, setHiddenCollections] = useState<Set<string>>(new Set());
   const searchTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
-    fetch("/api/collections")
-      .then((r) => r.json())
-      .then((d) => setCollections(d.collections ?? []))
-      .catch(() => {})
-      .finally(() => setCollectionsLoading(false));
+    Promise.all([
+      fetch("/api/collections").then((r) => r.json()),
+      fetch("/api/preferences").then((r) => r.json()).catch(() => ({ preferences: {} })),
+    ]).then(([colData, prefData]) => {
+      setCollections(colData.collections ?? []);
+      const hidden = prefData.preferences?.hiddenCollections as string[] | undefined;
+      if (hidden) setHiddenCollections(new Set(hidden));
+    }).catch(() => {}).finally(() => setCollectionsLoading(false));
   }, []);
+
+  const toggleCollectionVisibility = (key: string) => {
+    setHiddenCollections((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      fetch("/api/preferences", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: "hiddenCollections", value: Array.from(next) }),
+      }).catch(() => {});
+      return next;
+    });
+  };
 
   useEffect(() => {
     clearTimeout(searchTimeout.current);
@@ -526,13 +544,37 @@ function DiscoverContent() {
         ) : collections.length > 0 ? (
           <div className="flex flex-col gap-6">
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-              {collections.map((c) => (
-                <div key={c.key} className="cursor-pointer" onClick={() => setOpenCollections((prev) => { const next = new Set(prev); if (next.has(c.key)) next.delete(c.key); else next.add(c.key); return next; })}>
-                  <CollectionCard title={c.title} description={c.description} items={c.items} collectionKey={c.key} />
-                </div>
-              ))}
+              {collections.map((c) => {
+                const isHidden = hiddenCollections.has(c.key);
+                const isEmpty = c.empty;
+                return (
+                  <div key={c.key} className="relative">
+                    <div
+                      className={`cursor-pointer transition-opacity duration-300 ${isHidden ? "opacity-30 grayscale" : ""} ${isEmpty && !isHidden ? "opacity-50" : ""}`}
+                      onClick={() => {
+                        if (isHidden || isEmpty) return;
+                        setOpenCollections((prev) => { const next = new Set(prev); if (next.has(c.key)) next.delete(c.key); else next.add(c.key); return next; });
+                      }}
+                    >
+                      <CollectionCard title={c.title} description={c.description} items={c.items} collectionKey={c.key} />
+                    </div>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); toggleCollectionVisibility(c.key); }}
+                      className={`absolute top-2 right-2 z-30 p-1.5 rounded-lg transition-all ${isHidden ? "bg-purple-500/20 text-purple-400" : "bg-black/50 text-white/60 hover:text-white active:text-white"}`}
+                      title={isHidden ? "Show collection" : "Hide collection"}
+                    >
+                      {isHidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    </button>
+                    {isEmpty && !isHidden && (
+                      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                        <p className="text-[10px] text-muted bg-background/80 px-2 py-1 rounded-md">No data yet</p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-            {collections.filter((c) => openCollections.has(c.key)).map((c) => (
+            {collections.filter((c) => openCollections.has(c.key) && !hiddenCollections.has(c.key) && c.items.length > 0).map((c) => (
               <CollectionRow key={c.key} title={c.title} description={c.description} items={c.items} />
             ))}
           </div>
