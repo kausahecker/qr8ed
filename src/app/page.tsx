@@ -178,21 +178,24 @@ export default function Home() {
   const sseState = useMediaSSE();
   const yt = useYouTubePlayer();
 
-  const fetchActivity = useCallback(() => {
-    const androidEntry = androidActiveRef.current;
-    if (androidEntry) {
-      // Android is actively playing — skip server poll entirely to prevent flickering.
-      // The Android CustomEvent listener already keeps `playing` up to date.
-      return;
-    }
+  const updateHistoryFromServer = useCallback(() => {
     fetch("/api/scrobble/activity")
       .then((r) => r.json())
       .then((d) => {
         const nowPlaying: ActivityEntry[] = d.playing ?? [];
-        setPlaying(nowPlaying);
+        const androidEntry = androidActiveRef.current;
+
+        // Only update "playing" if Android isn't actively controlling it
+        if (!androidEntry) {
+          setPlaying(nowPlaying);
+        }
+
+        // Always update history
         const raw: ActivityEntry[] = d.history ?? [];
         const seen = new Set<string>();
-        for (const p of nowPlaying) {
+        // Exclude currently playing tracks from history
+        const activePlaying = androidEntry ? [androidEntry, ...nowPlaying] : nowPlaying;
+        for (const p of activePlaying) {
           seen.add(`${p.track.toLowerCase().trim()}|${p.artist.toLowerCase().trim()}`);
         }
         const deduped = raw.filter((h) => {
@@ -208,15 +211,17 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    fetchActivity();
-    const interval = setInterval(fetchActivity, 10000);
-    const onScrobbled = () => fetchActivity();
+    updateHistoryFromServer();
+    const interval = setInterval(updateHistoryFromServer, 10000);
+    const onScrobbled = () => {
+      // Delay slightly so the scrobble has time to persist before we fetch
+      setTimeout(updateHistoryFromServer, 1000);
+    };
     window.addEventListener("qr8ed:scrobbled", onScrobbled);
     return () => { clearInterval(interval); window.removeEventListener("qr8ed:scrobbled", onScrobbled); };
-  }, [fetchActivity]);
+  }, [updateHistoryFromServer]);
 
   // Android: listen for external media events directly for instant updates
-  const lastAndroidTrackRef = useRef<string>("");
   useEffect(() => {
     const onExtMedia = (e: Event) => {
       const d = (e as CustomEvent).detail;
@@ -234,61 +239,23 @@ export default function Home() {
       };
       if (d.playbackStatus === "paused") {
         androidActiveRef.current = null;
-        // On pause, fetch to restore server-based state
-        fetch("/api/scrobble/activity")
-          .then((r) => r.json())
-          .then((data) => {
-            setPlaying(data.playing ?? []);
-            const raw: ActivityEntry[] = data.history ?? [];
-            const seen = new Set<string>();
-            for (const p of (data.playing ?? [])) {
-              seen.add(`${p.track.toLowerCase().trim()}|${p.artist.toLowerCase().trim()}`);
-            }
-            setHistory(raw.filter((h: ActivityEntry) => {
-              const key = `${h.track.toLowerCase().trim()}|${h.artist.toLowerCase().trim()}`;
-              if (seen.has(key)) return false;
-              seen.add(key);
-              return true;
-            }));
-          })
-          .catch(() => {});
+        // On pause, fetch full state from server
+        updateHistoryFromServer();
       } else {
         androidActiveRef.current = entry;
-      }
-      setPlaying((prev) => {
-        const current = prev[0];
-        if (current && current.track === d.track && current.artist === d.artist) {
-          if (d.image && !current.image) return [{ ...current, image: d.image }, ...prev.slice(1)];
-          return prev;
-        }
-        return [entry, ...prev.filter(p => p.track !== d.track || p.artist !== d.artist)];
-      });
-      // On track change, fetch history (but not playing) to keep history list fresh
-      const trackKey = `${d.track}|${d.artist}`;
-      if (trackKey !== lastAndroidTrackRef.current) {
-        lastAndroidTrackRef.current = trackKey;
-        fetch("/api/scrobble/activity")
-          .then((r) => r.json())
-          .then((data) => {
-            const raw: ActivityEntry[] = data.history ?? [];
-            const currentAndroid = androidActiveRef.current;
-            const seen = new Set<string>();
-            if (currentAndroid) {
-              seen.add(`${currentAndroid.track.toLowerCase().trim()}|${currentAndroid.artist.toLowerCase().trim()}`);
-            }
-            setHistory(raw.filter((h: ActivityEntry) => {
-              const key = `${h.track.toLowerCase().trim()}|${h.artist.toLowerCase().trim()}`;
-              if (seen.has(key)) return false;
-              seen.add(key);
-              return true;
-            }));
-          })
-          .catch(() => {});
+        setPlaying((prev) => {
+          const current = prev[0];
+          if (current && current.track === d.track && current.artist === d.artist) {
+            if (d.image && !current.image) return [{ ...current, image: d.image }, ...prev.slice(1)];
+            return prev;
+          }
+          return [entry, ...prev.filter(p => p.track !== d.track || p.artist !== d.artist)];
+        });
       }
     };
     window.addEventListener("qr8ed:external-media", onExtMedia);
     return () => window.removeEventListener("qr8ed:external-media", onExtMedia);
-  }, []);
+  }, [updateHistoryFromServer]);
 
   // Desktop: poll native audio device; Web: use SSE for real-time track + device updates
   useEffect(() => {
@@ -304,7 +271,7 @@ export default function Home() {
     }
 
     // Web: SSE handled by shared useMediaSSE hook below
-  }, [fetchActivity]);
+  }, []);
 
   // Web: react to shared SSE media state
   useEffect(() => {
@@ -315,11 +282,11 @@ export default function Home() {
       setPlaying((prev) => {
         const current = prev[0];
         if (current && current.track === sseState.track && current.artist === sseState.artist) return prev;
-        fetchActivity();
+        updateHistoryFromServer();
         return prev;
       });
     }
-  }, [sseState, fetchActivity]);
+  }, [sseState, updateHistoryFromServer]);
 
   const ytEntry: ActivityEntry | null = yt.active && yt.track ? {
     id: `yt-${yt.videoId}`,

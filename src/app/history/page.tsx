@@ -111,7 +111,12 @@ export default function HistoryPage() {
     setLoadingMore(false);
   }, []);
 
-  useEffect(() => { fetchPage(1, false); }, [fetchPage]);
+  useEffect(() => {
+    fetchPage(1, false);
+    const onScrobbled = () => setTimeout(() => fetchPage(1, false), 1000);
+    window.addEventListener("qr8ed:scrobbled", onScrobbled);
+    return () => window.removeEventListener("qr8ed:scrobbled", onScrobbled);
+  }, [fetchPage]);
 
   const grouped = new Map<string, HistoryItem[]>();
   for (const item of items) {
