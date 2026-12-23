@@ -13,7 +13,11 @@ import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 import android.util.Log;
 
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 public class MediaListenerService extends NotificationListenerService {
     private static final String TAG = "MediaListener";
@@ -22,6 +26,10 @@ public class MediaListenerService extends NotificationListenerService {
     private MediaSessionManager sessionManager;
     private MediaSessionManager.OnActiveSessionsChangedListener sessionsListener;
     private Handler handler;
+
+    // Track registered callbacks to avoid duplicates
+    private final Map<String, MediaController.Callback> registeredCallbacks = new HashMap<>();
+    private final Map<String, MediaController> registeredControllers = new HashMap<>();
 
     private String lastTrack = null;
     private String lastArtist = null;
@@ -82,7 +90,6 @@ public class MediaListenerService extends NotificationListenerService {
                             broadcastToWebView("scrobble", lastTrack, lastArtist, lastAlbum, lastPackage, trackDuration, true);
                         }
                     }
-                    // Re-broadcast every 5s for responsive position updates
                     long now = System.currentTimeMillis();
                     if (now - lastBroadcastTime > 5000) {
                         broadcastToWebView("media_playing", lastTrack, lastArtist, lastAlbum, lastPackage, trackDuration, true);
@@ -116,25 +123,43 @@ public class MediaListenerService extends NotificationListenerService {
         if (sessionsListener != null && sessionManager != null) {
             sessionManager.removeOnActiveSessionsChangedListener(sessionsListener);
         }
+        // Unregister all callbacks
+        for (Map.Entry<String, MediaController.Callback> entry : registeredCallbacks.entrySet()) {
+            MediaController controller = registeredControllers.get(entry.getKey());
+            if (controller != null) {
+                try { controller.unregisterCallback(entry.getValue()); } catch (Exception e) { }
+            }
+        }
+        registeredCallbacks.clear();
+        registeredControllers.clear();
     }
 
     @Override
-    public void onNotificationPosted(StatusBarNotification sbn) {
-        // Not used — we listen to media sessions, not notifications
-    }
+    public void onNotificationPosted(StatusBarNotification sbn) { }
 
     @Override
-    public void onNotificationRemoved(StatusBarNotification sbn) {
-        // Not used
-    }
+    public void onNotificationRemoved(StatusBarNotification sbn) { }
 
     private void attachCallbacks(List<MediaController> controllers) {
+        // Track which packages are still active
+        Set<String> activePackages = new HashSet<>();
+
         for (MediaController controller : controllers) {
             String pkg = controller.getPackageName();
             if (OWN_PACKAGE.equals(pkg)) continue;
+            activePackages.add(pkg);
+
+            // Skip if already registered for this package
+            if (registeredCallbacks.containsKey(pkg)) {
+                Log.d(TAG, "Already tracking: " + pkg);
+                // Update the controller reference (session token may have changed)
+                registeredControllers.put(pkg, controller);
+                continue;
+            }
+
             Log.d(TAG, "Attaching callback for: " + pkg);
 
-            controller.registerCallback(new MediaController.Callback() {
+            MediaController.Callback callback = new MediaController.Callback() {
                 @Override
                 public void onPlaybackStateChanged(PlaybackState state) {
                     if (state == null) return;
@@ -148,8 +173,13 @@ public class MediaListenerService extends NotificationListenerService {
                     Log.d(TAG, "MetadataChanged [" + pkg + "]");
                     handleMetadataChange(controller, metadata);
                 }
-            }, handler);
+            };
 
+            controller.registerCallback(callback, handler);
+            registeredCallbacks.put(pkg, callback);
+            registeredControllers.put(pkg, controller);
+
+            // Process initial state
             MediaMetadata meta = controller.getMetadata();
             PlaybackState state = controller.getPlaybackState();
             if (meta != null && state != null) {
@@ -157,6 +187,24 @@ public class MediaListenerService extends NotificationListenerService {
                 handleMetadataChange(controller, meta);
                 handleStateChange(controller, state.getState() == PlaybackState.STATE_PLAYING);
             }
+        }
+
+        // Unregister callbacks for sessions that are no longer active
+        Set<String> toRemove = new HashSet<>();
+        for (String pkg : registeredCallbacks.keySet()) {
+            if (!activePackages.contains(pkg)) {
+                Log.d(TAG, "Removing stale callback for: " + pkg);
+                MediaController oldController = registeredControllers.get(pkg);
+                MediaController.Callback oldCallback = registeredCallbacks.get(pkg);
+                if (oldController != null && oldCallback != null) {
+                    try { oldController.unregisterCallback(oldCallback); } catch (Exception e) { }
+                }
+                toRemove.add(pkg);
+            }
+        }
+        for (String pkg : toRemove) {
+            registeredCallbacks.remove(pkg);
+            registeredControllers.remove(pkg);
         }
     }
 
@@ -178,7 +226,11 @@ public class MediaListenerService extends NotificationListenerService {
         boolean isNewTrack = !track.equals(lastTrack) || !safeEquals(artist, lastArtist) || !safeEquals(pkg, lastPackage);
 
         if (isNewTrack) {
-            Log.d(TAG, "New track: " + track + " by " + artist + " [" + pkg + "] dur=" + duration + "ms");
+            // Check actual playback state instead of assuming playing
+            PlaybackState state = controller.getPlaybackState();
+            boolean actuallyPlaying = state != null && state.getState() == PlaybackState.STATE_PLAYING;
+
+            Log.d(TAG, "New track: " + track + " by " + artist + " [" + pkg + "] dur=" + duration + "ms playing=" + actuallyPlaying);
             lastTrack = track;
             lastArtist = artist != null ? artist : "";
             lastAlbum = album;
@@ -186,9 +238,9 @@ public class MediaListenerService extends NotificationListenerService {
             trackStartTime = System.currentTimeMillis();
             trackDuration = duration;
             scrobbleSent = false;
-            lastPlaying = true;
+            lastPlaying = actuallyPlaying;
 
-            broadcastToWebView("media_detected", track, lastArtist, album, pkg, duration, true);
+            broadcastToWebView("media_detected", track, lastArtist, album, pkg, duration, actuallyPlaying);
         }
     }
 
@@ -196,17 +248,14 @@ public class MediaListenerService extends NotificationListenerService {
         String pkg = controller.getPackageName();
         if (OWN_PACKAGE.equals(pkg)) return;
 
-        // If a different app starts playing, adopt it immediately.
-        // This handles the case where state fires before metadata (e.g. switching from qr8ed to Spotify).
+        // If a different app starts playing, adopt it immediately
         if (!safeEquals(pkg, lastPackage)) {
             if (playing) {
-                // New app is playing — read its metadata and adopt it
                 MediaMetadata meta = controller.getMetadata();
                 if (meta != null) {
                     handleMetadataChange(controller, meta);
                 }
             }
-            // If the new app is paused and doesn't match lastPackage, ignore it
             if (!safeEquals(pkg, lastPackage)) return;
         }
 
@@ -242,13 +291,28 @@ public class MediaListenerService extends NotificationListenerService {
     }
 
     private long getActualPosition() {
+        // Get position specifically from the lastPackage's controller
         try {
+            MediaController targetController = registeredControllers.get(lastPackage);
+            if (targetController != null) {
+                PlaybackState state = targetController.getPlaybackState();
+                if (state != null) {
+                    long pos = state.getPosition();
+                    if (state.getState() == PlaybackState.STATE_PLAYING && state.getPlaybackSpeed() > 0) {
+                        long elapsed = android.os.SystemClock.elapsedRealtime() - state.getLastPositionUpdateTime();
+                        pos += (long)(elapsed * state.getPlaybackSpeed());
+                    }
+                    if (trackDuration > 0) pos = Math.min(pos, trackDuration);
+                    return Math.max(0, pos);
+                }
+            }
+            // Fallback: scan all sessions for the matching package
             MediaSessionManager mgr = (MediaSessionManager) getSystemService(Context.MEDIA_SESSION_SERVICE);
             ComponentName cn = new ComponentName(this, MediaListenerService.class);
             List<MediaController> controllers = mgr.getActiveSessions(cn);
             if (controllers != null) {
                 for (MediaController c : controllers) {
-                    if (OWN_PACKAGE.equals(c.getPackageName())) continue;
+                    if (!safeEquals(c.getPackageName(), lastPackage)) continue;
                     PlaybackState state = c.getPlaybackState();
                     if (state != null) {
                         long pos = state.getPosition();
@@ -256,7 +320,8 @@ public class MediaListenerService extends NotificationListenerService {
                             long elapsed = android.os.SystemClock.elapsedRealtime() - state.getLastPositionUpdateTime();
                             pos += (long)(elapsed * state.getPlaybackSpeed());
                         }
-                        return pos;
+                        if (trackDuration > 0) pos = Math.min(pos, trackDuration);
+                        return Math.max(0, pos);
                     }
                 }
             }
@@ -269,7 +334,7 @@ public class MediaListenerService extends NotificationListenerService {
                                      String album, String pkg, long duration, boolean playing) {
         long positionMs = getActualPosition();
         lastBroadcastTime = System.currentTimeMillis();
-        Log.d(TAG, "Broadcasting: type=" + type + " track=" + track + " artist=" + artist + " pos=" + positionMs + "ms");
+        Log.d(TAG, "Broadcasting: type=" + type + " track=" + track + " artist=" + artist + " pos=" + positionMs + "ms dur=" + duration + "ms");
         Intent intent = new Intent("EXTERNAL_MEDIA_EVENT");
         intent.putExtra("type", type);
         intent.putExtra("track", track != null ? track : "");

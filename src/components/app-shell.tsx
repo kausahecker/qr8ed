@@ -6,8 +6,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Menu, LogOut } from "lucide-react";
 import Sidebar from "@/components/sidebar";
-import BottomNav from "@/components/bottom-nav";
-import NowPlayingBar from "@/components/now-playing-bar";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const { data: session, status } = useSession();
@@ -92,8 +90,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      <NowPlayingBar />
-      <BottomNav />
     </div>
   );
 }
