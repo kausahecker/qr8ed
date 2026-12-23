@@ -237,13 +237,13 @@ export default function NowPlayingSidebar() {
     if (positionTimer.current) clearInterval(positionTimer.current);
     const hasNativeTimestamp = !!window.deviceConnector?.mediaTimestamp;
     const effectiveDuration = duration > 0 ? duration : lastGoodDuration.current;
-    if (isPlaying && effectiveDuration > 0 && !hasNativeTimestamp) {
+    if (isPlaying && effectiveDuration > 0 && !hasNativeTimestamp && !seekDragging) {
       positionTimer.current = setInterval(() => {
         setPosition((p) => Math.min(p + 1, effectiveDuration));
       }, 1000);
     }
     return () => { if (positionTimer.current) clearInterval(positionTimer.current); };
-  }, [isPlaying, duration]);
+  }, [isPlaying, duration, seekDragging]);
 
   const sendCommand = useCallback(async (action: string, value?: number) => {
     const nativeBridge = (window as any).QR8EDNative;
@@ -289,7 +289,7 @@ export default function NowPlayingSidebar() {
     } else {
       const newPos = pct * duration;
       setPosition(newPos);
-      seekCooldownUntil.current = Date.now() + 20000;
+      seekCooldownUntil.current = Date.now() + 3000;
       const nativeBridge = (window as any).QR8EDNative;
       if (window.deviceConnector?.mediaSeek) {
         window.deviceConnector.mediaSeek(newPos);

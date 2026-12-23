@@ -82,9 +82,9 @@ public class MediaListenerService extends NotificationListenerService {
                             broadcastToWebView("scrobble", lastTrack, lastArtist, lastAlbum, lastPackage, trackDuration, true);
                         }
                     }
-                    // Re-broadcast every 15s so WebView picks up state if it missed the initial
+                    // Re-broadcast every 5s for responsive position updates
                     long now = System.currentTimeMillis();
-                    if (now - lastBroadcastTime > 15000) {
+                    if (now - lastBroadcastTime > 5000) {
                         broadcastToWebView("media_playing", lastTrack, lastArtist, lastAlbum, lastPackage, trackDuration, true);
                     }
                 }

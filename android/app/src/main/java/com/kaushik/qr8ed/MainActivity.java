@@ -201,6 +201,15 @@ public class MainActivity extends BridgeActivity {
                 String safePkg = escapeJs(c.getPackageName());
                 String type = playing ? "media_playing" : "media_paused";
 
+                long positionMs = 0;
+                if (state.getState() == PlaybackState.STATE_PLAYING && state.getPlaybackSpeed() > 0) {
+                    positionMs = state.getPosition() +
+                        (long)((android.os.SystemClock.elapsedRealtime() - state.getLastPositionUpdateTime()) * state.getPlaybackSpeed());
+                } else {
+                    positionMs = state.getPosition();
+                }
+
+                final long pos = positionMs;
                 String js = "(function(){" +
                     "var h=window.__qr8edExternalMedia;" +
                     "if(!h){console.log('[qr8ed-bridge] push handler NOT found');return 'no_handler';}" +
@@ -211,6 +220,7 @@ public class MainActivity extends BridgeActivity {
                     "album:'" + safeAlbum + "'," +
                     "pkg:'" + safePkg + "'," +
                     "duration:" + duration + "," +
+                    "position:" + pos + "," +
                     "playing:" + playing +
                     "});return 'ok';})()";
                 runOnUiThread(() -> {

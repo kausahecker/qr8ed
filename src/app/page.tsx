@@ -208,6 +208,36 @@ export default function Home() {
     return () => { clearInterval(interval); window.removeEventListener("qr8ed:scrobbled", onScrobbled); };
   }, [fetchActivity]);
 
+  // Android: listen for external media events directly for instant updates
+  useEffect(() => {
+    const onExtMedia = (e: Event) => {
+      const d = (e as CustomEvent).detail;
+      if (!d?.track) return;
+      setPlaying((prev) => {
+        const entry: ActivityEntry = {
+          id: `android-${d.track}-${d.artist}`,
+          track: d.track,
+          artist: d.artist,
+          album: d.album || null,
+          image: d.image || null,
+          device: null,
+          app: d.app || "External",
+          source: "android",
+          timestamp: new Date().toISOString(),
+          scrobbler: "Android",
+        };
+        const current = prev[0];
+        if (current && current.track === d.track && current.artist === d.artist) {
+          if (d.image && !current.image) return [{ ...current, image: d.image }, ...prev.slice(1)];
+          return prev;
+        }
+        return [entry, ...prev.filter(p => p.track !== d.track || p.artist !== d.artist)];
+      });
+    };
+    window.addEventListener("qr8ed:external-media", onExtMedia);
+    return () => window.removeEventListener("qr8ed:external-media", onExtMedia);
+  }, []);
+
   // Desktop: poll native audio device; Web: use SSE for real-time track + device updates
   useEffect(() => {
     const connector = (window as { deviceConnector?: { getActiveAudioDevice?: () => Promise<{ name: string; isBluetooth: boolean } | null> } }).deviceConnector;
