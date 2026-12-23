@@ -450,6 +450,16 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public String getDeviceName() {
+            String manufacturer = Build.MANUFACTURER;
+            String model = Build.MODEL;
+            if (model.toLowerCase().startsWith(manufacturer.toLowerCase())) {
+                return model.substring(0, 1).toUpperCase() + model.substring(1);
+            }
+            return manufacturer.substring(0, 1).toUpperCase() + manufacturer.substring(1) + " " + model;
+        }
+
+        @JavascriptInterface
         public String getActiveAudioDevice() {
             android.media.AudioManager am = (android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE);
             if (am == null) return "{}";

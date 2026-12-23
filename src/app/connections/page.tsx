@@ -295,6 +295,7 @@ function DevicesSignalChain({
   devicesLoading,
   isWindows,
   isAndroid,
+  phoneName,
   activeDevice,
   alreadyAdded,
   adding,
@@ -308,6 +309,7 @@ function DevicesSignalChain({
   devicesLoading: boolean;
   isWindows: boolean;
   isAndroid: boolean;
+  phoneName: string;
   activeDevice: ActiveDevice | null;
   alreadyAdded: boolean;
   adding: boolean;
@@ -317,13 +319,13 @@ function DevicesSignalChain({
   changeType: (id: string, type: string) => void;
 }) {
   const [expandedSlot, setExpandedSlot] = useState<string | null>(null);
-  const computerName = clients[0]?.device || "MSI";
+  const computerName = clients[0]?.device || "PC";
 
   const initialNodes = useMemo((): Node[] => {
     const mixerY = 0;
     const result: Node[] = [
       { id: "source", type: "source", position: { x: 0, y: mixerY + 20 }, data: { label: computerName, isPhone: false } },
-      { id: "source-phone", type: "source", position: { x: 0, y: mixerY + 130 }, data: { label: "Android", isPhone: true } },
+      { id: "source-phone", type: "source", position: { x: 0, y: mixerY + 130 }, data: { label: phoneName, isPhone: true } },
       {
         id: "mixer", type: "mixer", position: { x: 250, y: mixerY },
         data: { devices: audioDevices, expandedSlot, setExpandedSlot, toggleDevice, deleteDevice, changeType, isWindows },
@@ -336,7 +338,7 @@ function DevicesSignalChain({
       });
     });
     return result;
-  }, [computerName, audioDevices, expandedSlot, toggleDevice, deleteDevice, changeType, isWindows]);
+  }, [computerName, phoneName, audioDevices, expandedSlot, toggleDevice, deleteDevice, changeType, isWindows]);
 
   const initialEdges = useMemo((): Edge[] => {
     const result: Edge[] = [
@@ -456,10 +458,18 @@ export default function ConnectionsPage() {
   const [adding, setAdding] = useState(false);
 
   const [isAndroid, setIsAndroid] = useState(false);
+  const [phoneName, setPhoneName] = useState("Android");
 
   useEffect(() => {
     setIsWindows(!!window.deviceConnector);
-    setIsAndroid(/qr8ed\/android/i.test(navigator.userAgent));
+    const android = /qr8ed\/android/i.test(navigator.userAgent);
+    setIsAndroid(android);
+    if (android && (window as any).QR8EDNative?.getDeviceName) {
+      try {
+        const name = (window as any).QR8EDNative.getDeviceName();
+        if (name) setPhoneName(name);
+      } catch {}
+    }
   }, []);
 
   // Fetch clients/connections
@@ -880,6 +890,7 @@ export default function ConnectionsPage() {
             devicesLoading={devicesLoading}
             isWindows={isWindows}
             isAndroid={isAndroid}
+            phoneName={phoneName}
             activeDevice={activeDevice}
             alreadyAdded={alreadyAdded}
             adding={adding}
