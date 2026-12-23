@@ -179,7 +179,6 @@ function DiscoverContent() {
   const [requestLoading, setRequestLoading] = useState<Set<string>>(new Set());
   const [collections, setCollections] = useState<CollectionData[]>([]);
   const [collectionsLoading, setCollectionsLoading] = useState(true);
-  const [openCollections, setOpenCollections] = useState<Set<string>>(new Set());
   const [hiddenCollections, setHiddenCollections] = useState<Set<string>>(new Set());
   const searchTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -550,21 +549,10 @@ function DiscoverContent() {
                 return (
                   <div key={c.key} className="relative">
                     <div
-                      className={`cursor-pointer transition-opacity duration-300 ${isHidden ? "opacity-30 grayscale" : ""} ${isEmpty && !isHidden ? "opacity-50" : ""}`}
-                      onClick={() => {
-                        if (isHidden || isEmpty) return;
-                        setOpenCollections((prev) => { const next = new Set(prev); if (next.has(c.key)) next.delete(c.key); else next.add(c.key); return next; });
-                      }}
+                      className={`transition-opacity duration-300 ${isHidden ? "opacity-30 grayscale" : ""} ${isEmpty && !isHidden ? "opacity-50" : ""}`}
                     >
-                      <CollectionCard title={c.title} description={c.description} items={c.items} collectionKey={c.key} />
+                      <CollectionCard title={c.title} description={c.description} items={c.items} collectionKey={c.key} showEye eyeHidden={isHidden} onToggleEye={() => toggleCollectionVisibility(c.key)} />
                     </div>
-                    <button
-                      onClick={(e) => { e.stopPropagation(); toggleCollectionVisibility(c.key); }}
-                      className={`absolute top-2 right-2 z-30 p-1.5 rounded-lg transition-all ${isHidden ? "bg-purple-500/20 text-purple-400" : "bg-black/50 text-white/60 hover:text-white active:text-white"}`}
-                      title={isHidden ? "Show collection" : "Hide collection"}
-                    >
-                      {isHidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                    </button>
                     {isEmpty && !isHidden && (
                       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                         <p className="text-[10px] text-muted bg-background/80 px-2 py-1 rounded-md">No data yet</p>
@@ -574,7 +562,7 @@ function DiscoverContent() {
                 );
               })}
             </div>
-            {collections.filter((c) => openCollections.has(c.key) && !hiddenCollections.has(c.key) && c.items.length > 0).map((c) => (
+            {collections.filter((c) => !hiddenCollections.has(c.key) && c.items.length > 0).map((c) => (
               <CollectionRow key={c.key} title={c.title} description={c.description} items={c.items} />
             ))}
           </div>
