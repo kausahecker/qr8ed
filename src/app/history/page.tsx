@@ -14,6 +14,7 @@ type HistoryItem = {
   device: string | null;
   app: string | null;
   source: string;
+  clientId: string | null;
   timestamp: string;
 };
 
@@ -49,28 +50,41 @@ function dateLabel(ts: string): string {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-function SourceBadge({ source }: { source: string }) {
-  if (source === "youtube") {
+function SourceBadge({ source, clientId, app }: { source: string; clientId?: string | null; app?: string | null }) {
+  const isAndroidQr8ed = source === "youtube" && clientId === "android";
+  const isWebQr8ed = source === "youtube" && clientId !== "android";
+  const isDesktopScrobble = source === "device-connector" || source === "scrobbler";
+  const isAndroidScrobble = source === "android-media-listener";
+
+  if (isAndroidQr8ed) {
     return (
-      <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-purple-400 bg-purple-400/10 px-1.5 py-0.5 rounded-full">
+      <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-purple-400 bg-purple-400/10 px-1.5 py-0.5 rounded-full" title="Played on qr8ed (Android)">
+        <Smartphone className="h-2.5 w-2.5" />
+        qr8ed
+      </span>
+    );
+  }
+  if (isWebQr8ed) {
+    return (
+      <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-purple-400 bg-purple-400/10 px-1.5 py-0.5 rounded-full" title="Played on qr8ed (Web)">
         <Play className="h-2.5 w-2.5" />
         qr8ed
       </span>
     );
   }
-  if (source === "scrobbler" || source === "device-connector") {
+  if (isDesktopScrobble) {
     return (
-      <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-green-400 bg-green-400/10 px-1.5 py-0.5 rounded-full">
+      <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-green-400 bg-green-400/10 px-1.5 py-0.5 rounded-full" title={app ? `Scrobbled from ${app} (Desktop)` : "Desktop scrobble"}>
         <Monitor className="h-2.5 w-2.5" />
-        Desktop
+        {app || "Desktop"}
       </span>
     );
   }
-  if (source === "android-media-listener") {
+  if (isAndroidScrobble) {
     return (
-      <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-cyan-400 bg-cyan-400/10 px-1.5 py-0.5 rounded-full">
+      <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-cyan-400 bg-cyan-400/10 px-1.5 py-0.5 rounded-full" title={app ? `Scrobbled from ${app} (Phone)` : "Phone scrobble"}>
         <Smartphone className="h-2.5 w-2.5" />
-        Phone
+        {app || "Phone"}
       </span>
     );
   }
@@ -191,7 +205,7 @@ export default function HistoryPage() {
                         </p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <SourceBadge source={item.source} />
+                        <SourceBadge source={item.source} clientId={item.clientId} app={item.app} />
                         <span className="text-[10px] text-muted-foreground/60 font-mono w-14 text-right">{relativeTime(item.timestamp)}</span>
                       </div>
                     </Link>

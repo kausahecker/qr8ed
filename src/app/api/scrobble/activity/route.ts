@@ -36,6 +36,7 @@ export async function GET() {
     device: s.device,
     app: s.app,
     source: s.source,
+    clientId: s.clientId,
     timestamp: s.timestamp,
   }));
 
@@ -48,6 +49,7 @@ export async function GET() {
     device: s.device,
     app: s.app,
     source: s.source,
+    clientId: s.clientId,
     timestamp: s.timestamp,
   }));
 

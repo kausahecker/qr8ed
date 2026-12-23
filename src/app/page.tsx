@@ -97,19 +97,15 @@ type ActivityEntry = {
   device: string | null;
   app: string | null;
   source: string;
+  clientId: string | null;
   timestamp: string;
 };
 
-const SOURCE_LABELS: Record<string, string> = {
-  "device-connector": "Desktop App",
-  scrobbler: "Desktop",
-  "android-media-listener": "Phone",
-  web: "Web",
-  youtube: "qr8ed",
-};
-
-function sourceLabel(source: string) {
-  return SOURCE_LABELS[source] ?? source;
+function sourceLabel(source: string, clientId?: string | null, app?: string | null): string {
+  if (source === "youtube") return clientId === "android" ? "qr8ed (Phone)" : "qr8ed";
+  if (source === "device-connector" || source === "scrobbler") return app || "Desktop";
+  if (source === "android-media-listener") return app ? `${app} (Phone)` : "Phone";
+  return source;
 }
 
 function DeviceIcon({ name, className }: { name: string; className?: string }) {
@@ -234,7 +230,8 @@ export default function Home() {
         image: d.image || null,
         device: null,
         app: d.app || "External",
-        source: "android",
+        source: "android-media-listener",
+        clientId: "android",
         timestamp: new Date().toISOString(),
       };
       if (d.playbackStatus === "paused") {
@@ -582,7 +579,7 @@ export default function Home() {
                       <span>{isActivePlaying ? "Right now" : timeAgo(activeEntry.timestamp)}</span>
                       {activeEntry.app && <span>{activeEntry.app}</span>}
                       {!activeEntry.app && activeEntry.source && (
-                        <span>{sourceLabel(activeEntry.source)}</span>
+                        <span>{sourceLabel(activeEntry.source, activeEntry.clientId, activeEntry.app)}</span>
                       )}
                       {isActivePlaying ? (
                         <span className="flex items-center gap-1">

@@ -342,6 +342,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
             image: t.image,
             duration: Math.round(dur * 1000),
             source: "youtube",
+            clientId: typeof navigator !== "undefined" && /android/i.test(navigator.userAgent) ? "android" : "web",
           }),
         }).then((r) => {
           if (r.ok) window.dispatchEvent(new Event("qr8ed:scrobbled"));

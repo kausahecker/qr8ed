@@ -33,6 +33,7 @@ export async function GET(req: NextRequest) {
       device: s.device,
       app: s.app,
       source: s.source,
+      clientId: s.clientId,
       timestamp: s.timestamp,
     })),
     total,
