@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Search, X, Music, User, UserPlus, Check, Clock, ListMusic } from "lucide-react";
 import AppShell from "@/components/app-shell";
 import EntityLink from "@/components/entity-link";
-import CollectionRow from "@/components/collection-row";
+import CollectionRow, { CollectionCard } from "@/components/collection-row";
 import { useImageColor } from "@/lib/use-image-color";
 
 function titleCase(s: string) {
@@ -178,6 +178,7 @@ function DiscoverContent() {
   const [requestLoading, setRequestLoading] = useState<Set<string>>(new Set());
   const [collections, setCollections] = useState<CollectionData[]>([]);
   const [collectionsLoading, setCollectionsLoading] = useState(true);
+  const [openCollections, setOpenCollections] = useState<Set<string>>(new Set());
   const searchTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
@@ -497,8 +498,15 @@ function DiscoverContent() {
             <div className="h-7 w-7 animate-spin rounded-full border-2 border-muted border-t-accent" />
           </div>
         ) : collections.length > 0 ? (
-          <div className="flex flex-col gap-10">
-            {collections.map((c) => (
+          <div className="flex flex-col gap-6">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              {collections.map((c) => (
+                <div key={c.key} className="cursor-pointer" onClick={() => setOpenCollections((prev) => { const next = new Set(prev); if (next.has(c.key)) next.delete(c.key); else next.add(c.key); return next; })}>
+                  <CollectionCard title={c.title} description={c.description} items={c.items} collectionKey={c.key} />
+                </div>
+              ))}
+            </div>
+            {collections.filter((c) => openCollections.has(c.key)).map((c) => (
               <CollectionRow key={c.key} title={c.title} description={c.description} items={c.items} />
             ))}
           </div>
