@@ -174,6 +174,7 @@ export default function Home() {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [pinnedId, setPinnedId] = useState<string | null>(null);
   const [audioDevice, setAudioDevice] = useState<string | null>(null);
+  const androidActiveRef = useRef<ActivityEntry | null>(null);
   const sseState = useMediaSSE();
   const yt = useYouTubePlayer();
 
@@ -182,6 +183,15 @@ export default function Home() {
       .then((r) => r.json())
       .then((d) => {
         const nowPlaying: ActivityEntry[] = d.playing ?? [];
+        const androidEntry = androidActiveRef.current;
+        if (androidEntry) {
+          const alreadyInServer = nowPlaying.some(
+            (p) => p.track === androidEntry.track && p.artist === androidEntry.artist
+          );
+          if (!alreadyInServer) {
+            nowPlaying.unshift(androidEntry);
+          }
+        }
         setPlaying(nowPlaying);
         const raw: ActivityEntry[] = d.history ?? [];
         const seen = new Set<string>();
@@ -213,19 +223,24 @@ export default function Home() {
     const onExtMedia = (e: Event) => {
       const d = (e as CustomEvent).detail;
       if (!d?.track) return;
+      const entry: ActivityEntry = {
+        id: `android-${d.track}-${d.artist}`,
+        track: d.track,
+        artist: d.artist,
+        album: d.album || null,
+        image: d.image || null,
+        device: null,
+        app: d.app || "External",
+        source: "android",
+        timestamp: new Date().toISOString(),
+        scrobbler: "Android",
+      };
+      if (d.playbackStatus === "paused") {
+        androidActiveRef.current = null;
+      } else {
+        androidActiveRef.current = entry;
+      }
       setPlaying((prev) => {
-        const entry: ActivityEntry = {
-          id: `android-${d.track}-${d.artist}`,
-          track: d.track,
-          artist: d.artist,
-          album: d.album || null,
-          image: d.image || null,
-          device: null,
-          app: d.app || "External",
-          source: "android",
-          timestamp: new Date().toISOString(),
-          scrobbler: "Android",
-        };
         const current = prev[0];
         if (current && current.track === d.track && current.artist === d.artist) {
           if (d.image && !current.image) return [{ ...current, image: d.image }, ...prev.slice(1)];

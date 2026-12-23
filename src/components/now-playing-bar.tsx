@@ -119,11 +119,12 @@ export default function NowPlayingSidebar() {
   }, [seekDragging]);
 
   const fetchActivity = useCallback(() => {
+    if (androidMedia?.track) return;
     fetch("/api/scrobble/activity")
       .then((r) => r.json())
       .then((d) => setPlaying(d.playing ?? []))
       .catch(() => {});
-  }, []);
+  }, [androidMedia?.track]);
 
   useEffect(() => {
     fetchActivity();
