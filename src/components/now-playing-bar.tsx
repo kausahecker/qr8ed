@@ -66,7 +66,7 @@ export default function NowPlayingSidebar() {
   const [playing, setPlaying] = useState<PlayingSession[]>([]);
   const [desktopSessions, setDesktopSessions] = useState<DesktopSession[]>([]);
   const [mediaStatus, setMediaStatus] = useState<MediaStatus | null>(null);
-  const [isDesktop, setIsDesktop] = useState(false);
+  const [isWindows, setIsWindows] = useState(false);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -95,7 +95,7 @@ export default function NowPlayingSidebar() {
   const ytActive = yt.active && yt.track;
 
   useEffect(() => {
-    const check = () => setIsDesktop(!!window.deviceConnector);
+    const check = () => setIsWindows(!!window.deviceConnector);
     check();
     const t = setTimeout(check, 500);
     return () => clearTimeout(t);
@@ -443,7 +443,7 @@ export default function NowPlayingSidebar() {
 
   // Merge desktop + android-local + server + remote sessions
   const isAndroidLocal = !!androidMedia?.track;
-  const remoteSrc = !isDesktop && !isAndroidLocal ? sseState : null;
+  const remoteSrc = !isWindows && !isAndroidLocal ? sseState : null;
   const hasRemote = !!remoteSrc?.track;
 
   const desktopKeys = new Set(desktopSessions.map((s) => `${s.track}|${s.artist}|${s.app}`));
@@ -490,7 +490,7 @@ export default function NowPlayingSidebar() {
     });
   }
 
-  if (isDesktop) {
+  if (isWindows) {
     allSessions.push(...desktopSessions.map((s) => {
       const server = serverByKey.get(`${s.track}|${s.artist}`);
       return {
@@ -567,8 +567,8 @@ export default function NowPlayingSidebar() {
               <p className="text-xs text-muted truncate leading-tight mt-0.5">{current.artist}</p>
               <p className="text-[9px] text-muted-foreground/50 font-mono truncate mt-0.5">
                 {current.app ?? current.device ?? ""}
-                {audioDevice ? ` · ${audioDevice}` : isDesktop ? ` · ${deviceLabel}` : isAndroidLocal ? ` · ${deviceLabel}` : ""}
-                {!isDesktop && !isAndroidLocal && sseState?.track ? " · via desktop" : ""}
+                {audioDevice ? ` · ${audioDevice}` : isWindows ? ` · ${deviceLabel}` : isAndroidLocal ? ` · ${deviceLabel}` : ""}
+                {!isWindows && !isAndroidLocal && sseState?.track ? " · via Windows" : ""}
               </p>
             </div>
           </div>

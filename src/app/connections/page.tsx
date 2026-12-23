@@ -37,7 +37,7 @@ type ActiveDevice = {
   isBluetooth: boolean;
 };
 
-type DesktopInfo = {
+type WindowsInfo = {
   installed: boolean;
   lastSeen?: string;
   device?: string;
@@ -99,32 +99,48 @@ function WindowsIcon({ className }: { className?: string }) {
   );
 }
 
+function AndroidIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className ?? "h-5 w-5"} viewBox="0 0 24 24" fill="#3DDC84">
+      <path d="M17.523 15.341a1.045 1.045 0 0 1 0-2.09 1.045 1.045 0 0 1 0 2.09m-11.046 0a1.045 1.045 0 0 1 0-2.09 1.045 1.045 0 0 1 0 2.09m11.405-6.02 2.004-3.471a.417.417 0 0 0-.152-.567.417.417 0 0 0-.567.152l-2.03 3.515A12.24 12.24 0 0 0 12 7.984a12.24 12.24 0 0 0-5.137.966L4.833 5.435a.417.417 0 0 0-.567-.152.417.417 0 0 0-.152.567l2.004 3.471C2.6 11.316.607 14.964.607 19.095h22.786c0-4.131-1.993-7.779-5.511-9.774" />
+    </svg>
+  );
+}
+
 function LaptopSvg({ className }: { className?: string }) {
   return (
     <svg className={className ?? "h-16 w-16"} viewBox="0 0 80 56" fill="none">
-      {/* Screen */}
       <rect x="12" y="2" width="56" height="36" rx="3" fill="#1a1a1a" stroke="#3a3a3a" strokeWidth="1.5" />
       <rect x="16" y="6" width="48" height="28" rx="1" fill="#0d0d0d" />
-      {/* Screen glow */}
       <rect x="18" y="8" width="44" height="24" rx="1" fill="#111" />
-      {/* Webcam dot */}
       <circle cx="40" cy="4.5" r="1" fill="#333" />
-      {/* Base */}
       <path d="M6 40 L12 38 L68 38 L74 40 L74 44 C74 45.1 73.1 46 72 46 L8 46 C6.9 46 6 45.1 6 44 Z" fill="#1a1a1a" stroke="#3a3a3a" strokeWidth="1.5" />
-      {/* Trackpad */}
       <rect x="30" y="41" width="20" height="3" rx="1" fill="#222" />
+    </svg>
+  );
+}
+
+function PhoneSvg({ className }: { className?: string }) {
+  return (
+    <svg className={className ?? "h-16 w-16"} viewBox="0 0 40 64" fill="none">
+      <rect x="4" y="2" width="32" height="60" rx="5" fill="#1a1a1a" stroke="#3a3a3a" strokeWidth="1.5" />
+      <rect x="7" y="8" width="26" height="44" rx="2" fill="#0d0d0d" />
+      <rect x="8" y="9" width="24" height="42" rx="1.5" fill="#111" />
+      <circle cx="20" cy="56" r="2" fill="#222" stroke="#333" strokeWidth="0.5" />
+      <rect x="16" y="4" width="8" height="1.5" rx="0.75" fill="#333" />
     </svg>
   );
 }
 
 
 function SourceNode({ data }: NodeProps) {
+  const isPhone = data.isPhone as boolean;
   return (
     <div className="rounded-2xl ring-1 ring-border bg-[#0a0a0a] p-4 min-w-[180px]">
       <Handle type="source" position={Position.Right} className="!w-3 !h-3 !bg-[#444] !border-2 !border-[#666] !-right-1.5" />
       <div className="flex items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.06] shrink-0">
-          <LaptopSvg className="h-6 w-6 opacity-80" />
+          {isPhone ? <PhoneSvg className="h-6 w-6 opacity-80" /> : <LaptopSvg className="h-6 w-6 opacity-80" />}
         </div>
         <div className="min-w-0">
           <p className="text-xs font-semibold text-foreground">{data.label as string}</p>
@@ -142,7 +158,7 @@ function MixerNode({ data }: NodeProps) {
   const toggleDevice = data.toggleDevice as (id: string, allowed: boolean) => void;
   const deleteDevice = data.deleteDevice as (id: string) => void;
   const changeType = data.changeType as (id: string, type: string) => void;
-  const isDesktop = data.isDesktop as boolean;
+  const isWindows = data.isWindows as boolean;
 
   return (
     <div className="rounded-2xl ring-1 ring-border bg-[#0a0a0a] overflow-hidden min-w-[220px]">
@@ -245,7 +261,7 @@ function MixerNode({ data }: NodeProps) {
             <div className="flex h-7 w-7 items-center justify-center rounded-md bg-white/[0.03]">
               <Headphones className="h-3.5 w-3.5 text-muted/30" />
             </div>
-            <span className="text-xs text-muted/40">{isDesktop ? "Play music to detect devices" : "Connect the desktop app to add devices"}</span>
+            <span className="text-xs text-muted/40">{isWindows || isAndroid ? "Play music to detect devices" : "Connect the Windows or Android app to add devices"}</span>
           </div>
         )}
       </div>
@@ -277,7 +293,8 @@ function DevicesSignalChain({
   clients,
   audioDevices,
   devicesLoading,
-  isDesktop,
+  isWindows,
+  isAndroid,
   activeDevice,
   alreadyAdded,
   adding,
@@ -289,7 +306,8 @@ function DevicesSignalChain({
   clients: ClientInfo[];
   audioDevices: Device[];
   devicesLoading: boolean;
-  isDesktop: boolean;
+  isWindows: boolean;
+  isAndroid: boolean;
   activeDevice: ActiveDevice | null;
   alreadyAdded: boolean;
   adding: boolean;
@@ -302,11 +320,13 @@ function DevicesSignalChain({
   const computerName = clients[0]?.device || "MSI";
 
   const initialNodes = useMemo((): Node[] => {
+    const mixerY = 0;
     const result: Node[] = [
-      { id: "source", type: "source", position: { x: 0, y: 80 }, data: { label: computerName } },
+      { id: "source", type: "source", position: { x: 0, y: mixerY + 20 }, data: { label: computerName, isPhone: false } },
+      { id: "source-phone", type: "source", position: { x: 0, y: mixerY + 130 }, data: { label: "Android", isPhone: true } },
       {
-        id: "mixer", type: "mixer", position: { x: 250, y: 0 },
-        data: { devices: audioDevices, expandedSlot, setExpandedSlot, toggleDevice, deleteDevice, changeType, isDesktop },
+        id: "mixer", type: "mixer", position: { x: 250, y: mixerY },
+        data: { devices: audioDevices, expandedSlot, setExpandedSlot, toggleDevice, deleteDevice, changeType, isWindows },
       },
     ];
     audioDevices.forEach((d, i) => {
@@ -316,11 +336,12 @@ function DevicesSignalChain({
       });
     });
     return result;
-  }, [computerName, audioDevices, expandedSlot, toggleDevice, deleteDevice, changeType, isDesktop]);
+  }, [computerName, audioDevices, expandedSlot, toggleDevice, deleteDevice, changeType, isWindows]);
 
   const initialEdges = useMemo((): Edge[] => {
     const result: Edge[] = [
       { id: "e-source-mixer", source: "source", target: "mixer", style: { stroke: "#666", strokeWidth: 2.5 }, type: "default" },
+      { id: "e-phone-mixer", source: "source-phone", target: "mixer", style: { stroke: "#666", strokeWidth: 2.5 }, type: "default" },
     ];
     audioDevices.forEach((d) => {
       result.push({
@@ -349,7 +370,7 @@ function DevicesSignalChain({
 
   return (
     <div>
-      {isDesktop && activeDevice && !alreadyAdded && (
+      {(isWindows || isAndroid) && activeDevice && !alreadyAdded && (
         <div className="mb-6 rounded-xl ring-1 ring-accent/30 bg-accent/5 p-4 max-w-2xl">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -375,7 +396,7 @@ function DevicesSignalChain({
         </div>
       )}
 
-      {isDesktop && activeDevice && alreadyAdded && (
+      {(isWindows || isAndroid) && activeDevice && alreadyAdded && (
         <div className="mb-6 rounded-xl ring-1 ring-green-500/20 bg-green-500/5 p-3 max-w-2xl">
           <div className="flex items-center gap-2 text-[12px] text-green-400">
             <Check className="h-3.5 w-3.5" />
@@ -412,7 +433,7 @@ function DevicesSignalChain({
       <div className="mt-6 max-w-2xl rounded-xl ring-1 ring-border/50 bg-surface/50 p-4">
         <p className="text-[11px] text-muted-foreground leading-relaxed">
           <span className="font-semibold text-muted">Signal chain:</span>{" "}
-          Your computer sends audio through the mixer to your output devices. Devices are automatically detected from the desktop app. Click a channel slot to change its type, toggle tracking, or remove it.
+          Your device sends audio through the mixer to your output devices. Devices are automatically detected from the Windows and Android apps. Click a channel slot to change its type, toggle tracking, or remove it.
         </p>
       </div>
     </div>
@@ -423,19 +444,22 @@ export default function ConnectionsPage() {
   const [tab, setTab] = useState<"clients" | "devices">("clients");
 
   // Clients tab state
-  const [desktop, setDesktop] = useState<DesktopInfo | null>(null);
+  const [desktop, setDesktop] = useState<WindowsInfo | null>(null);
   const [clients, setClients] = useState<ClientInfo[]>([]);
 
   // Devices tab state
   const [devices, setDevices] = useState<Device[]>([]);
   const [devicesLoading, setDevicesLoading] = useState(true);
-  const [isDesktop, setIsDesktop] = useState(false);
+  const [isWindows, setIsWindows] = useState(false);
   const [activeDevice, setActiveDevice] = useState<ActiveDevice | null>(null);
   const [checking, setChecking] = useState(false);
   const [adding, setAdding] = useState(false);
 
+  const [isAndroid, setIsAndroid] = useState(false);
+
   useEffect(() => {
-    setIsDesktop(!!window.deviceConnector);
+    setIsWindows(!!window.deviceConnector);
+    setIsAndroid(/qr8ed\/android/i.test(navigator.userAgent));
   }, []);
 
   // Fetch clients/connections
@@ -466,17 +490,27 @@ export default function ConnectionsPage() {
   const checkActiveDevice = useCallback(async () => {
     setChecking(true);
     try {
+      // Desktop connector (Electron)
       const connector = (window as unknown as { deviceConnector?: { getActiveAudioDevice: () => Promise<ActiveDevice | null> } }).deviceConnector;
-      if (!connector?.getActiveAudioDevice) return;
-      const device = await connector.getActiveAudioDevice();
-      setActiveDevice(device);
+      if (connector?.getActiveAudioDevice) {
+        const device = await connector.getActiveAudioDevice();
+        setActiveDevice(device);
+      }
+      // Android native bridge
+      else if ((window as unknown as { QR8EDNative?: { getActiveAudioDevice: () => string } }).QR8EDNative?.getActiveAudioDevice) {
+        const json = (window as unknown as { QR8EDNative: { getActiveAudioDevice: () => string } }).QR8EDNative.getActiveAudioDevice();
+        if (json && json !== "{}") {
+          const device = JSON.parse(json) as ActiveDevice;
+          setActiveDevice(device);
+        }
+      }
     } catch { /* ignore */ }
     setChecking(false);
   }, []);
 
   useEffect(() => {
-    if (isDesktop) checkActiveDevice();
-  }, [isDesktop, checkActiveDevice]);
+    if (isWindows || isAndroid) checkActiveDevice();
+  }, [isWindows, isAndroid, checkActiveDevice]);
 
   const addActiveDevice = async () => {
     if (!activeDevice) return;
@@ -556,7 +590,7 @@ export default function ConnectionsPage() {
               Your clients, services, and audio devices
             </p>
           </div>
-          {tab === "devices" && isDesktop && (
+          {tab === "devices" && (isWindows || isAndroid) && (
             <button
               onClick={checkActiveDevice}
               disabled={checking}
@@ -677,6 +711,27 @@ export default function ConnectionsPage() {
                     <span className="rounded-full ring-1 ring-green-500/30 bg-green-500/10 px-3 py-1 text-[11px] font-medium text-green-400">
                       Active
                     </span>
+                  </div>
+                </div>
+
+                {/* Android client */}
+                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#3DDC8420" }}>
+                        <AndroidIcon />
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium">qr8ed for Android</p>
+                        <p className="text-[11px] text-muted-foreground">Mobile app with background audio</p>
+                      </div>
+                    </div>
+                    <a
+                      href="/download"
+                      className="rounded-full ring-1 ring-accent/30 px-3 py-1 text-[11px] font-medium text-accent transition-colors hover:bg-accent/10"
+                    >
+                      Download
+                    </a>
                   </div>
                 </div>
 
@@ -823,7 +878,8 @@ export default function ConnectionsPage() {
             clients={clients}
             audioDevices={audioDevices}
             devicesLoading={devicesLoading}
-            isDesktop={isDesktop}
+            isWindows={isWindows}
+            isAndroid={isAndroid}
             activeDevice={activeDevice}
             alreadyAdded={alreadyAdded}
             adding={adding}

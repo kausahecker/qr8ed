@@ -48,7 +48,7 @@ export default function DownloadPage() {
             </p>
 
             <a
-              href={`${RELEASE_URL}/qr8ed-device-connector-setup.exe`}
+              href={`${RELEASE_URL}/qr8ed.Device.Connector.Setup.1.2.0.exe`}
               className="flex items-center justify-center gap-2 w-full rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-accent/20 transition-all hover:opacity-90 active:scale-[0.98]"
             >
               <Download className="h-4 w-4" />

@@ -13,10 +13,10 @@ type SidebarProps = {
 
 export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab }: SidebarProps) {
   const pathname = usePathname();
-  const [isDesktop, setIsDesktop] = useState(false);
+  const [isWindows, setIsWindows] = useState(false);
 
   useEffect(() => {
-    const check = () => setIsDesktop(!!window.deviceConnector);
+    const check = () => setIsWindows(!!window.deviceConnector);
     check();
     const t = setTimeout(check, 500);
     const t2 = setTimeout(check, 2000);
@@ -77,7 +77,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab }: Side
           {navItem("/history", "history", <Clock className="h-4 w-4 shrink-0" />, "History")}
           {navItem("/connections", "connections", <Link2 className="h-4 w-4 shrink-0" />, "Connections")}
 
-          {isDesktop ? (
+          {isWindows ? (
             <button
               onClick={() => window.open(window.location.href, "_blank")}
               aria-label="Open in browser"

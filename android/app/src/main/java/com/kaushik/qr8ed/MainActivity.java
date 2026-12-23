@@ -11,6 +11,9 @@ import android.os.Bundle;
 import android.net.Uri;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.media.AudioDeviceInfo;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
@@ -444,6 +447,93 @@ public class MainActivity extends BridgeActivity {
         public void stopPlayback() {
             isPlaying = false;
             runOnUiThread(() -> stopAudioService());
+        }
+
+        @JavascriptInterface
+        public String getActiveAudioDevice() {
+            android.media.AudioManager am = (android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return "{}";
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                AudioDeviceInfo[] devices = am.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS);
+                AudioDeviceInfo active = null;
+                for (AudioDeviceInfo d : devices) {
+                    int type = d.getType();
+                    if (type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                        type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                        type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                        type == AudioDeviceInfo.TYPE_BLE_SPEAKER) {
+                        active = d;
+                        break;
+                    }
+                    if (type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                        type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                        type == AudioDeviceInfo.TYPE_USB_HEADSET ||
+                        type == AudioDeviceInfo.TYPE_USB_DEVICE) {
+                        active = d;
+                    }
+                }
+                if (active == null) {
+                    for (AudioDeviceInfo d : devices) {
+                        if (d.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) {
+                            active = d;
+                            break;
+                        }
+                    }
+                }
+                if (active != null) {
+                    String name = active.getProductName() != null ? active.getProductName().toString() : "Speaker";
+                    String deviceType = getDeviceTypeString(active.getType());
+                    boolean isBluetooth = active.getType() == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                        active.getType() == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                        active.getType() == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                        active.getType() == AudioDeviceInfo.TYPE_BLE_SPEAKER;
+                    String mac = isBluetooth ? getBluetoothMac(name) : "local-" + active.getId();
+                    return "{\"mac\":\"" + escapeJs(mac) + "\",\"name\":\"" + escapeJs(name) +
+                        "\",\"deviceType\":\"" + deviceType + "\",\"icon\":\"" +
+                        (deviceType.equals("speaker") ? "\uD83D\uDD0A" : "\uD83C\uDFA7") +
+                        "\",\"isBluetooth\":" + isBluetooth + "}";
+                }
+            }
+            return "{\"mac\":\"builtin-speaker\",\"name\":\"Phone Speaker\",\"deviceType\":\"speaker\",\"icon\":\"\uD83D\uDD0A\",\"isBluetooth\":false}";
+        }
+
+        private String getDeviceTypeString(int type) {
+            switch (type) {
+                case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP:
+                case AudioDeviceInfo.TYPE_BLUETOOTH_SCO:
+                    return "headphones";
+                case AudioDeviceInfo.TYPE_WIRED_HEADSET:
+                case AudioDeviceInfo.TYPE_WIRED_HEADPHONES:
+                case AudioDeviceInfo.TYPE_USB_HEADSET:
+                    return "headphones";
+                case AudioDeviceInfo.TYPE_USB_DEVICE:
+                    return "audio";
+                case AudioDeviceInfo.TYPE_BUILTIN_SPEAKER:
+                    return "speaker";
+                default:
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        if (type == AudioDeviceInfo.TYPE_BLE_HEADSET) return "headphones";
+                        if (type == AudioDeviceInfo.TYPE_BLE_SPEAKER) return "speaker";
+                    }
+                    return "audio";
+            }
+        }
+
+        private String getBluetoothMac(String deviceName) {
+            try {
+                BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
+                if (adapter != null) {
+                    for (BluetoothDevice d : adapter.getBondedDevices()) {
+                        if (d.getName() != null && d.getName().equals(deviceName)) {
+                            return d.getAddress();
+                        }
+                    }
+                }
+            } catch (SecurityException e) {
+                Log.d("qr8ed", "No Bluetooth permission for MAC lookup");
+            }
+            return "bt-" + deviceName.hashCode();
         }
     }
 }
