@@ -10,5 +10,6 @@ contextBridge.exposeInMainWorld("deviceConnector", {
   mediaVolume: (level) => ipcRenderer.invoke("media-volume", level),
   getVolume: () => ipcRenderer.invoke("get-volume"),
   getActiveAudioDevice: () => ipcRenderer.invoke("get-active-audio-device"),
+  getHostname: () => ipcRenderer.invoke("get-hostname"),
   platform: process.platform,
 });

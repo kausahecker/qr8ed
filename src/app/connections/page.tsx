@@ -296,6 +296,7 @@ function DevicesSignalChain({
   isWindows,
   isAndroid,
   phoneName,
+  pcName,
   activeDevice,
   alreadyAdded,
   adding,
@@ -310,6 +311,7 @@ function DevicesSignalChain({
   isWindows: boolean;
   isAndroid: boolean;
   phoneName: string;
+  pcName: string;
   activeDevice: ActiveDevice | null;
   alreadyAdded: boolean;
   adding: boolean;
@@ -319,7 +321,7 @@ function DevicesSignalChain({
   changeType: (id: string, type: string) => void;
 }) {
   const [expandedSlot, setExpandedSlot] = useState<string | null>(null);
-  const computerName = clients[0]?.device || "PC";
+  const computerName = pcName;
 
   const initialNodes = useMemo((): Node[] => {
     const mixerY = 0;
@@ -459,9 +461,14 @@ export default function ConnectionsPage() {
 
   const [isAndroid, setIsAndroid] = useState(false);
   const [phoneName, setPhoneName] = useState("Android");
+  const [pcName, setPcName] = useState("PC");
 
   useEffect(() => {
-    setIsWindows(!!window.deviceConnector);
+    const connector = (window as any).deviceConnector;
+    setIsWindows(!!connector);
+    if (connector?.getHostname) {
+      connector.getHostname().then((h: string) => { if (h) setPcName(h); }).catch(() => {});
+    }
     const android = /qr8ed\/android/i.test(navigator.userAgent);
     setIsAndroid(android);
     if (android && (window as any).QR8EDNative?.getDeviceName) {
@@ -478,7 +485,10 @@ export default function ConnectionsPage() {
       .then((r) => r.json())
       .then((d) => {
         setDesktop(d.desktop ?? { installed: false });
-        setClients(d.clients ?? []);
+        const cls = d.clients ?? [];
+        setClients(cls);
+        const storedDevice = cls.find((c: ClientInfo) => c.device)?.device;
+        if (storedDevice) setPcName((prev) => prev === "PC" ? storedDevice : prev);
       })
       .catch(() => setDesktop({ installed: false }));
   }, []);
@@ -891,6 +901,7 @@ export default function ConnectionsPage() {
             isWindows={isWindows}
             isAndroid={isAndroid}
             phoneName={phoneName}
+            pcName={pcName}
             activeDevice={activeDevice}
             alreadyAdded={alreadyAdded}
             adding={adding}

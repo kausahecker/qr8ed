@@ -350,6 +350,10 @@ ipcMain.handle("get-active-audio-device", async () => {
   }
 });
 
+ipcMain.handle("get-hostname", () => {
+  return require("os").hostname();
+});
+
 function registerMediaShortcuts() {
   globalShortcut.register("CommandOrControl+Shift+Space", () => {
     if (scrobbler) scrobbler.executeMediaControl("playpause");
