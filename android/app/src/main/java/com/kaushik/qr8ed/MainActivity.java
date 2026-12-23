@@ -105,8 +105,11 @@ public class MainActivity extends BridgeActivity {
                 String safeAlbum = escapeJs(album != null ? album : "");
                 String safePkg = escapeJs(pkg != null ? pkg : "");
 
-                String js = "window.__qr8edExternalMedia && window.__qr8edExternalMedia({" +
-                    "type:'" + type + "'," +
+                String js = "(function(){" +
+                    "var h=window.__qr8edExternalMedia;" +
+                    "if(!h){console.log('[qr8ed-bridge] handler NOT found');return 'no_handler';}" +
+                    "console.log('[qr8ed-bridge] calling handler: " + type + " " + safeTrack + "');" +
+                    "h({type:'" + type + "'," +
                     "track:'" + safeTrack + "'," +
                     "artist:'" + safeArtist + "'," +
                     "album:'" + safeAlbum + "'," +
@@ -114,11 +117,13 @@ public class MainActivity extends BridgeActivity {
                     "duration:" + duration + "," +
                     "position:" + position + "," +
                     "playing:" + playing +
-                    "})";
+                    "});return 'ok';})()";
 
                 runOnUiThread(() -> {
                     WebView wv = getBridge().getWebView();
-                    wv.evaluateJavascript(js, null);
+                    wv.evaluateJavascript(js, result -> {
+                        Log.d("MediaListener", "JS eval result: " + result + " for " + type + " " + track);
+                    });
                 });
             }
         };
@@ -196,18 +201,23 @@ public class MainActivity extends BridgeActivity {
                 String safePkg = escapeJs(c.getPackageName());
                 String type = playing ? "media_playing" : "media_paused";
 
-                String js = "window.__qr8edExternalMedia && window.__qr8edExternalMedia({" +
-                    "type:'" + type + "'," +
+                String js = "(function(){" +
+                    "var h=window.__qr8edExternalMedia;" +
+                    "if(!h){console.log('[qr8ed-bridge] push handler NOT found');return 'no_handler';}" +
+                    "console.log('[qr8ed-bridge] push: " + type + " " + safeTrack + "');" +
+                    "h({type:'" + type + "'," +
                     "track:'" + safeTrack + "'," +
                     "artist:'" + safeArtist + "'," +
                     "album:'" + safeAlbum + "'," +
                     "pkg:'" + safePkg + "'," +
                     "duration:" + duration + "," +
                     "playing:" + playing +
-                    "})";
+                    "});return 'ok';})()";
                 runOnUiThread(() -> {
                     WebView wv = getBridge().getWebView();
-                    wv.evaluateJavascript(js, null);
+                    wv.evaluateJavascript(js, result -> {
+                        Log.d("MediaListener", "Push JS eval: " + result + " for " + type + " " + track);
+                    });
                 });
                 break; // Only push the first external session
             }
