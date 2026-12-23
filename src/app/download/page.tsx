@@ -49,7 +49,7 @@ export default function DownloadPage() {
 
             <a
               href={`${RELEASE_URL}/qr8ed.Device.Connector.Setup.1.2.0.exe`}
-              className="flex items-center justify-center gap-2 w-full rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-accent/20 transition-all hover:opacity-90 active:scale-[0.98]"
+              className="flex items-center justify-center gap-2 w-full rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-accent/20 transition-all hover:opacity-90 active:opacity-90 active:scale-[0.98] press"
             >
               <Download className="h-4 w-4" />
               Download for Windows
@@ -73,7 +73,7 @@ export default function DownloadPage() {
 
             <a
               href={`${RELEASE_URL}/qr8ed-android.apk`}
-              className="flex items-center justify-center gap-2 w-full rounded-xl bg-[#3DDC84] px-5 py-2.5 text-sm font-semibold text-black shadow-lg shadow-[#3DDC84]/20 transition-all hover:opacity-90 active:scale-[0.98]"
+              className="flex items-center justify-center gap-2 w-full rounded-xl bg-[#3DDC84] px-5 py-2.5 text-sm font-semibold text-black shadow-lg shadow-[#3DDC84]/20 transition-all hover:opacity-90 active:opacity-90 active:scale-[0.98] press"
             >
               <Download className="h-4 w-4" />
               Download APK
@@ -109,7 +109,7 @@ export default function DownloadPage() {
 
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground active:text-foreground transition-colors press"
         >
           <ArrowLeft className="h-3 w-3" />
           Back to qr8ed

@@ -67,7 +67,7 @@ function SearchPlaylistCassette({ playlist: p }: { playlist: Playlist }) {
   return (
     <Link href={`/playlist/${p.id}`} className="group text-left">
       <div
-        className="relative overflow-hidden rounded-lg transition-all duration-300 group-hover:shadow-xl"
+        className="relative overflow-hidden rounded-lg transition-all duration-300 group-hover:shadow-xl group-active:shadow-xl"
         style={{
           aspectRatio: "1.6 / 1",
           background: "linear-gradient(180deg, #1c1c20 0%, #141418 50%, #1a1710 100%)",
@@ -138,7 +138,7 @@ function SearchPlaylistCassette({ playlist: p }: { playlist: Playlist }) {
           }}
         >
           <div
-            className="absolute rounded-full transition-transform duration-700 group-hover:rotate-[120deg]"
+            className="absolute rounded-full transition-transform duration-700 group-hover:rotate-[120deg] group-active:rotate-[120deg]"
             style={{ top: "8%", left: "5%", width: "40%", height: "84%" }}
           >
             <div className="absolute inset-[8%] rounded-full" style={{ background: "radial-gradient(circle, transparent 32%, #2a1a0a 33%, #3d2810 55%, #2a1a0a 56%, transparent 57%)", opacity: 0.7 }} />
@@ -148,7 +148,7 @@ function SearchPlaylistCassette({ playlist: p }: { playlist: Playlist }) {
             </div>
           </div>
           <div
-            className="absolute rounded-full transition-transform duration-700 group-hover:-rotate-[120deg]"
+            className="absolute rounded-full transition-transform duration-700 group-hover:-rotate-[120deg] group-active:-rotate-[120deg]"
             style={{ top: "8%", right: "5%", width: "40%", height: "84%" }}
           >
             <div className="absolute inset-[8%] rounded-full" style={{ background: "radial-gradient(circle, transparent 32%, #2a1a0a 33%, #3d2810 55%, #2a1a0a 56%, transparent 57%)", opacity: 0.7 }} />
@@ -160,7 +160,7 @@ function SearchPlaylistCassette({ playlist: p }: { playlist: Playlist }) {
         </div>
         <div className="absolute bottom-[8%] left-[25%] right-[25%] h-[6%]" style={{ background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.03) 20%, rgba(255,255,255,0.03) 80%, transparent)", borderRadius: "1px" }} />
       </div>
-      <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-accent">{p.name}</p>
+      <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-accent group-active:text-accent">{p.name}</p>
       <p className="truncate text-xs text-muted">{p.owner}{p.totalTracks > 0 ? ` · ${p.totalTracks} ${p.totalTracks === 1 ? "track" : "tracks"}` : ""}</p>
     </Link>
   );
@@ -248,7 +248,7 @@ function DiscoverContent() {
             {discoverQuery && (
               <button
                 onClick={() => setDiscoverQuery("")}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted hover:text-foreground transition-colors"
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted hover:text-foreground active:text-foreground transition-colors"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -282,7 +282,7 @@ function DiscoverContent() {
                           artist={a.name}
                           spotifyId={a.id}
                           type="artist"
-                          className="group flex flex-col items-center gap-2.5 rounded-xl p-3 transition-all hover:bg-surface/80 text-left"
+                          className="group flex flex-col items-center gap-2.5 rounded-xl p-3 transition-all hover:bg-surface/80 active:bg-surface/80 text-left"
                         >
                           {a.image ? (
                             <img src={a.image} alt="" className="h-24 w-24 rounded-full object-cover shadow-md ring-1 ring-white/5" />
@@ -291,7 +291,7 @@ function DiscoverContent() {
                               <User className="h-10 w-10 opacity-40" />
                             </div>
                           )}
-                          <p className="truncate text-sm font-medium text-center w-full transition-colors group-hover:text-accent">{a.name}</p>
+                          <p className="truncate text-sm font-medium text-center w-full transition-colors group-hover:text-accent group-active:text-accent">{a.name}</p>
                           {a.genres.length > 0 && (
                             <p className="truncate text-xs text-muted text-center w-full">{a.genres.join(", ")}</p>
                           )}
@@ -312,7 +312,7 @@ function DiscoverContent() {
                         const isFriend = u.friendship?.status === "accepted";
                         const isPending = u.friendship?.status === "pending";
                         return (
-                          <div key={u.id} className="flex items-center gap-3 rounded-lg p-2.5 transition-all hover:bg-surface-hover">
+                          <div key={u.id} className="flex items-center gap-3 rounded-lg p-2.5 transition-all hover:bg-surface-hover active:bg-surface-hover">
                             <Link href={`/user/${u.id}`} className="flex items-center gap-3 min-w-0 flex-1">
                               {u.image ? (
                                 <img src={u.image} alt="" className="h-10 w-10 rounded-full ring-1 ring-border shrink-0" referrerPolicy="no-referrer" />
@@ -334,14 +334,14 @@ function DiscoverContent() {
                                 Sent
                               </span>
                             ) : isPending && u.friendship?.direction === "received" ? (
-                              <Link href={`/user/${u.id}`} className="rounded-lg bg-accent px-3 py-1.5 text-[11px] font-medium text-white hover:opacity-90 shrink-0">
+                              <Link href={`/user/${u.id}`} className="rounded-lg bg-accent px-3 py-1.5 text-[11px] font-medium text-white hover:opacity-90 active:opacity-90 shrink-0 press">
                                 View request
                               </Link>
                             ) : (
                               <button
                                 onClick={() => sendRequest(u.id)}
                                 disabled={requestLoading.has(u.id)}
-                                className="flex items-center gap-1 rounded-lg ring-1 ring-accent/50 px-3 py-1.5 text-[11px] font-medium text-accent hover:bg-accent/10 disabled:opacity-50 shrink-0"
+                                className="flex items-center gap-1 rounded-lg ring-1 ring-accent/50 px-3 py-1.5 text-[11px] font-medium text-accent hover:bg-accent/10 active:bg-accent/10 disabled:opacity-50 shrink-0 press"
                               >
                                 <UserPlus className="h-3 w-3" />
                                 Add
@@ -372,7 +372,7 @@ function DiscoverContent() {
                         >
                           <div className="relative aspect-square pr-4">
                             <div
-                              className="absolute top-0 left-3 h-full w-full rounded-full shadow-xl transition-all duration-500 ease-out group-hover/sleeve:left-[40%]"
+                              className="absolute top-0 left-3 h-full w-full rounded-full shadow-xl transition-all duration-500 ease-out group-hover/sleeve:left-[40%] group-active/sleeve:left-[40%]"
                               style={{
                                 background: `
                                   radial-gradient(circle at center, transparent 28%, #1a1a1d 28.5%, transparent 29%, transparent 36%, #1a1a1d 36.5%, transparent 37%,
@@ -405,7 +405,7 @@ function DiscoverContent() {
                               )}
                             </div>
                           </div>
-                          <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover/sleeve:text-accent">{a.name}</p>
+                          <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover/sleeve:text-accent group-active/sleeve:text-accent">{a.name}</p>
                           <p className="truncate text-xs text-muted">{titleCase(a.artist)} &middot; {a.releaseDate?.slice(0, 4)} &middot; {a.type}</p>
                         </EntityLink>
                       ))}
@@ -431,7 +431,7 @@ function DiscoverContent() {
                         >
                           <div className="relative mx-auto aspect-square">
                             <div
-                              className="h-full w-full rounded-full transition-transform duration-700 group-hover:rotate-[30deg]"
+                              className="h-full w-full rounded-full transition-transform duration-700 group-hover:rotate-[30deg] group-active:rotate-[30deg]"
                               style={{
                                 background: `
                                   radial-gradient(circle at center, transparent 36%, #18181b 37%, #18181b 38%, transparent 39%),
@@ -461,7 +461,7 @@ function DiscoverContent() {
                               <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-1.5 w-1.5 rounded-full bg-background ring-1 ring-[#2a2a2e]" />
                             </div>
                           </div>
-                          <p className="mt-2.5 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-accent">{t.name}</p>
+                          <p className="mt-2.5 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-accent group-active:text-accent">{t.name}</p>
                           <p className="truncate text-xs text-muted">{titleCase(t.artist)}</p>
                         </EntityLink>
                       ))}

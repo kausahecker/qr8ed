@@ -174,7 +174,7 @@ export default function HistoryPage() {
             <p className="text-sm font-medium">{error}</p>
             <button
               onClick={() => { setError(null); fetchPage(1, false); }}
-              className="mt-3 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-hover transition-colors"
+              className="mt-3 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-hover active:bg-accent-hover transition-colors press"
             >
               Retry
             </button>
@@ -197,7 +197,7 @@ export default function HistoryPage() {
                     <Link
                       key={item.id}
                       href={`/track/${toSlug(item.track, item.artist)}?track=${encodeURIComponent(item.track)}&artist=${encodeURIComponent(item.artist)}${item.album ? `&album=${encodeURIComponent(item.album)}` : ""}`}
-                      className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-surface-hover transition-colors group"
+                      className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-surface-hover active:bg-surface-hover transition-colors group press"
                     >
                       {item.image ? (
                         <img src={item.image} alt="" className="h-10 w-10 rounded-md object-cover ring-1 ring-border/30 shrink-0" />
@@ -207,7 +207,7 @@ export default function HistoryPage() {
                         </div>
                       )}
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium truncate group-hover:text-accent transition-colors">{item.track}</p>
+                        <p className="text-sm font-medium truncate group-hover:text-accent group-active:text-accent transition-colors">{item.track}</p>
                         <p className="text-xs text-muted-foreground truncate">
                           {titleCase(item.artist)}
                           {item.album ? ` · ${item.album}` : ""}
@@ -228,7 +228,7 @@ export default function HistoryPage() {
                 <button
                   onClick={() => fetchPage(page + 1, true)}
                   disabled={loadingMore}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-surface-hover hover:bg-white/[0.08] text-sm font-medium text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-surface-hover hover:bg-white/[0.08] active:bg-white/[0.08] text-sm font-medium text-muted-foreground hover:text-foreground active:text-foreground transition-colors disabled:opacity-50 press"
                 >
                   {loadingMore ? (
                     <Loader2 className="h-4 w-4 animate-spin" />

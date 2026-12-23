@@ -53,7 +53,7 @@ export default function ReportButton({ entityType, entityId, entityName, fields 
     <>
       <button
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-foreground transition-colors"
+        className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-foreground active:text-foreground transition-colors press"
       >
         <Flag className="h-3 w-3" />
         Report an issue
@@ -68,7 +68,7 @@ export default function ReportButton({ entityType, entityId, entityName, fields 
                 <Flag className="h-4 w-4 text-red-400" />
                 <h3 className="text-sm font-bold tracking-tight">Report Issue</h3>
               </div>
-              <button onClick={() => setOpen(false)} className="text-muted-foreground hover:text-foreground transition-colors p-1.5 rounded-lg hover:bg-white/[0.04]">
+              <button onClick={() => setOpen(false)} className="text-muted-foreground hover:text-foreground active:text-foreground transition-colors p-1.5 rounded-lg hover:bg-white/[0.04] active:bg-white/[0.04]">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -88,7 +88,7 @@ export default function ReportButton({ entityType, entityId, entityName, fields 
                     <button
                       onClick={() => setField("")}
                       className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
-                        !field ? "bg-accent text-white" : "ring-1 ring-border text-muted hover:text-foreground hover:bg-white/[0.04]"
+                        !field ? "bg-accent text-white" : "ring-1 ring-border text-muted hover:text-foreground active:text-foreground hover:bg-white/[0.04] active:bg-white/[0.04]"
                       }`}
                     >
                       General
@@ -98,7 +98,7 @@ export default function ReportButton({ entityType, entityId, entityName, fields 
                         key={f.value}
                         onClick={() => setField(f.value)}
                         className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
-                          field === f.value ? "bg-accent text-white" : "ring-1 ring-border text-muted hover:text-foreground hover:bg-white/[0.04]"
+                          field === f.value ? "bg-accent text-white" : "ring-1 ring-border text-muted hover:text-foreground active:text-foreground hover:bg-white/[0.04] active:bg-white/[0.04]"
                         }`}
                       >
                         {f.label}
@@ -118,7 +118,7 @@ export default function ReportButton({ entityType, entityId, entityName, fields 
                       key={r.value}
                       onClick={() => setReason(r.value)}
                       className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
-                        reason === r.value ? "bg-accent text-white" : "ring-1 ring-border text-muted hover:text-foreground hover:bg-white/[0.04]"
+                        reason === r.value ? "bg-accent text-white" : "ring-1 ring-border text-muted hover:text-foreground active:text-foreground hover:bg-white/[0.04] active:bg-white/[0.04]"
                       }`}
                     >
                       {r.label}
@@ -143,7 +143,7 @@ export default function ReportButton({ entityType, entityId, entityName, fields 
               <button
                 onClick={handleSubmit}
                 disabled={!reason || submitting || submitted}
-                className="w-full rounded-xl bg-red-500 px-4 py-2.5 text-sm font-medium text-white transition-all hover:bg-red-600 disabled:opacity-40 flex items-center justify-center gap-2"
+                className="w-full rounded-xl bg-red-500 px-4 py-2.5 text-sm font-medium text-white transition-all hover:bg-red-600 active:bg-red-600 disabled:opacity-40 flex items-center justify-center gap-2 press"
               >
                 {submitted ? (
                   <>

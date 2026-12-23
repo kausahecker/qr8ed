@@ -36,7 +36,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab }: Side
           ${sub ? "py-2 text-[13px]" : ""}
           ${active
             ? "bg-accent/[0.12] text-foreground before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:h-5 before:w-[3px] before:rounded-r before:bg-accent"
-            : "text-muted-foreground hover:bg-white/[0.04] hover:text-foreground"
+            : "text-muted-foreground hover:bg-white/[0.04] hover:text-foreground active:bg-white/[0.04] active:text-foreground"
           }
         `}
       >
@@ -81,7 +81,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab }: Side
             <button
               onClick={() => window.open(window.location.href, "_blank")}
               aria-label="Open in browser"
-              className="relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium transition-all duration-150 text-muted-foreground hover:bg-white/[0.04] hover:text-foreground w-full text-left"
+              className="relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium transition-all duration-150 text-muted-foreground hover:bg-white/[0.04] hover:text-foreground active:bg-white/[0.04] active:text-foreground w-full text-left press"
             >
               <ExternalLink className="h-4 w-4 shrink-0" />
               Open in Browser

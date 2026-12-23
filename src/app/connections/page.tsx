@@ -186,8 +186,8 @@ function MixerNode({ data }: NodeProps) {
                 onClick={() => setExpandedSlot(isExpanded ? null : device.id)}
                 className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 transition-all text-left ring-1 ${
                   device.isAllowed
-                    ? "ring-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04] hover:ring-accent/20"
-                    : "ring-white/[0.04] bg-white/[0.01] opacity-50 hover:opacity-70"
+                    ? "ring-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04] hover:ring-accent/20 active:bg-white/[0.04] active:ring-accent/20"
+                    : "ring-white/[0.04] bg-white/[0.01] opacity-50 hover:opacity-70 active:opacity-70"
                 }`}
               >
                 <span className="text-[10px] font-mono text-muted/40 w-5 shrink-0 tabular-nums">{String(i + 1).padStart(2, "0")}</span>
@@ -209,8 +209,8 @@ function MixerNode({ data }: NodeProps) {
                       onClick={() => toggleDevice(device.id, device.isAllowed)}
                       className={`rounded-full px-3 py-1 text-[10px] font-medium transition-colors ring-1 ${
                         device.isAllowed
-                          ? "ring-green-500/30 bg-green-500/10 text-green-400 hover:bg-green-500/20"
-                          : "ring-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20"
+                          ? "ring-green-500/30 bg-green-500/10 text-green-400 hover:bg-green-500/20 active:bg-green-500/20"
+                          : "ring-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20 active:bg-red-500/20"
                       }`}
                     >
                       {device.isAllowed ? "Tracking" : "Ignored"}
@@ -227,7 +227,7 @@ function MixerNode({ data }: NodeProps) {
                           className={`rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors ring-1 ${
                             device.deviceType === t.value
                               ? "ring-accent/30 bg-accent/10 text-accent"
-                              : "ring-border bg-transparent text-muted-foreground hover:ring-accent/20"
+                              : "ring-border bg-transparent text-muted-foreground hover:ring-accent/20 active:ring-accent/20"
                           }`}
                         >
                           {t.label}
@@ -243,7 +243,7 @@ function MixerNode({ data }: NodeProps) {
                     </span>
                     <button
                       onClick={() => { deleteDevice(device.id); setExpandedSlot(null); }}
-                      className="rounded-lg p-1.5 text-muted-foreground/40 hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                      className="rounded-lg p-1.5 text-muted-foreground/40 hover:text-red-400 hover:bg-red-500/10 active:text-red-400 active:bg-red-500/10 transition-colors press"
                       title="Remove device"
                     >
                       <Trash2 className="h-3 w-3" />
@@ -389,7 +389,7 @@ function DevicesSignalChain({
             <button
               onClick={addActiveDevice}
               disabled={adding}
-              className="flex items-center gap-1.5 rounded-lg bg-accent/10 ring-1 ring-accent/30 px-3 py-2 text-[12px] font-medium text-accent transition-colors hover:bg-accent/20 disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded-lg bg-accent/10 ring-1 ring-accent/30 px-3 py-2 text-[12px] font-medium text-accent transition-colors hover:bg-accent/20 active:bg-accent/20 disabled:opacity-50 press"
             >
               <Plus className="h-3.5 w-3.5" />
               {adding ? "Adding…" : "Add Device"}
@@ -604,7 +604,7 @@ export default function ConnectionsPage() {
             <button
               onClick={checkActiveDevice}
               disabled={checking}
-              className="flex items-center gap-2 rounded-lg ring-1 ring-border/50 px-3 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:text-accent hover:ring-accent/30 disabled:opacity-50"
+              className="flex items-center gap-2 rounded-lg ring-1 ring-border/50 px-3 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:text-accent hover:ring-accent/30 active:text-accent active:ring-accent/30 disabled:opacity-50 press"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${checking ? "animate-spin" : ""}`} />
               Refresh
@@ -619,7 +619,7 @@ export default function ConnectionsPage() {
             className={`rounded-lg px-4 py-2 text-[13px] font-medium transition-all ${
               tab === "clients"
                 ? "bg-accent/10 text-accent ring-1 ring-accent/20"
-                : "text-muted-foreground hover:text-foreground"
+                : "text-muted-foreground hover:text-foreground active:text-foreground"
             }`}
           >
             Clients
@@ -629,7 +629,7 @@ export default function ConnectionsPage() {
             className={`rounded-lg px-4 py-2 text-[13px] font-medium transition-all ${
               tab === "devices"
                 ? "bg-accent/10 text-accent ring-1 ring-accent/20"
-                : "text-muted-foreground hover:text-foreground"
+                : "text-muted-foreground hover:text-foreground active:text-foreground"
             }`}
           >
             Devices
@@ -646,7 +646,7 @@ export default function ConnectionsPage() {
                 {/* Windows clients — one card per device */}
                 {clients.length > 0 ? (
                   clients.map((c) => (
-                    <div key={c.clientId} className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
+                    <div key={c.clientId} className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20"
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
                           <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#0078D420" }}>
@@ -666,7 +666,7 @@ export default function ConnectionsPage() {
                     </div>
                   ))
                 ) : isInstalled ? (
-                  <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
+                  <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20"
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
                         <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#0078D420" }}>
@@ -685,7 +685,7 @@ export default function ConnectionsPage() {
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
+                  <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20"
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
                         <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#0078D420" }}>
@@ -698,7 +698,7 @@ export default function ConnectionsPage() {
                       </div>
                       <a
                         href="/download"
-                        className="rounded-full ring-1 ring-accent/30 px-3 py-1 text-[11px] font-medium text-accent transition-colors hover:bg-accent/10"
+                        className="rounded-full ring-1 ring-accent/30 px-3 py-1 text-[11px] font-medium text-accent transition-colors hover:bg-accent/10 active:bg-accent/10 press"
                       >
                         Download
                       </a>
@@ -707,7 +707,7 @@ export default function ConnectionsPage() {
                 )}
 
                 {/* Web client */}
-                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
+                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20"
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/10">
@@ -725,7 +725,7 @@ export default function ConnectionsPage() {
                 </div>
 
                 {/* Android client */}
-                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
+                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20"
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#3DDC8420" }}>
@@ -738,7 +738,7 @@ export default function ConnectionsPage() {
                     </div>
                     <a
                       href="/download"
-                      className="rounded-full ring-1 ring-accent/30 px-3 py-1 text-[11px] font-medium text-accent transition-colors hover:bg-accent/10"
+                      className="rounded-full ring-1 ring-accent/30 px-3 py-1 text-[11px] font-medium text-accent transition-colors hover:bg-accent/10 active:bg-accent/10 press"
                     >
                       Download
                     </a>
@@ -753,7 +753,7 @@ export default function ConnectionsPage() {
               <p className="text-[10px] font-semibold text-muted uppercase tracking-wider mb-3">Services</p>
               <div className="flex flex-col gap-3">
                 {/* Spotify */}
-                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
+                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20"
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#1DB95420" }}>
@@ -771,7 +771,7 @@ export default function ConnectionsPage() {
                 </div>
 
                 {/* YouTube Music */}
-                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
+                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20"
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#FF000020" }}>
@@ -789,7 +789,7 @@ export default function ConnectionsPage() {
                 </div>
 
                 {/* Genius */}
-                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
+                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20"
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#FFFF6420" }}>
@@ -807,7 +807,7 @@ export default function ConnectionsPage() {
                 </div>
 
                 {/* Apple Music */}
-                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
+                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20"
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#FA233B20" }}>
@@ -825,7 +825,7 @@ export default function ConnectionsPage() {
                 </div>
 
                 {/* Deezer */}
-                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
+                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20"
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#A238FF20" }}>
@@ -843,7 +843,7 @@ export default function ConnectionsPage() {
                 </div>
 
                 {/* LRCLIB */}
-                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
+                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20"
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#1a1a5e20" }}>
@@ -861,7 +861,7 @@ export default function ConnectionsPage() {
                 </div>
 
                 {/* MusicBrainz */}
-                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20">
+                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20"
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#BA478F20" }}>

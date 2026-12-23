@@ -33,7 +33,7 @@ function TrackCard({ item }: { item: CollectionItem }) {
     >
       <div className="relative aspect-square w-full">
         <div
-          className="h-full w-full rounded-full transition-transform duration-700 group-hover:rotate-[30deg]"
+          className="h-full w-full rounded-full transition-transform duration-700 group-hover:rotate-[30deg] group-active:rotate-[30deg]"
           style={{
             background: `
               radial-gradient(circle at center, transparent 36%, #18181b 37%, #18181b 38%, transparent 39%),
@@ -71,7 +71,7 @@ function TrackCard({ item }: { item: CollectionItem }) {
           />
         )}
       </div>
-      <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-accent w-full">{item.name}</p>
+      <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-accent group-active:text-accent w-full">{item.name}</p>
       <p className="truncate text-xs text-muted w-full">
         {item.extra?.friendName ? `${item.extra.friendName} · ` : ""}
         {item.extra?.plays ? `${item.extra.plays} ${(item.extra.plays as number) === 1 ? "play" : "plays"} · ` : ""}
@@ -88,16 +88,16 @@ function ArtistCard({ item }: { item: CollectionItem }) {
       type="artist"
       className="group flex flex-col items-center shrink-0 w-[130px] text-center"
     >
-      <div className="h-[100px] w-[100px] overflow-hidden rounded-full bg-surface ring-1 ring-border shadow-md transition-all group-hover:ring-accent/30 group-hover:shadow-lg">
+      <div className="h-[100px] w-[100px] overflow-hidden rounded-full bg-surface ring-1 ring-border shadow-md transition-all group-hover:ring-accent/30 group-active:ring-accent/30 group-hover:shadow-lg group-active:shadow-lg">
         {item.image ? (
-          <img src={item.image} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+          <img src={item.image} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 group-active:scale-105" />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-muted">
             <User className="h-8 w-8 opacity-40" />
           </div>
         )}
       </div>
-      <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-accent w-full">{item.name}</p>
+      <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-accent group-active:text-accent w-full">{item.name}</p>
       {item.subtitle && <p className="truncate text-xs text-muted w-full">{item.subtitle}</p>}
     </EntityLink>
   );
@@ -113,7 +113,7 @@ function AlbumCard({ item }: { item: CollectionItem }) {
     >
       <div className="relative aspect-square pr-3">
         <div
-          className="absolute top-0 left-2 h-full w-full rounded-full shadow-xl transition-all duration-500 ease-out group-hover/sleeve:left-[35%]"
+          className="absolute top-0 left-2 h-full w-full rounded-full shadow-xl transition-all duration-500 ease-out group-hover/sleeve:left-[35%] group-active/sleeve:left-[35%]"
           style={{
             background: `
               radial-gradient(circle at center, transparent 28%, #1a1a1d 28.5%, transparent 29%, transparent 36%, #1a1a1d 36.5%, transparent 37%,
@@ -146,7 +146,7 @@ function AlbumCard({ item }: { item: CollectionItem }) {
           )}
         </div>
       </div>
-      <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover/sleeve:text-accent">{item.name}</p>
+      <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover/sleeve:text-accent group-active/sleeve:text-accent">{item.name}</p>
       {item.subtitle && <p className="truncate text-xs text-muted">{item.subtitle}</p>}
     </EntityLink>
   );
@@ -214,14 +214,14 @@ function PlaylistCard({ item }: { item: CollectionItem }) {
             border: "1px solid rgba(255,255,255,0.08)",
           }}
         >
-          <div className="absolute rounded-full transition-transform duration-700 group-hover:rotate-[120deg]" style={{ top: "8%", left: "5%", width: "40%", height: "84%" }}>
+          <div className="absolute rounded-full transition-transform duration-700 group-hover:rotate-[120deg] group-active:rotate-[120deg]" style={{ top: "8%", left: "5%", width: "40%", height: "84%" }}>
             <div className="absolute inset-[8%] rounded-full" style={{ background: "radial-gradient(circle, transparent 32%, #2a1a0a 33%, #3d2810 55%, #2a1a0a 56%, transparent 57%)", opacity: 0.7 }} />
             <div className="absolute inset-[24%] rounded-full" style={{ background: "radial-gradient(circle, #0a0a0a 20%, #1a1a1e 22%, #252528 45%, #1a1a1e 65%, #252528 85%, #1a1a1e 100%)", boxShadow: "0 0 4px rgba(0,0,0,0.5)" }}>
               <div className="absolute inset-[14%] rounded-full" style={{ background: "conic-gradient(from 0deg, transparent 0deg, #3a3a3e 3deg, transparent 6deg, transparent 57deg, #3a3a3e 60deg, transparent 63deg, transparent 117deg, #3a3a3e 120deg, transparent 123deg, transparent 177deg, #3a3a3e 180deg, transparent 183deg, transparent 237deg, #3a3a3e 240deg, transparent 243deg, transparent 297deg, #3a3a3e 300deg, transparent 303deg, transparent 360deg)" }} />
               <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[16%] w-[16%] rounded-full bg-[#0a0a0a] ring-1 ring-white/[0.06]" />
             </div>
           </div>
-          <div className="absolute rounded-full transition-transform duration-700 group-hover:-rotate-[120deg]" style={{ top: "8%", right: "5%", width: "40%", height: "84%" }}>
+          <div className="absolute rounded-full transition-transform duration-700 group-hover:-rotate-[120deg] group-active:-rotate-[120deg]" style={{ top: "8%", right: "5%", width: "40%", height: "84%" }}>
             <div className="absolute inset-[8%] rounded-full" style={{ background: "radial-gradient(circle, transparent 32%, #2a1a0a 33%, #3d2810 55%, #2a1a0a 56%, transparent 57%)", opacity: 0.7 }} />
             <div className="absolute inset-[24%] rounded-full" style={{ background: "radial-gradient(circle, #0a0a0a 20%, #1a1a1e 22%, #252528 45%, #1a1a1e 65%, #252528 85%, #1a1a1e 100%)", boxShadow: "0 0 4px rgba(0,0,0,0.5)" }}>
               <div className="absolute inset-[14%] rounded-full" style={{ background: "conic-gradient(from 0deg, transparent 0deg, #3a3a3e 3deg, transparent 6deg, transparent 57deg, #3a3a3e 60deg, transparent 63deg, transparent 117deg, #3a3a3e 120deg, transparent 123deg, transparent 177deg, #3a3a3e 180deg, transparent 183deg, transparent 237deg, #3a3a3e 240deg, transparent 243deg, transparent 297deg, #3a3a3e 300deg, transparent 303deg, transparent 360deg)" }} />
@@ -231,7 +231,7 @@ function PlaylistCard({ item }: { item: CollectionItem }) {
         </div>
         <div className="absolute bottom-[8%] left-[25%] right-[25%] h-[6%]" style={{ background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.03) 20%, rgba(255,255,255,0.03) 80%, transparent)", borderRadius: "1px" }} />
       </div>
-      <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-accent">{item.name}</p>
+      <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-accent group-active:text-accent">{item.name}</p>
       {item.subtitle && <p className="truncate text-xs text-muted">{item.subtitle}</p>}
     </Link>
   );
@@ -243,16 +243,16 @@ function UserCard({ item }: { item: CollectionItem }) {
       href={`/user/${item.id}`}
       className="group flex flex-col items-center shrink-0 w-[130px] text-center"
     >
-      <div className="h-[100px] w-[100px] overflow-hidden rounded-full bg-surface ring-1 ring-border shadow-md transition-all group-hover:ring-accent/30 group-hover:shadow-lg">
+      <div className="h-[100px] w-[100px] overflow-hidden rounded-full bg-surface ring-1 ring-border shadow-md transition-all group-hover:ring-accent/30 group-active:ring-accent/30 group-hover:shadow-lg group-active:shadow-lg">
         {item.image ? (
-          <img src={item.image} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" referrerPolicy="no-referrer" />
+          <img src={item.image} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 group-active:scale-105" referrerPolicy="no-referrer" />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-muted">
             <User className="h-8 w-8 opacity-40" />
           </div>
         )}
       </div>
-      <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-accent w-full">{item.name}</p>
+      <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-accent group-active:text-accent w-full">{item.name}</p>
       {item.subtitle && <p className="truncate text-xs text-muted w-full">{item.subtitle}</p>}
     </Link>
   );
@@ -288,13 +288,13 @@ export default function CollectionRow({ title, description, items }: Props) {
         <div className="flex items-center gap-1">
           <button
             onClick={() => scroll("left")}
-            className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-hover transition-colors"
+            className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-hover active:text-foreground active:bg-surface-hover transition-colors press"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
           <button
             onClick={() => scroll("right")}
-            className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-hover transition-colors"
+            className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-hover active:text-foreground active:bg-surface-hover transition-colors press"
           >
             <ChevronRight className="h-4 w-4" />
           </button>

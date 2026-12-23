@@ -118,7 +118,7 @@ function AnnotatedLyrics({
               {seg.text}
             </span>
             <span
-              className="pointer-events-none opacity-0 group-hover/ann:pointer-events-auto group-hover/ann:opacity-100 transition-opacity duration-200 absolute left-0 top-full z-50 mt-1 w-72 sm:w-80 rounded-xl px-4 py-3 text-sm leading-relaxed shadow-xl"
+              className="pointer-events-none opacity-0 group-hover/ann:pointer-events-auto group-hover/ann:opacity-100 group-active/ann:pointer-events-auto group-active/ann:opacity-100 transition-opacity duration-200 absolute left-0 top-full z-50 mt-1 w-72 sm:w-80 rounded-xl px-4 py-3 text-sm leading-relaxed shadow-xl"
               style={{
                 backgroundColor: "#1a1510",
                 border: "1px solid #3a3425",
@@ -438,7 +438,7 @@ function TrackContent() {
       )}
       <div className="relative z-10 flex flex-col items-center px-4 py-10 sm:px-6">
         <div className="w-full max-w-3xl lg:max-w-4xl">
-          <button onClick={() => router.back()} className="mb-6 flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
+          <button onClick={() => router.back()} className="mb-6 flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground active:text-foreground transition-colors press">
             <ArrowLeft className="h-4 w-4" />
             Back
           </button>
@@ -491,9 +491,9 @@ function TrackContent() {
                     else if (previewAvailable) { togglePreview(); }
                     else { toast("Song currently unavailable"); }
                   }}
-                  className="absolute inset-0 flex items-center justify-center rounded-full bg-black/0 hover:bg-black/30 transition-colors group"
+                  className="absolute inset-0 flex items-center justify-center rounded-full bg-black/0 hover:bg-black/30 active:bg-black/30 transition-colors group"
                 >
-                  <div className={`h-12 w-12 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg backdrop-blur-sm ${youtubeVideoId ? "bg-red-500/90" : "bg-accent/90"}`}>
+                  <div className={`h-12 w-12 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity shadow-lg backdrop-blur-sm ${youtubeVideoId ? "bg-red-500/90" : "bg-accent/90"}`}>
                     {(ytIsThisTrack && yt.playing) || playing ? (
                       <Pause className="h-5 w-5 text-white" fill="white" />
                     ) : (
@@ -515,7 +515,7 @@ function TrackContent() {
                 ).map((a, i, arr) => (
                   <span key={a.slug}>
                     {i > 0 && (i === arr.length - 1 ? " & " : ", ")}
-                    <Link href={`/artist/${a.slug}`} className="hover:text-foreground transition-colors underline underline-offset-4 decoration-border hover:decoration-accent">
+                    <Link href={`/artist/${a.slug}`} className="hover:text-foreground active:text-foreground transition-colors underline underline-offset-4 decoration-border hover:decoration-accent active:decoration-accent">
                       {a.name}
                     </Link>
                   </span>
@@ -524,7 +524,7 @@ function TrackContent() {
               {track.album && (
                 <p className="text-sm text-muted mt-1.5">
                   from{" "}
-                  <Link href={`/album/${track.album.slug}`} className="hover:text-foreground transition-colors underline underline-offset-4 decoration-border hover:decoration-accent italic">
+                  <Link href={`/album/${track.album.slug}`} className="hover:text-foreground active:text-foreground transition-colors underline underline-offset-4 decoration-border hover:decoration-accent active:decoration-accent italic">
                     {track.album.name}
                   </Link>
                 </p>
@@ -543,7 +543,7 @@ function TrackContent() {
                     else if (previewAvailable) { togglePreview(); }
                     else { toast("Song currently unavailable"); }
                   }}
-                  className={`mt-5 sm:hidden inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium text-white shadow-md ${youtubeVideoId ? "bg-red-500 hover:bg-red-600" : "bg-accent hover:bg-accent-hover"}`}
+                  className={`mt-5 sm:hidden inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium text-white shadow-md press ${youtubeVideoId ? "bg-red-500 hover:bg-red-600" : "bg-accent hover:bg-accent-hover"}`}
                 >
                   <Play className="h-4 w-4" />
                   Play
@@ -591,7 +591,7 @@ function TrackContent() {
                       });
                       toast("Added to queue");
                     }}
-                    className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium ring-1 ring-border text-muted-foreground hover:text-foreground hover:bg-white/[0.04] transition-all"
+                    className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium ring-1 ring-border text-muted-foreground hover:text-foreground hover:bg-white/[0.04] active:text-foreground active:bg-white/[0.04] transition-all press"
                   >
                     <ListMusic className="h-4 w-4" />
                     Add to Queue
@@ -599,7 +599,7 @@ function TrackContent() {
                 )}
                 <button
                   onClick={openPlaylistPicker}
-                  className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium ring-1 ring-border text-muted-foreground hover:text-foreground hover:bg-white/[0.04] transition-all"
+                  className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium ring-1 ring-border text-muted-foreground hover:text-foreground hover:bg-white/[0.04] active:text-foreground active:bg-white/[0.04] transition-all press"
                 >
                   <ListPlus className="h-4 w-4" />
                   Add to Playlist
@@ -633,7 +633,7 @@ function TrackContent() {
                 <div className="p-4 flex items-center gap-4">
                   <button
                     onClick={() => yt.playing ? yt.pause() : yt.resume()}
-                    className="h-10 w-10 rounded-xl bg-red-500/10 flex items-center justify-center ring-1 ring-red-500/20 hover:bg-red-500/20 transition-colors shrink-0"
+                    className="h-10 w-10 rounded-xl bg-red-500/10 flex items-center justify-center ring-1 ring-red-500/20 hover:bg-red-500/20 active:bg-red-500/20 transition-colors shrink-0 press"
                   >
                     {yt.playing ? (
                       <Pause className="h-4 w-4 text-red-500" fill="currentColor" />
@@ -651,7 +651,7 @@ function TrackContent() {
                   </div>
                   <button
                     onClick={() => yt.stop()}
-                    className="text-muted hover:text-foreground transition-colors p-1.5 rounded-lg hover:bg-white/[0.04]"
+                    className="text-muted hover:text-foreground active:text-foreground transition-colors p-1.5 rounded-lg hover:bg-white/[0.04] active:bg-white/[0.04] press"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -678,7 +678,7 @@ function TrackContent() {
                     <ListPlus className="h-4 w-4 text-accent" />
                     <h3 className="text-sm font-bold tracking-tight">Add to Playlist</h3>
                   </div>
-                  <button onClick={() => setShowPlaylistPicker(false)} className="text-muted-foreground hover:text-foreground transition-colors p-1.5 rounded-lg hover:bg-white/[0.04]">
+                  <button onClick={() => setShowPlaylistPicker(false)} className="text-muted-foreground hover:text-foreground active:text-foreground transition-colors p-1.5 rounded-lg hover:bg-white/[0.04] active:bg-white/[0.04] press">
                     <X className="h-4 w-4" />
                   </button>
                 </div>
@@ -728,7 +728,7 @@ function TrackContent() {
                             key={pl.id}
                             onClick={() => !added && handleAddToPlaylist(pl.id)}
                             disabled={added || adding}
-                            className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-white/[0.03] transition-colors text-left disabled:opacity-60"
+                            className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-white/[0.03] active:bg-white/[0.03] transition-colors text-left disabled:opacity-60"
                           >
                             {pl.image ? (
                               <img src={pl.image} alt="" className="h-10 w-10 rounded-lg shrink-0 ring-1 ring-white/[0.06] shadow-md object-cover" />
@@ -763,7 +763,7 @@ function TrackContent() {
                 className={`flex items-center gap-2 px-5 py-2 rounded-full text-sm font-medium transition-all ${
                   activeTab === "details"
                     ? "bg-accent text-white shadow-md"
-                    : "text-muted hover:text-foreground"
+                    : "text-muted hover:text-foreground active:text-foreground"
                 }`}
               >
                 <FileText className="h-3.5 w-3.5" />
@@ -774,7 +774,7 @@ function TrackContent() {
                 className={`flex items-center gap-2 px-5 py-2 rounded-full text-sm font-medium transition-all ${
                   activeTab === "connections"
                     ? "bg-accent text-white shadow-md"
-                    : "text-muted hover:text-foreground"
+                    : "text-muted hover:text-foreground active:text-foreground"
                 }`}
               >
                 <GitBranch className="h-3.5 w-3.5" />
@@ -975,7 +975,7 @@ function TrackContent() {
                             href={s.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="group relative flex items-center gap-2.5 rounded-xl px-4 py-3 transition-all hover:scale-[1.02] hover:shadow-lg"
+                            className="group relative flex items-center gap-2.5 rounded-xl px-4 py-3 transition-all hover:scale-[1.02] hover:shadow-lg active:scale-[1.02] active:shadow-lg"
                             style={{
                               backgroundColor: color.bg,
                               border: `1px solid ${color.ring}`,
@@ -994,7 +994,7 @@ function TrackContent() {
                               </p>
                               <p className="text-xs text-muted truncate max-w-[200px]">{s.artist}</p>
                             </div>
-                            <ExternalLink className="shrink-0 h-3 w-3 text-muted opacity-0 group-hover:opacity-100 transition-opacity ml-1" />
+                            <ExternalLink className="shrink-0 h-3 w-3 text-muted opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity ml-1" />
                           </a>
                         ))}
                       </div>
@@ -1007,7 +1007,7 @@ function TrackContent() {
               {track.geniusUrl && (
                 <div className="mt-8 pt-6 border-t border-border">
                   <a href={track.geniusUrl} target="_blank" rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-accent transition-colors">
+                    className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-accent active:text-accent transition-colors">
                     Data from Genius
                     <ExternalLink className="h-3.5 w-3.5" />
                   </a>

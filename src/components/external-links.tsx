@@ -38,7 +38,7 @@ export default function ExternalLinks({ links, className }: { links: ExternalLin
             href={link.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all hover:scale-105"
+            className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all hover:scale-105 active:scale-95 press"
             style={{ backgroundColor: link.bg, color: link.color, border: `1px solid ${link.color}30` }}
           >
             {link.name}

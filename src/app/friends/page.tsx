@@ -504,7 +504,7 @@ export default function FriendsPage() {
           <span className="truncate">
             <Link
               href={`/track/${slugify(`${act.track.artist}-${act.track.name}`)}?track=${encodeURIComponent(act.track.name)}&artist=${encodeURIComponent(act.track.artist)}${act.track.album ? `&album=${encodeURIComponent(act.track.album)}` : ""}`}
-              className="hover:text-accent transition-colors"
+              className="hover:text-accent active:text-accent transition-colors"
               onClick={(e) => e.stopPropagation()}
             >
               {act.track.name}
@@ -515,7 +515,7 @@ export default function FriendsPage() {
                 {i > 0 && (i === arr.length - 1 ? " & " : ", ")}
                 <Link
                   href={`/artist/${slugify(name.trim())}?name=${encodeURIComponent(name.trim())}`}
-                  className="hover:text-accent transition-colors"
+                  className="hover:text-accent active:text-accent transition-colors"
                   onClick={(e) => e.stopPropagation()}
                 >
                   {titleCase(name.trim())}
@@ -531,7 +531,7 @@ export default function FriendsPage() {
         <span className="truncate">
           <Link
             href={`/track/${slugify(`${act.lastPlayed.artist}-${act.lastPlayed.name}`)}?track=${encodeURIComponent(act.lastPlayed.name)}&artist=${encodeURIComponent(act.lastPlayed.artist)}${act.lastPlayed.album ? `&album=${encodeURIComponent(act.lastPlayed.album)}` : ""}`}
-            className="hover:text-accent transition-colors"
+            className="hover:text-accent active:text-accent transition-colors"
             onClick={(e) => e.stopPropagation()}
           >
             {act.lastPlayed.name}
@@ -542,7 +542,7 @@ export default function FriendsPage() {
               {i > 0 && (i === arr.length - 1 ? " & " : ", ")}
               <Link
                 href={`/artist/${slugify(name.trim())}?name=${encodeURIComponent(name.trim())}`}
-                className="hover:text-accent transition-colors"
+                className="hover:text-accent active:text-accent transition-colors"
                 onClick={(e) => e.stopPropagation()}
               >
                 {titleCase(name.trim())}
@@ -576,14 +576,14 @@ export default function FriendsPage() {
                 className="w-full rounded-lg ring-1 ring-border bg-surface/80 py-2 pl-9 pr-8 text-sm text-foreground placeholder:text-muted outline-none transition-all focus:ring-accent"
               />
               {searchQuery && (
-                <button onClick={() => { setSearchQuery(""); setSearchResults([]); }} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-foreground">
+                <button onClick={() => { setSearchQuery(""); setSearchResults([]); }} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-foreground active:text-foreground">
                   <X className="h-3.5 w-3.5" />
                 </button>
               )}
             </div>
             <button
               onClick={() => setShowGroupCreate(true)}
-              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground"
+              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground active:bg-surface-hover active:text-foreground press"
               title="New group chat"
             >
               <Plus className="h-5 w-5" />
@@ -592,7 +592,7 @@ export default function FriendsPage() {
             <div className="relative" ref={requestsRef}>
               <button
                 onClick={() => setRequestsOpen(!requestsOpen)}
-                className={`relative rounded-lg p-2 transition-colors ${pending.length > 0 ? "text-accent hover:bg-accent/10" : "text-muted-foreground hover:bg-surface-hover hover:text-foreground"}`}
+                className={`relative rounded-lg p-2 transition-colors press ${pending.length > 0 ? "text-accent hover:bg-accent/10 active:bg-accent/10" : "text-muted-foreground hover:bg-surface-hover hover:text-foreground active:bg-surface-hover active:text-foreground"}`}
               >
                 <Bell className={`h-5 w-5 ${pending.length > 0 ? "animate-[wiggle_0.5s_ease-in-out]" : ""}`} />
                 {pending.length > 0 && (
@@ -632,7 +632,7 @@ export default function FriendsPage() {
                       {pending.length > 0 && (
                         <div className="max-h-72 overflow-y-auto">
                           {pending.map((p) => (
-                            <div key={p.friendshipId} className="px-4 py-3 hover:bg-white/[0.02] transition-colors border-b border-border/30 last:border-0">
+                            <div key={p.friendshipId} className="px-4 py-3 hover:bg-white/[0.02] active:bg-white/[0.02] transition-colors border-b border-border/30 last:border-0">
                               <div className="flex items-start gap-3">
                                 <div className="relative shrink-0">
                                   {p.user.image ? (
@@ -657,7 +657,7 @@ export default function FriendsPage() {
                                     <button
                                       onClick={() => respond(p.friendshipId, "accept")}
                                       disabled={actionLoading.has(p.friendshipId)}
-                                      className="flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[11px] font-semibold text-white hover:brightness-110 active:scale-[0.98] transition-all disabled:opacity-50"
+                                      className="flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[11px] font-semibold text-white hover:brightness-110 active:brightness-110 active:scale-[0.98] transition-all disabled:opacity-50 press"
                                     >
                                       {actionLoading.has(p.friendshipId) ? (
                                         <div className="h-3 w-3 animate-spin rounded-full border-1.5 border-white/40 border-t-white" />
@@ -669,7 +669,7 @@ export default function FriendsPage() {
                                     <button
                                       onClick={() => respond(p.friendshipId, "reject")}
                                       disabled={actionLoading.has(p.friendshipId)}
-                                      className="rounded-lg ring-1 ring-border px-3 py-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-white/[0.04] active:scale-[0.98] transition-all disabled:opacity-50"
+                                      className="rounded-lg ring-1 ring-border px-3 py-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-white/[0.04] active:text-foreground active:bg-white/[0.04] active:scale-[0.98] transition-all disabled:opacity-50 press"
                                     >
                                       Decline
                                     </button>
@@ -734,7 +734,7 @@ export default function FriendsPage() {
                     return (
                       <div
                         key={u.id}
-                        className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-hover cursor-pointer"
+                        className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-hover active:bg-surface-hover cursor-pointer"
                         onClick={() => isFriend ? openChat(u, friendEntry?.conversationId ?? null) : undefined}
                       >
                         {u.image ? (
@@ -758,7 +758,7 @@ export default function FriendsPage() {
                           <button
                             onClick={(e) => { e.stopPropagation(); respond(u.id, "accept"); }}
                             disabled={actionLoading.has(u.id)}
-                            className="rounded-lg bg-accent px-3 py-1.5 text-[11px] font-medium text-white hover:opacity-90 disabled:opacity-50 shrink-0"
+                            className="rounded-lg bg-accent px-3 py-1.5 text-[11px] font-medium text-white hover:opacity-90 active:opacity-90 disabled:opacity-50 shrink-0 press"
                           >
                             Accept
                           </button>
@@ -766,7 +766,7 @@ export default function FriendsPage() {
                           <button
                             onClick={(e) => { e.stopPropagation(); sendRequest(u.id); }}
                             disabled={actionLoading.has(u.id)}
-                            className="rounded-lg ring-1 ring-accent/50 px-3 py-1.5 text-[11px] font-medium text-accent hover:bg-accent/10 disabled:opacity-50 shrink-0 flex items-center gap-1"
+                            className="rounded-lg ring-1 ring-accent/50 px-3 py-1.5 text-[11px] font-medium text-accent hover:bg-accent/10 active:bg-accent/10 disabled:opacity-50 shrink-0 flex items-center gap-1 press"
                           >
                             <UserPlus className="h-3 w-3" />
                             Add
@@ -804,7 +804,7 @@ export default function FriendsPage() {
                         <button
                           key={gc.id}
                           onClick={() => { setActiveConv(gc.id); setActiveFriend(null); setShowProfile(false); }}
-                          className={`w-full flex items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-hover ${activeConv === gc.id ? "bg-surface-hover" : ""}`}
+                          className={`w-full flex items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-hover active:bg-surface-hover ${activeConv === gc.id ? "bg-surface-hover" : ""}`}
                         >
                           <div className="relative shrink-0">
                             <div className="flex h-11 w-11 items-center justify-center rounded-full bg-accent/10 ring-1 ring-accent/30 text-accent">
@@ -834,7 +834,7 @@ export default function FriendsPage() {
                     <button
                       key={entry.user.id}
                       onClick={() => openChat(entry.user, entry.conversationId)}
-                      className={`w-full flex items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface-hover ${activeConv && entry.conversationId === activeConv ? "bg-surface-hover" : ""}`}
+                      className={`w-full flex items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface-hover active:bg-surface-hover ${activeConv && entry.conversationId === activeConv ? "bg-surface-hover" : ""}`}
                     >
                       <div className="relative shrink-0">
                         {entry.user.image ? (
@@ -885,7 +885,7 @@ export default function FriendsPage() {
             <>
               {/* Chat header */}
               <div className="flex items-center gap-3 px-4 py-3 border-b border-border/60 shrink-0">
-                <button onClick={() => { if (showProfile) { setShowProfile(false); } else { setActiveConv(null); setActiveFriend(null); setShowProfile(false); } }} className="rounded-lg p-1.5 text-muted-foreground hover:text-foreground transition-colors sm:hidden">
+                <button onClick={() => { if (showProfile) { setShowProfile(false); } else { setActiveConv(null); setActiveFriend(null); setShowProfile(false); } }} className="rounded-lg p-1.5 text-muted-foreground hover:text-foreground active:text-foreground transition-colors sm:hidden press">
                   <ArrowLeft className="h-5 w-5" />
                 </button>
                 {(() => {
@@ -907,7 +907,7 @@ export default function FriendsPage() {
                   return (
                     <Link
                       href={`/user/${activeFriend.id}`}
-                      className="flex items-center gap-3 min-w-0 flex-1 text-left hover:opacity-80 transition-opacity"
+                      className="flex items-center gap-3 min-w-0 flex-1 text-left hover:opacity-80 active:opacity-80 transition-opacity"
                     >
                       {activeFriend.image ? (
                         <img src={activeFriend.image} alt="" className="h-9 w-9 rounded-full ring-1 ring-border shrink-0" referrerPolicy="no-referrer" />
@@ -937,7 +937,7 @@ export default function FriendsPage() {
                 {activeFriend && !showProfile && (
                   <Link
                     href={`/user/${activeFriend.id}`}
-                    className="rounded-lg p-2 text-muted-foreground hover:text-foreground hover:bg-surface-hover transition-colors shrink-0"
+                    className="rounded-lg p-2 text-muted-foreground hover:text-foreground hover:bg-surface-hover active:text-foreground active:bg-surface-hover transition-colors shrink-0 press"
                     title={`View ${activeFriend.name}'s profile`}
                   >
                     <Library className="h-4.5 w-4.5" />
@@ -978,7 +978,7 @@ export default function FriendsPage() {
                     })()}
                     <button
                       onClick={() => setShowProfile(false)}
-                      className="mt-4 flex items-center gap-1.5 rounded-lg ring-1 ring-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-surface-hover transition-colors"
+                      className="mt-4 flex items-center gap-1.5 rounded-lg ring-1 ring-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-surface-hover active:text-foreground active:bg-surface-hover transition-colors press"
                     >
                       <MessageCircle className="h-3.5 w-3.5" />
                       Back to chat
@@ -1005,11 +1005,11 @@ export default function FriendsPage() {
                         {profilePlaylists.map((p) => (
                           <div key={p.id} className="group relative">
                             <Link href={p.spotifyId && !p.spotifyId.startsWith("local_") ? `/playlist/${p.spotifyId}` : `/playlist/${p.id}?source=${p.source || "custom"}`}>
-                              <div className="relative aspect-square overflow-hidden rounded-xl bg-surface ring-1 ring-border transition-all duration-200 group-hover:ring-accent/30 group-hover:shadow-lg group-hover:shadow-accent/5">
+                              <div className="relative aspect-square overflow-hidden rounded-xl bg-surface ring-1 ring-border transition-all duration-200 group-hover:ring-accent/30 group-active:ring-accent/30 group-hover:shadow-lg group-active:shadow-lg group-hover:shadow-accent/5 group-active:shadow-accent/5">
                                 {p.image ? (
                                   <>
                                     <img src={p.image} alt="" className="absolute inset-0 h-full w-full object-cover scale-110 blur-2xl saturate-150 opacity-80" />
-                                    <img src={p.image} alt="" className="relative h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                                    <img src={p.image} alt="" className="relative h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 group-active:scale-105" />
                                   </>
                                 ) : (
                                   <div className="flex h-full w-full items-center justify-center bg-surface text-muted">
@@ -1024,7 +1024,7 @@ export default function FriendsPage() {
                                   </div>
                                 )}
                               </div>
-                              <p className="mt-2 truncate text-xs font-medium transition-colors group-hover:text-accent">{p.name}</p>
+                              <p className="mt-2 truncate text-xs font-medium transition-colors group-hover:text-accent group-active:text-accent">{p.name}</p>
                               <p className="truncate text-[10px] text-muted">{p.tracks} track{p.tracks !== 1 && "s"}</p>
                             </Link>
                           </div>
@@ -1082,7 +1082,7 @@ export default function FriendsPage() {
                             {pendingEntity.artist && <p className="text-[10px] text-muted-foreground truncate">{pendingEntity.artist}</p>}
                             <p className="text-[10px] text-accent capitalize">{pendingEntity.type}</p>
                           </div>
-                          <button onClick={() => setPendingEntity(null)} className="rounded-lg p-1 text-muted-foreground hover:text-foreground shrink-0">
+                          <button onClick={() => setPendingEntity(null)} className="rounded-lg p-1 text-muted-foreground hover:text-foreground active:text-foreground shrink-0">
                             <X className="h-3.5 w-3.5" />
                           </button>
                         </div>
@@ -1095,7 +1095,7 @@ export default function FriendsPage() {
                           <button
                             type="button"
                             onClick={() => { setShowEntitySearch(!showEntitySearch); setShowEmojiPicker(false); }}
-                            className={`rounded-xl p-2.5 transition-colors ${showEntitySearch ? "bg-accent/10 text-accent" : "text-muted-foreground hover:text-foreground hover:bg-surface-hover"}`}
+                            className={`rounded-xl p-2.5 transition-colors press ${showEntitySearch ? "bg-accent/10 text-accent" : "text-muted-foreground hover:text-foreground hover:bg-surface-hover active:text-foreground active:bg-surface-hover"}`}
                             title="Share music"
                           >
                             <Music className="h-4 w-4" />
@@ -1124,7 +1124,7 @@ export default function FriendsPage() {
                                   <>
                                     <div className="px-3 pt-2 pb-1"><p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Tracks</p></div>
                                     {entityResults.tracks.map((t) => (
-                                      <button key={t.id} type="button" onClick={() => attachEntity("track", t)} className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-hover transition-colors">
+                                      <button key={t.id} type="button" onClick={() => attachEntity("track", t)} className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-hover active:bg-surface-hover transition-colors">
                                         <ChatVinyl image={t.image} size={36} />
                                         <div className="min-w-0 flex-1">
                                           <p className="text-xs font-medium truncate">{t.name}</p>
@@ -1138,7 +1138,7 @@ export default function FriendsPage() {
                                   <>
                                     <div className="px-3 pt-2 pb-1"><p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Artists</p></div>
                                     {entityResults.artists.map((a) => (
-                                      <button key={a.id} type="button" onClick={() => attachEntity("artist", a)} className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-hover transition-colors">
+                                      <button key={a.id} type="button" onClick={() => attachEntity("artist", a)} className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-hover active:bg-surface-hover transition-colors">
                                         <ChatEntityVisual type="artist" image={a.image} size={36} />
                                         <p className="text-xs font-medium truncate">{a.name}</p>
                                       </button>
@@ -1149,7 +1149,7 @@ export default function FriendsPage() {
                                   <>
                                     <div className="px-3 pt-2 pb-1"><p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Albums</p></div>
                                     {entityResults.albums.map((a) => (
-                                      <button key={a.id} type="button" onClick={() => attachEntity("album", a)} className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-hover transition-colors">
+                                      <button key={a.id} type="button" onClick={() => attachEntity("album", a)} className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-hover active:bg-surface-hover transition-colors">
                                         <ChatAlbumSleeve image={a.image} size={36} />
                                         <div className="min-w-0 flex-1">
                                           <p className="text-xs font-medium truncate">{a.name}</p>
@@ -1163,7 +1163,7 @@ export default function FriendsPage() {
                                   <>
                                     <div className="px-3 pt-2 pb-1"><p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Playlists</p></div>
                                     {entityResults.playlists.map((p) => (
-                                      <button key={p.id} type="button" onClick={() => attachEntity("playlist", p)} className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-hover transition-colors">
+                                      <button key={p.id} type="button" onClick={() => attachEntity("playlist", p)} className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-hover active:bg-surface-hover transition-colors">
                                         <ChatCassette image={p.image} size={56} />
                                         <div className="min-w-0 flex-1">
                                           <p className="text-xs font-medium truncate">{p.name}</p>
@@ -1195,7 +1195,7 @@ export default function FriendsPage() {
                           <button
                             type="button"
                             onClick={() => { setShowEmojiPicker(!showEmojiPicker); setShowEntitySearch(false); }}
-                            className={`rounded-xl p-2.5 transition-colors ${showEmojiPicker ? "bg-accent/10 text-accent" : "text-muted-foreground hover:text-foreground hover:bg-surface-hover"}`}
+                            className={`rounded-xl p-2.5 transition-colors press ${showEmojiPicker ? "bg-accent/10 text-accent" : "text-muted-foreground hover:text-foreground hover:bg-surface-hover active:text-foreground active:bg-surface-hover"}`}
                             title="Emoji"
                           >
                             <Smile className="h-4 w-4" />
@@ -1212,7 +1212,7 @@ export default function FriendsPage() {
                                           key={emoji}
                                           type="button"
                                           onClick={() => setInput((prev) => prev + emoji)}
-                                          className="flex h-8 w-8 items-center justify-center rounded-lg text-lg hover:bg-surface-hover transition-colors"
+                                          className="flex h-8 w-8 items-center justify-center rounded-lg text-lg hover:bg-surface-hover active:bg-surface-hover transition-colors"
                                         >
                                           {emoji}
                                         </button>
@@ -1228,7 +1228,7 @@ export default function FriendsPage() {
                         <button
                           type="submit"
                           disabled={(!input.trim() && !pendingEntity) || sending}
-                          className="rounded-xl bg-accent p-2.5 text-white transition-opacity hover:opacity-90 disabled:opacity-30"
+                          className="rounded-xl bg-accent p-2.5 text-white transition-opacity hover:opacity-90 active:opacity-90 disabled:opacity-30 press"
                         >
                           <Send className="h-4 w-4" />
                         </button>
@@ -1256,7 +1256,7 @@ export default function FriendsPage() {
           <div className="w-full max-w-md mx-4 rounded-2xl bg-surface ring-1 ring-border shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-border">
               <h2 className="text-sm font-semibold">New Group Chat</h2>
-              <button onClick={() => setShowGroupCreate(false)} className="rounded-lg p-1 text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
+              <button onClick={() => setShowGroupCreate(false)} className="rounded-lg p-1 text-muted-foreground hover:text-foreground active:text-foreground"><X className="h-4 w-4" /></button>
             </div>
             <div className="px-5 py-4 space-y-4">
               <div>
@@ -1279,7 +1279,7 @@ export default function FriendsPage() {
                     <button
                       key={f.id}
                       onClick={() => setGroupSelected((prev) => { const n = new Set(prev); if (n.has(f.id)) n.delete(f.id); else n.add(f.id); return n; })}
-                      className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-surface-hover ${groupSelected.has(f.id) ? "bg-accent/5" : ""}`}
+                      className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-surface-hover active:bg-surface-hover ${groupSelected.has(f.id) ? "bg-accent/5" : ""}`}
                     >
                       <div className={`flex h-5 w-5 items-center justify-center rounded-md ring-1 shrink-0 transition-colors ${groupSelected.has(f.id) ? "bg-accent ring-accent text-white" : "ring-border"}`}>
                         {groupSelected.has(f.id) && <Check className="h-3 w-3" />}
@@ -1296,11 +1296,11 @@ export default function FriendsPage() {
               </div>
             </div>
             <div className="flex justify-end gap-2 px-5 py-4 border-t border-border">
-              <button onClick={() => setShowGroupCreate(false)} className="rounded-xl px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Cancel</button>
+              <button onClick={() => setShowGroupCreate(false)} className="rounded-xl px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground active:text-foreground transition-colors press">Cancel</button>
               <button
                 onClick={createGroup}
                 disabled={!groupName.trim() || groupSelected.size < 1 || creatingGroup}
-                className="rounded-xl bg-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-30 transition-opacity"
+                className="rounded-xl bg-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90 active:opacity-90 disabled:opacity-30 transition-opacity press"
               >
                 {creatingGroup ? "Creating..." : "Create Group"}
               </button>
@@ -1337,7 +1337,7 @@ function MessageBubble({ msg, showSender }: { msg: MessageData; showSender: bool
         )}
         {msg.entityType && msg.entityName && (
           <div className="mb-1.5 max-w-xs">
-            <div className="flex items-center gap-3 rounded-xl bg-surface ring-1 ring-border p-2.5 hover:ring-accent/30 transition-colors cursor-pointer">
+            <div className="flex items-center gap-3 rounded-xl bg-surface ring-1 ring-border p-2.5 hover:ring-accent/30 active:ring-accent/30 transition-colors cursor-pointer">
               <ChatEntityVisual type={msg.entityType} image={msg.entityImage ?? undefined} size={48} />
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold truncate">{msg.entityName}</p>

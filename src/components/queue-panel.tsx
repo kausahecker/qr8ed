@@ -146,20 +146,20 @@ export default function QueuePanel({ open, onClose }: { open: boolean; onClose: 
         <div className="flex items-center gap-1 rounded-lg bg-surface-hover p-0.5">
           <button
             onClick={() => setTab("queue")}
-            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${tab === "queue" ? "bg-accent text-white" : "text-muted-foreground hover:text-foreground"}`}
+            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${tab === "queue" ? "bg-accent text-white" : "text-muted-foreground hover:text-foreground active:text-foreground"}`}
           >
             <ListMusic className="h-3 w-3 inline mr-1" />
             Queue{upcomingCount > 0 ? ` (${upcomingCount})` : ""}
           </button>
           <button
             onClick={() => setTab("search")}
-            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${tab === "search" ? "bg-accent text-white" : "text-muted-foreground hover:text-foreground"}`}
+            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${tab === "search" ? "bg-accent text-white" : "text-muted-foreground hover:text-foreground active:text-foreground"}`}
           >
             <Search className="h-3 w-3 inline mr-1" />
             Search
           </button>
         </div>
-        <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors p-1 rounded-md hover:bg-surface-hover">
+        <button onClick={onClose} className="text-muted-foreground hover:text-foreground active:text-foreground transition-colors p-1 rounded-md hover:bg-surface-hover active:bg-surface-hover">
           <X className="h-4 w-4" />
         </button>
       </div>
@@ -183,7 +183,7 @@ export default function QueuePanel({ open, onClose }: { open: boolean; onClose: 
                   className="w-full rounded-lg bg-surface-hover border border-border/50 pl-8 pr-8 py-2 text-xs text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-accent/50"
                 />
                 {query && (
-                  <button onClick={() => { setQuery(""); setResults(null); }} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                  <button onClick={() => { setQuery(""); setResults(null); }} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground active:text-foreground">
                     <X className="h-3.5 w-3.5" />
                   </button>
                 )}
@@ -214,7 +214,7 @@ export default function QueuePanel({ open, onClose }: { open: boolean; onClose: 
                     <div className="mb-3">
                       <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 px-1">Tracks</p>
                       {results.tracks.slice(0, 6).map((t) => (
-                        <div key={t.id} className="flex items-center gap-2.5 px-1 py-1.5 rounded-md hover:bg-surface-hover transition-colors group/sr">
+                        <div key={t.id} className="flex items-center gap-2.5 px-1 py-1.5 rounded-md hover:bg-surface-hover active:bg-surface-hover transition-colors group/sr">
                           {t.image ? (
                             <img src={t.image} alt="" className="h-8 w-8 rounded-sm ring-1 ring-border/50 shrink-0 object-cover" />
                           ) : (
@@ -242,7 +242,7 @@ export default function QueuePanel({ open, onClose }: { open: boolean; onClose: 
                     <div className="mb-3">
                       <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 px-1">Albums</p>
                       {results.albums.slice(0, 4).map((a) => (
-                        <div key={a.id} className="flex items-center gap-2.5 px-1 py-1.5 rounded-md hover:bg-surface-hover transition-colors group/sr">
+                        <div key={a.id} className="flex items-center gap-2.5 px-1 py-1.5 rounded-md hover:bg-surface-hover active:bg-surface-hover transition-colors group/sr">
                           {a.image ? (
                             <img src={a.image} alt="" className="h-8 w-8 rounded-sm ring-1 ring-border/50 shrink-0 object-cover" />
                           ) : (
@@ -270,7 +270,7 @@ export default function QueuePanel({ open, onClose }: { open: boolean; onClose: 
                     <div className="mb-3">
                       <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 px-1">Playlists</p>
                       {results.playlists.slice(0, 4).map((p) => (
-                        <div key={p.id} className="flex items-center gap-2.5 px-1 py-1.5 rounded-md hover:bg-surface-hover transition-colors group/sr">
+                        <div key={p.id} className="flex items-center gap-2.5 px-1 py-1.5 rounded-md hover:bg-surface-hover active:bg-surface-hover transition-colors group/sr">
                           {p.image ? (
                             <img src={p.image} alt="" className="h-8 w-8 rounded-sm ring-1 ring-border/50 shrink-0 object-cover" />
                           ) : (
@@ -322,7 +322,7 @@ function QueueTab({ yt }: { yt: ReturnType<typeof useYouTubePlayer> }) {
     <div>
       {yt.queue.length > 1 && (
         <div className="flex justify-end px-3 py-1.5 border-b border-border/30">
-          <button onClick={() => yt.clearQueue()} className="text-[9px] text-muted-foreground hover:text-foreground transition-colors flex items-center gap-0.5">
+          <button onClick={() => yt.clearQueue()} className="text-[9px] text-muted-foreground hover:text-foreground active:text-foreground transition-colors flex items-center gap-0.5">
             <Trash2 className="h-2.5 w-2.5" />
             Clear
           </button>
@@ -355,7 +355,7 @@ function QueueTab({ yt }: { yt: ReturnType<typeof useYouTubePlayer> }) {
                 yt.playQueue(yt.queue, i);
               }
             }}
-            className={`relative flex items-center gap-2 px-3 py-1.5 group/qi cursor-pointer ${isCurrent ? "bg-accent/10" : isPast ? "opacity-50" : "hover:bg-surface-hover"} ${dragIdx === i ? "opacity-40" : ""} transition-colors`}
+            className={`relative flex items-center gap-2 px-3 py-1.5 group/qi cursor-pointer ${isCurrent ? "bg-accent/10" : isPast ? "opacity-50" : "hover:bg-surface-hover active:bg-surface-hover"} ${dragIdx === i ? "opacity-40" : ""} transition-colors`}
           >
             {dropTarget === i && dragIdx !== null && dragIdx !== i && (
               <div className="absolute inset-x-3 top-0 h-0.5 bg-accent rounded-full" />
@@ -388,7 +388,7 @@ function QueueTab({ yt }: { yt: ReturnType<typeof useYouTubePlayer> }) {
                 {i !== minDrop && (
                   <button
                     onClick={() => yt.moveInQueue(i, minDrop)}
-                    className="text-muted-foreground hover:text-accent transition-colors p-0.5 rounded hover:bg-accent/10"
+                    className="text-muted-foreground hover:text-accent active:text-accent transition-colors p-0.5 rounded hover:bg-accent/10 active:bg-accent/10"
                     title="Play next"
                   >
                     <ArrowUp className="h-3 w-3" />
@@ -396,7 +396,7 @@ function QueueTab({ yt }: { yt: ReturnType<typeof useYouTubePlayer> }) {
                 )}
                 <button
                   onClick={() => yt.removeFromQueue(i)}
-                  className="text-muted-foreground hover:text-foreground transition-colors p-0.5 rounded hover:bg-surface-hover"
+                  className="text-muted-foreground hover:text-foreground active:text-foreground transition-colors p-0.5 rounded hover:bg-surface-hover active:bg-surface-hover"
                   title="Remove"
                 >
                   <X className="h-3 w-3" />

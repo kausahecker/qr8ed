@@ -583,8 +583,8 @@ export default function PlaylistContent() {
         <Disc className="h-12 w-12 text-muted" />
         <p className="text-sm text-muted-foreground">{error}</p>
         <div className="flex gap-3">
-          <Link href="/library" className="rounded-full px-5 py-2 text-sm text-muted-foreground ring-1 ring-border transition-colors hover:bg-surface-hover hover:text-foreground">Go back</Link>
-          <button onClick={() => { setError(null); isDbPlaylist ? loadCustomPlaylist() : loadMore.current(); }} className="rounded-full bg-accent px-5 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90">Retry</button>
+          <Link href="/library" className="rounded-full px-5 py-2 text-sm text-muted-foreground ring-1 ring-border transition-colors hover:bg-surface-hover hover:text-foreground active:bg-surface-hover active:text-foreground press">Go back</Link>
+          <button onClick={() => { setError(null); isDbPlaylist ? loadCustomPlaylist() : loadMore.current(); }} className="rounded-full bg-accent px-5 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 active:opacity-90 press">Retry</button>
         </div>
       </div>
     );
@@ -595,10 +595,10 @@ export default function PlaylistContent() {
       {/* Header */}
       <header className="flex items-center justify-between px-4 py-3 sm:px-6 shrink-0 shadow-[0_1px_0_0_rgba(255,255,255,0.04)]">
         <div className="flex items-center gap-3">
-          <button onClick={() => setSidebarOpen(!sidebarOpen)} className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-white/[0.04] hover:text-foreground sm:hidden">
+          <button onClick={() => setSidebarOpen(!sidebarOpen)} className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-white/[0.04] hover:text-foreground active:bg-white/[0.04] active:text-foreground sm:hidden">
             <Menu className="h-5 w-5" />
           </button>
-          <Link href="/library" className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-white/[0.04] hover:text-foreground">
+          <Link href="/library" className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-white/[0.04] hover:text-foreground active:bg-white/[0.04] active:text-foreground">
             <ChevronLeft className="h-5 w-5" />
           </Link>
           <h1 className="text-lg font-bold tracking-tight sm:text-xl truncate">{playlist?.name ? decodeHtml(playlist.name) : "Playlist"}</h1>
@@ -606,7 +606,7 @@ export default function PlaylistContent() {
         <div className="flex items-center gap-3">
           {session.user?.image && <img src={session.user.image} alt="" className="h-8 w-8 rounded-full ring-1 ring-border" referrerPolicy="no-referrer" />}
           <span className="hidden text-sm text-muted-foreground sm:block">{session.user?.name}</span>
-          <button onClick={() => signOut()} className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-white/[0.04] hover:text-foreground">
+          <button onClick={() => signOut()} className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-white/[0.04] hover:text-foreground active:bg-white/[0.04] active:text-foreground">
             <LogOut className="h-4 w-4" />
           </button>
         </div>
@@ -700,7 +700,7 @@ export default function PlaylistContent() {
                         )}
                         <button
                             onClick={(e) => { e.preventDefault(); e.stopPropagation(); playAllYt(); }}
-                            className="absolute inset-0 z-20 flex items-center justify-center rounded bg-black/40 opacity-0 group-hover/img:opacity-100 transition-opacity cursor-pointer"
+                            className="absolute inset-0 z-20 flex items-center justify-center rounded bg-black/40 opacity-0 group-hover/img:opacity-100 group-active/img:opacity-100 transition-opacity cursor-pointer"
                           >
                             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-red-500 shadow-lg">
                               <Play className="h-4 w-4 ml-0.5 text-white" fill="white" />
@@ -758,7 +758,7 @@ export default function PlaylistContent() {
                   >
                     {/* Left reel — with tape wound */}
                     <div
-                      className="absolute rounded-full transition-transform duration-[2s] group-hover:rotate-180"
+                      className="absolute rounded-full transition-transform duration-[2s] group-hover:rotate-180 group-active:rotate-180"
                       style={{
                         top: "8%", left: "5%",
                         width: "40%", height: "84%",
@@ -777,7 +777,7 @@ export default function PlaylistContent() {
 
                     {/* Right reel — with tape wound */}
                     <div
-                      className="absolute rounded-full transition-transform duration-[2s] group-hover:-rotate-180"
+                      className="absolute rounded-full transition-transform duration-[2s] group-hover:-rotate-180 group-active:-rotate-180"
                       style={{
                         top: "8%", right: "5%",
                         width: "40%", height: "84%",
@@ -828,7 +828,7 @@ export default function PlaylistContent() {
 
                   {/* Hover glow */}
                   <div
-                    className="pointer-events-none absolute inset-0 rounded-xl opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+                    className="pointer-events-none absolute inset-0 rounded-xl opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-active:opacity-100"
                     style={{ boxShadow: artColors ? `inset 0 0 20px rgba(${artColors.primary}, 0.05), 0 0 20px rgba(${artColors.primary}, 0.08)` : "inset 0 0 20px rgba(255,255,255,0.03), 0 0 20px rgba(96,165,250,0.06)" }}
                   />
                 </div>
@@ -852,7 +852,7 @@ export default function PlaylistContent() {
                   />
                 ) : (
                   <h2
-                    className={`text-2xl font-bold tracking-tight sm:text-3xl ${isCustomResolved ? "cursor-pointer hover:opacity-70 transition-opacity" : ""}`}
+                    className={`text-2xl font-bold tracking-tight sm:text-3xl ${isCustomResolved ? "cursor-pointer hover:opacity-70 active:opacity-70 transition-opacity" : ""}`}
                     onClick={() => { if (isCustomResolved) { setDraftName(playlist.name); setEditingName(true); } }}
                   >
                     {decodeHtml(playlist.name)}
@@ -873,14 +873,14 @@ export default function PlaylistContent() {
                 ) : (
                   playlist.description ? (
                     <p
-                      className={`mt-1.5 text-sm text-muted-foreground italic ${isCustomResolved ? "cursor-pointer hover:opacity-70 transition-opacity" : ""}`}
+                      className={`mt-1.5 text-sm text-muted-foreground italic ${isCustomResolved ? "cursor-pointer hover:opacity-70 active:opacity-70 transition-opacity" : ""}`}
                       onClick={() => { if (isCustomResolved) { setDraftDesc(playlist.description ?? ""); setEditingDesc(true); } }}
                     >
                       {decodeHtml(playlist.description)}
                     </p>
                   ) : isCustomResolved ? (
                     <p
-                      className="mt-1.5 text-sm text-muted cursor-pointer hover:opacity-70 transition-opacity italic"
+                      className="mt-1.5 text-sm text-muted cursor-pointer hover:opacity-70 active:opacity-70 transition-opacity italic"
                       onClick={() => { setDraftDesc(""); setEditingDesc(true); }}
                     >
                       Add liner notes...
@@ -910,7 +910,7 @@ export default function PlaylistContent() {
                   {ytVideoIds.size > 0 && (
                     <button
                       onClick={playAllYt}
-                      className="inline-flex items-center gap-2 rounded-full bg-red-500 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-red-500/20 transition-all hover:shadow-red-500/30 hover:scale-[1.02]"
+                      className="inline-flex items-center gap-2 rounded-full bg-red-500 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-red-500/20 transition-all hover:shadow-red-500/30 hover:scale-[1.02] active:scale-[0.98] press"
                     >
                       <Play className="h-4 w-4" fill="white" />
                       Play All
@@ -940,20 +940,20 @@ export default function PlaylistContent() {
                         items.forEach((item) => yt.addToQueue(item));
                         toast(`Added ${items.length} track${items.length !== 1 ? "s" : ""} to queue`);
                       }}
-                      className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] ring-1 ring-white/10 px-5 py-2.5 text-xs font-medium text-muted-foreground transition-all hover:bg-white/[0.1] hover:text-foreground hover:scale-[1.02]"
+                      className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] ring-1 ring-white/10 px-5 py-2.5 text-xs font-medium text-muted-foreground transition-all hover:bg-white/[0.1] hover:text-foreground hover:scale-[1.02] active:scale-[0.98] press"
                     >
                       <ListMusic className="h-4 w-4" />
                       Queue All
                     </button>
                   )}
                   {!isDbPlaylist && playlist.url && (
-                    <a href={playlist.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#1DB954] px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-[#1DB954]/20 transition-all hover:shadow-[#1DB954]/30 hover:scale-[1.02]">
+                    <a href={playlist.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#1DB954] px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-[#1DB954]/20 transition-all hover:shadow-[#1DB954]/30 hover:scale-[1.02] active:scale-[0.98] press">
                       <svg className="h-4 w-4" viewBox="0 0 24 24" fill="white"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z" /></svg>
                       Open in Spotify
                     </a>
                   )}
                   {isYouTube && playlist.youtubeId && (
-                    <a href={`https://music.youtube.com/playlist?list=${playlist.youtubeId}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#FF0000] px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-[#FF0000]/20 transition-all hover:shadow-[#FF0000]/30 hover:scale-[1.02]">
+                    <a href={`https://music.youtube.com/playlist?list=${playlist.youtubeId}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#FF0000] px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-[#FF0000]/20 transition-all hover:shadow-[#FF0000]/30 hover:scale-[1.02] active:scale-[0.98] press">
                       <svg className="h-4 w-4" viewBox="0 0 24 24" fill="white"><path d="M12 0C5.376 0 0 5.376 0 12s5.376 12 12 12 12-5.376 12-12S18.624 0 12 0zm0 19.104c-3.924 0-7.104-3.18-7.104-7.104S8.076 4.896 12 4.896s7.104 3.18 7.104 7.104-3.18 7.104-7.104 7.104zm0-12.408c-2.928 0-5.304 2.376-5.304 5.304s2.376 5.304 5.304 5.304 5.304-2.376 5.304-5.304-2.376-5.304-5.304-5.304zM10.2 15.3V8.7l5.1 3.3-5.1 3.3z" /></svg>
                       Open in YouTube Music
                     </a>
@@ -961,7 +961,7 @@ export default function PlaylistContent() {
                   {isCustomResolved && (playlist.isOwner || playlist.collaboratorRole === "editor") && (
                     <button
                       onClick={() => setShowAddTrack(!showAddTrack)}
-                      className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-accent/20 transition-all hover:shadow-accent/30 hover:scale-[1.02]"
+                      className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-accent/20 transition-all hover:shadow-accent/30 hover:scale-[1.02] active:scale-[0.98] press"
                     >
                       <Plus className="h-4 w-4" />
                       Add Tracks
@@ -970,10 +970,10 @@ export default function PlaylistContent() {
                   {inLibrary === true && playlist.isOwner !== false && (
                     <button
                       onClick={toggleVisibility}
-                      className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium ring-1 transition-all hover:scale-[1.02] ${
+                      className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium ring-1 transition-all hover:scale-[1.02] active:scale-[0.98] press ${
                         playlist.isPublic
-                          ? "bg-accent/10 ring-accent/30 text-accent hover:bg-accent/20"
-                          : "bg-white/[0.06] ring-white/10 text-muted-foreground hover:bg-white/[0.1] hover:text-foreground"
+                          ? "bg-accent/10 ring-accent/30 text-accent hover:bg-accent/20 active:bg-accent/20"
+                          : "bg-white/[0.06] ring-white/10 text-muted-foreground hover:bg-white/[0.1] hover:text-foreground active:bg-white/[0.1] active:text-foreground"
                       }`}
                     >
                       {playlist.isPublic ? <Globe className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
@@ -984,7 +984,7 @@ export default function PlaylistContent() {
                     <button
                       onClick={handleDelete}
                       disabled={deleting}
-                      className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] ring-1 ring-white/10 px-5 py-2.5 text-xs font-medium text-muted-foreground transition-all hover:bg-destructive/20 hover:text-destructive hover:ring-destructive/30 hover:scale-[1.02] disabled:opacity-50"
+                      className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] ring-1 ring-white/10 px-5 py-2.5 text-xs font-medium text-muted-foreground transition-all hover:bg-destructive/20 hover:text-destructive hover:ring-destructive/30 hover:scale-[1.02] active:scale-[0.98] press disabled:opacity-50"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       {deleting ? "Deleting..." : "Delete"}
@@ -994,7 +994,7 @@ export default function PlaylistContent() {
                     <button
                       onClick={handleSaveToLibrary}
                       disabled={saving}
-                      className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] ring-1 ring-white/10 px-5 py-2.5 text-xs font-medium text-muted-foreground transition-all hover:bg-accent/20 hover:text-accent hover:ring-accent/30 hover:scale-[1.02] disabled:opacity-50"
+                      className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] ring-1 ring-white/10 px-5 py-2.5 text-xs font-medium text-muted-foreground transition-all hover:bg-accent/20 hover:text-accent hover:ring-accent/30 hover:scale-[1.02] active:scale-[0.98] press disabled:opacity-50"
                     >
                       <BookmarkPlus className="h-3.5 w-3.5" />
                       {saving ? "Saving..." : "Save to Library"}
@@ -1003,10 +1003,10 @@ export default function PlaylistContent() {
                   {isCustomResolved && (playlist.isOwner || playlist.isCollaborator) && (
                     <button
                       onClick={() => { setShowCollabPanel(!showCollabPanel); if (!friendsLoaded) loadFriends(); }}
-                      className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium ring-1 transition-all hover:scale-[1.02] ${
+                      className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium ring-1 transition-all hover:scale-[1.02] active:scale-[0.98] press ${
                         (playlist.collaborators?.length ?? 0) > 0
-                          ? "bg-accent/10 ring-accent/30 text-accent hover:bg-accent/20"
-                          : "bg-white/[0.06] ring-white/10 text-muted-foreground hover:bg-white/[0.1] hover:text-foreground"
+                          ? "bg-accent/10 ring-accent/30 text-accent hover:bg-accent/20 active:bg-accent/20"
+                          : "bg-white/[0.06] ring-white/10 text-muted-foreground hover:bg-white/[0.1] hover:text-foreground active:bg-white/[0.1] active:text-foreground"
                       }`}
                     >
                       <Users className="h-3.5 w-3.5" />
@@ -1047,7 +1047,7 @@ export default function PlaylistContent() {
                     <Disc className="h-4 w-4 text-accent" />
                     <h3 className="text-sm font-bold tracking-tight">Add to Crate</h3>
                   </div>
-                  <button onClick={() => { setShowAddTrack(false); setSearchQuery(""); setSearchResults([]); }} className="text-muted-foreground hover:text-foreground transition-colors p-1.5 rounded-lg hover:bg-white/[0.04]">
+                  <button onClick={() => { setShowAddTrack(false); setSearchQuery(""); setSearchResults([]); }} className="text-muted-foreground hover:text-foreground active:text-foreground transition-colors p-1.5 rounded-lg hover:bg-white/[0.04] active:bg-white/[0.04]">
                     <X className="h-4 w-4" />
                   </button>
                 </div>
@@ -1073,7 +1073,7 @@ export default function PlaylistContent() {
                   {searchResults.length > 0 && (
                     <div className="max-h-80 overflow-y-auto space-y-0.5">
                       {searchResults.map((t) => (
-                        <div key={t.id} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-white/[0.03] transition-colors">
+                        <div key={t.id} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-white/[0.03] active:bg-white/[0.03] transition-colors">
                           {t.image ? (
                             <img src={t.image} alt="" className="h-10 w-10 rounded-lg shrink-0 ring-1 ring-white/[0.06] shadow-md" />
                           ) : (
@@ -1088,7 +1088,7 @@ export default function PlaylistContent() {
                           <button
                             onClick={() => handleAddTrack(t)}
                             disabled={addingTrack === t.id || tracks.some((existing) => existing.spotifyId === t.spotifyId)}
-                            className="shrink-0 rounded-full p-2 text-accent ring-1 ring-accent/30 transition-all hover:bg-accent/10 hover:scale-105 disabled:opacity-30 disabled:hover:scale-100"
+                            className="shrink-0 rounded-full p-2 text-accent ring-1 ring-accent/30 transition-all hover:bg-accent/10 hover:scale-105 active:bg-accent/10 active:scale-95 disabled:opacity-30 disabled:hover:scale-100 press"
                           >
                             {tracks.some((existing) => existing.spotifyId === t.spotifyId) ? (
                               <Check className="h-3.5 w-3.5" />
@@ -1124,7 +1124,7 @@ export default function PlaylistContent() {
                     <Users className="h-4 w-4 text-accent" />
                     <h3 className="text-sm font-bold tracking-tight">Collaborators</h3>
                   </div>
-                  <button onClick={() => setShowCollabPanel(false)} className="text-muted-foreground hover:text-foreground transition-colors p-1.5 rounded-lg hover:bg-white/[0.04]">
+                  <button onClick={() => setShowCollabPanel(false)} className="text-muted-foreground hover:text-foreground active:text-foreground transition-colors p-1.5 rounded-lg hover:bg-white/[0.04] active:bg-white/[0.04]">
                     <X className="h-4 w-4" />
                   </button>
                 </div>
@@ -1155,7 +1155,7 @@ export default function PlaylistContent() {
                               <button
                                 onClick={() => removeCollaborator(c.userId)}
                                 disabled={removingCollab === c.userId}
-                                className="rounded-full p-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50"
+                                className="rounded-full p-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 active:text-destructive active:bg-destructive/10 transition-colors disabled:opacity-50 press"
                               >
                                 {removingCollab === c.userId ? (
                                   <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-muted border-t-destructive" />
@@ -1202,7 +1202,7 @@ export default function PlaylistContent() {
                               <button
                                 onClick={() => addCollaborator(f.id)}
                                 disabled={addingCollab === f.id}
-                                className="rounded-full p-1.5 text-accent hover:bg-accent/10 transition-colors disabled:opacity-50"
+                                className="rounded-full p-1.5 text-accent hover:bg-accent/10 active:bg-accent/10 transition-colors disabled:opacity-50 press"
                               >
                                 {addingCollab === f.id ? (
                                   <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-border border-t-accent" />
@@ -1225,7 +1225,7 @@ export default function PlaylistContent() {
                           await removeCollaborator(session.user.id);
                           setShowCollabPanel(false);
                         }}
-                        className="mt-3 inline-flex items-center gap-2 rounded-full bg-white/[0.06] ring-1 ring-white/10 px-4 py-2 text-xs font-medium text-muted-foreground hover:bg-destructive/20 hover:text-destructive hover:ring-destructive/30 transition-all"
+                        className="mt-3 inline-flex items-center gap-2 rounded-full bg-white/[0.06] ring-1 ring-white/10 px-4 py-2 text-xs font-medium text-muted-foreground hover:bg-destructive/20 hover:text-destructive hover:ring-destructive/30 active:bg-destructive/20 active:text-destructive active:ring-destructive/30 transition-all press"
                       >
                         <UserMinus className="h-3.5 w-3.5" />
                         Leave Playlist
@@ -1253,7 +1253,7 @@ export default function PlaylistContent() {
                 {filterQuery && (
                   <button
                     onClick={() => setFilterQuery("")}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-foreground transition-colors"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-foreground active:text-foreground transition-colors"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -1289,7 +1289,7 @@ export default function PlaylistContent() {
               const trackSlug = slugify(`${primaryArtist(track.artists)}-${track.name}`);
               const ytIsThis = yt.active && yt.track?.slug === trackSlug;
               return (
-              <div key={`${track.id}-${originalIndex}`} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 transition-all group ${ytIsThis ? "bg-red-500/[0.06]" : "hover:bg-accent/[0.04]"}`}>
+              <div key={`${track.id}-${originalIndex}`} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 transition-all group ${ytIsThis ? "bg-red-500/[0.06]" : "hover:bg-accent/[0.04] active:bg-accent/[0.04]"}`}>
                 <span className="w-8 text-center text-xs font-mono text-muted tabular-nums">{String(originalIndex + 1).padStart(2, "0")}</span>
                 <div className="relative h-10 w-10 shrink-0">
                   {track.image ? (
@@ -1305,7 +1305,7 @@ export default function PlaylistContent() {
                         else { playTrackYt(track, originalIndex); }
                       }}
                       className={`absolute inset-0 flex items-center justify-center rounded-lg transition-all ${
-                        ytIsThis ? "bg-black/40" : "opacity-0 group-hover:opacity-100 group-hover:bg-black/40"
+                        ytIsThis ? "bg-black/40" : "opacity-0 group-hover:opacity-100 group-active:opacity-100 group-hover:bg-black/40 group-active:bg-black/40"
                       }`}
                     >
                       <div className={`flex h-7 w-7 items-center justify-center rounded-full ${ytIsThis ? "bg-red-500" : "bg-foreground/90"}`}>
@@ -1318,18 +1318,18 @@ export default function PlaylistContent() {
                     </button>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <Link href={`/track/${slugify(`${primaryArtist(track.artists)}-${track.name}`)}?track=${encodeURIComponent(track.name)}&artist=${encodeURIComponent(primaryArtist(track.artists))}${track.album ? `&album=${encodeURIComponent(track.album)}` : ""}`} className="truncate text-sm font-medium group-hover:text-accent transition-colors block">{track.name}</Link>
+                  <Link href={`/track/${slugify(`${primaryArtist(track.artists)}-${track.name}`)}?track=${encodeURIComponent(track.name)}&artist=${encodeURIComponent(primaryArtist(track.artists))}${track.album ? `&album=${encodeURIComponent(track.album)}` : ""}`} className="truncate text-sm font-medium group-hover:text-accent group-active:text-accent transition-colors block">{track.name}</Link>
                   <span className="truncate text-xs text-muted block">
                     {track.artists.split(/\s*(?:&(?!\s*the\b)|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i).filter(Boolean).map((name, i, arr) => (
                       <span key={name.trim()}>
                         {i > 0 && (i === arr.length - 1 ? " & " : ", ")}
-                        <Link href={`/artist/${slugify(name.trim())}?name=${encodeURIComponent(name.trim())}`} className="hover:text-accent transition-colors">{titleCase(name.trim())}</Link>
+                        <Link href={`/artist/${slugify(name.trim())}?name=${encodeURIComponent(name.trim())}`} className="hover:text-accent active:text-accent transition-colors">{titleCase(name.trim())}</Link>
                       </span>
                     ))}
                   </span>
                 </div>
                 {tracks.some((t) => t.album && t.album.trim()) && (track.album && track.album.trim() ? (
-                  <Link href={`/album/${slugify(`${primaryArtist(track.artists)}-${track.album}`)}?album=${encodeURIComponent(track.album)}&artist=${encodeURIComponent(primaryArtist(track.artists))}`} className="hidden sm:block w-40 truncate text-xs text-muted hover:text-accent transition-colors">{track.album}</Link>
+                  <Link href={`/album/${slugify(`${primaryArtist(track.artists)}-${track.album}`)}?album=${encodeURIComponent(track.album)}&artist=${encodeURIComponent(primaryArtist(track.artists))}`} className="hidden sm:block w-40 truncate text-xs text-muted hover:text-accent active:text-accent transition-colors">{track.album}</Link>
                 ) : (
                   <span className="hidden sm:block w-40 truncate text-xs text-muted" />
                 ))}
@@ -1352,7 +1352,7 @@ export default function PlaylistContent() {
                         });
                         toast("Added to queue");
                       }}
-                      className="text-muted sm:opacity-0 sm:group-hover:opacity-100 transition-all hover:text-accent rounded-full p-1 hover:bg-accent/10"
+                      className="text-muted sm:opacity-0 sm:group-hover:opacity-100 transition-all hover:text-accent active:text-accent rounded-full p-1 hover:bg-accent/10 active:bg-accent/10 press"
                       title="Add to queue"
                     >
                       <ListMusic className="h-3.5 w-3.5" />
@@ -1362,7 +1362,7 @@ export default function PlaylistContent() {
                 {isCustomResolved && (
                   <button
                     onClick={() => handleRemoveTrack(track.id)}
-                    className="w-8 flex justify-center text-muted sm:opacity-0 sm:group-hover:opacity-100 transition-all hover:text-red-400 rounded-full p-1 hover:bg-red-400/10"
+                    className="w-8 flex justify-center text-muted sm:opacity-0 sm:group-hover:opacity-100 transition-all hover:text-red-400 active:text-red-400 rounded-full p-1 hover:bg-red-400/10 active:bg-red-400/10 press"
                     title="Remove track"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -1385,7 +1385,7 @@ export default function PlaylistContent() {
                 <Disc className="h-12 w-12 mb-3" />
                 <p className="text-sm font-medium text-muted-foreground">This record is sealed</p>
                 <p className="text-xs mt-1">Tracks unavailable for this playlist</p>
-                {playlist?.url && <a href={playlist.url} target="_blank" rel="noopener noreferrer" className="mt-3 text-xs text-accent hover:underline">View on Spotify</a>}
+                {playlist?.url && <a href={playlist.url} target="_blank" rel="noopener noreferrer" className="mt-3 text-xs text-accent hover:underline active:underline">View on Spotify</a>}
               </div>
             )}
 

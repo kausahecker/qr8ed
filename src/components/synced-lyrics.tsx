@@ -64,6 +64,7 @@ function AnnotatedSegment({ text, ann }: { text: string; ann: Annotation }) {
         style={{ borderColor: hovered ? "#b8a67e" : "rgba(184,166,126,0.3)", backgroundColor: hovered ? "rgba(184,166,126,0.15)" : "transparent", borderRadius: hovered ? "2px" : "" }}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
+        onClick={() => setHovered(h => !h)}
       >
         {text}
       </span>
@@ -120,6 +121,7 @@ function AnnotatedLineSegment({ text, ann, isActive }: { text: string; ann: Anno
         }}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
+        onClick={() => setHovered(h => !h)}
       >
         {text}
       </span>

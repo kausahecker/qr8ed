@@ -579,16 +579,16 @@ export default function NowPlayingSidebar() {
                   <Shuffle className="h-3.5 w-3.5" />
                 </button>
               )}
-              <button onClick={() => isYtCurrent ? yt.skipPrev() : sendCommand("prev")} className="text-muted-foreground hover:text-foreground transition-colors">
+              <button onClick={() => isYtCurrent ? yt.skipPrev() : sendCommand("prev")} className="text-muted-foreground hover:text-foreground active:text-foreground transition-colors press">
                 <SkipBack className="h-4 w-4" fill="currentColor" />
               </button>
               <button
                 onClick={() => isYtCurrent ? (effectiveIsPlaying ? yt.pause() : yt.resume()) : sendCommand("playpause")}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-foreground text-background hover:scale-105 transition-transform"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-foreground text-background hover:scale-105 active:scale-95 transition-transform"
               >
                 {effectiveIsPlaying ? <Pause className="h-4 w-4" fill="currentColor" /> : <Play className="h-4 w-4 ml-0.5" fill="currentColor" />}
               </button>
-              <button onClick={() => isYtCurrent ? yt.skipNext() : sendCommand("next")} className="text-muted-foreground hover:text-foreground transition-colors">
+              <button onClick={() => isYtCurrent ? yt.skipNext() : sendCommand("next")} className="text-muted-foreground hover:text-foreground active:text-foreground transition-colors press">
                 <SkipForward className="h-4 w-4" fill="currentColor" />
               </button>
               {isYtCurrent && (
@@ -608,10 +608,10 @@ export default function NowPlayingSidebar() {
                 onTouchStart={stableDuration > 0 ? handleSeekDown : undefined}
               >
                 <div className="relative h-1 w-full rounded-full bg-white/[0.08]">
-                  <div className="absolute inset-y-0 left-0 rounded-full bg-foreground/70 group-hover:bg-accent transition-colors" style={{ width: `${progress * 100}%` }} />
+                  <div className="absolute inset-y-0 left-0 rounded-full bg-foreground/70 group-hover:bg-accent group-active:bg-accent transition-colors" style={{ width: `${progress * 100}%` }} />
                 </div>
                 {stableDuration > 0 && (
-                  <div className="absolute h-2.5 w-2.5 rounded-full bg-foreground shadow-md opacity-0 group-hover:opacity-100 transition-opacity -translate-x-1/2 pointer-events-none" style={{ left: `${progress * 100}%` }} />
+                  <div className="absolute h-2.5 w-2.5 rounded-full bg-foreground shadow-md sm:opacity-0 sm:group-hover:opacity-100 transition-opacity -translate-x-1/2 pointer-events-none" style={{ left: `${progress * 100}%` }} />
                 )}
               </div>
               <span className="text-[10px] font-mono text-muted-foreground/60 w-8">{stableDuration > 0 ? formatTime(stableDuration) : ""}</span>

@@ -179,7 +179,7 @@ export default function LoginPage() {
         <div className="space-y-4">
           <button
             onClick={() => signIn("google", { callbackUrl: "/" })}
-            className="inline-flex w-full items-center justify-center gap-3 rounded-xl bg-white px-6 py-3.5 text-sm font-semibold text-black shadow-md ring-1 ring-white/10 transition-all hover:shadow-lg hover:scale-[1.01] active:scale-[0.99] sm:text-base"
+            className="inline-flex w-full items-center justify-center gap-3 rounded-xl bg-white px-6 py-3.5 text-sm font-semibold text-black shadow-md ring-1 ring-white/10 transition-all hover:shadow-lg hover:scale-[1.01] active:scale-[0.99] sm:text-base press"
           >
             <svg className="h-5 w-5" viewBox="0 0 24 24">
               <path

@@ -60,10 +60,10 @@ export default function SaveButton({ type, entityId, name, artist, image, slug, 
     <button
       onClick={toggle}
       disabled={busy}
-      className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium ring-1 transition-all ${
+      className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium ring-1 transition-all press ${
         saved
-          ? "bg-accent/10 text-accent ring-accent/30 hover:bg-accent/20"
-          : "ring-border text-muted-foreground hover:text-foreground hover:bg-white/[0.04]"
+          ? "bg-accent/10 text-accent ring-accent/30 hover:bg-accent/20 active:bg-accent/20"
+          : "ring-border text-muted-foreground hover:text-foreground active:text-foreground hover:bg-white/[0.04] active:bg-white/[0.04]"
       } disabled:opacity-50 ${className ?? ""}`}
       title={saved ? `Remove ${type} from library` : `Save ${type} to library`}
     >

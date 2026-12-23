@@ -90,7 +90,7 @@ function PlaylistCard({ p, onRemove, isMine }: { p: SavedPlaylist; onRemove: (id
       }>
         {/* Cassette body */}
         <div
-          className="relative overflow-hidden rounded-lg transition-all duration-300 group-hover:shadow-xl"
+          className="relative overflow-hidden rounded-lg transition-all duration-300 group-hover:shadow-xl group-active:shadow-xl"
           style={{
             aspectRatio: "1.6 / 1",
             background: "linear-gradient(180deg, #1c1c20 0%, #141418 50%, #1a1710 100%)",
@@ -191,7 +191,7 @@ function PlaylistCard({ p, onRemove, isMine }: { p: SavedPlaylist; onRemove: (id
           >
             {/* Left reel with tape */}
             <div
-              className="absolute rounded-full transition-transform duration-700 group-hover:rotate-[120deg]"
+              className="absolute rounded-full transition-transform duration-700 group-hover:rotate-[120deg] group-active:rotate-[120deg]"
               style={{ top: "8%", left: "5%", width: "40%", height: "84%" }}
             >
               <div className="absolute inset-[8%] rounded-full" style={{ background: "radial-gradient(circle, transparent 32%, #2a1a0a 33%, #3d2810 55%, #2a1a0a 56%, transparent 57%)", opacity: 0.7 }} />
@@ -202,7 +202,7 @@ function PlaylistCard({ p, onRemove, isMine }: { p: SavedPlaylist; onRemove: (id
             </div>
             {/* Right reel with tape */}
             <div
-              className="absolute rounded-full transition-transform duration-700 group-hover:-rotate-[120deg]"
+              className="absolute rounded-full transition-transform duration-700 group-hover:-rotate-[120deg] group-active:-rotate-[120deg]"
               style={{ top: "8%", right: "5%", width: "40%", height: "84%" }}
             >
               <div className="absolute inset-[16%] rounded-full" style={{ background: "radial-gradient(circle, transparent 38%, #2a1a0a 39%, #3d2810 50%, #2a1a0a 51%, transparent 52%)", opacity: 0.7 }} />
@@ -239,10 +239,10 @@ function PlaylistCard({ p, onRemove, isMine }: { p: SavedPlaylist; onRemove: (id
           <div className="pointer-events-none absolute inset-0 rounded-lg" style={{ background: "linear-gradient(170deg, rgba(255,255,255,0.04) 0%, transparent 25%, transparent 100%)" }} />
 
           {/* Hover glow */}
-          <div className="pointer-events-none absolute inset-0 rounded-lg opacity-0 transition-opacity duration-300 group-hover:opacity-100" style={{ boxShadow: tint ? `inset 0 0 15px rgba(${tint}, 0.06), 0 0 15px rgba(${tint}, 0.1)` : "inset 0 0 15px rgba(255,255,255,0.03), 0 0 15px rgba(96,165,250,0.06)" }} />
+          <div className="pointer-events-none absolute inset-0 rounded-lg opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-active:opacity-100" style={{ boxShadow: tint ? `inset 0 0 15px rgba(${tint}, 0.06), 0 0 15px rgba(${tint}, 0.1)` : "inset 0 0 15px rgba(255,255,255,0.03), 0 0 15px rgba(96,165,250,0.06)" }} />
         </div>
 
-        <p className="mt-2.5 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-accent">{p.name}</p>
+        <p className="mt-2.5 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-accent group-active:text-accent">{p.name}</p>
         <div className="flex items-center gap-1.5 truncate text-xs text-muted">
           {isMine && p.isPublic !== undefined && (
             p.isPublic ? <Globe className="h-3 w-3 shrink-0 text-accent/70" /> : <Lock className="h-3 w-3 shrink-0 text-muted-foreground/50" />
@@ -254,7 +254,7 @@ function PlaylistCard({ p, onRemove, isMine }: { p: SavedPlaylist; onRemove: (id
       </Link>
       <button
         onClick={() => onRemove(p.id)}
-        className="absolute top-1.5 right-1.5 rounded-full bg-black/70 backdrop-blur-sm p-1.5 text-white opacity-0 transition-all group-hover:opacity-100 hover:bg-destructive"
+        className="absolute top-1.5 right-1.5 rounded-full bg-black/70 backdrop-blur-sm p-1.5 text-white opacity-0 transition-all group-hover:opacity-100 group-active:opacity-100 hover:bg-destructive active:bg-destructive"
         title="Remove from library"
       >
         <X className="h-3 w-3" />
@@ -485,7 +485,7 @@ export default function LibraryPage() {
               className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
                 tab === t.key
                   ? "bg-accent text-white shadow-sm"
-                  : "text-muted-foreground hover:text-foreground hover:bg-surface-hover"
+                  : "text-muted-foreground hover:text-foreground hover:bg-surface-hover active:text-foreground active:bg-surface-hover"
               }`}
             >
               {t.icon}
@@ -549,7 +549,7 @@ export default function LibraryPage() {
                     {/* Vinyl record */}
                     <div className="relative mx-auto aspect-square">
                       <div
-                        className="h-full w-full rounded-full transition-transform duration-700 group-hover:rotate-[30deg]"
+                        className="h-full w-full rounded-full transition-transform duration-700 group-hover:rotate-[30deg] group-active:rotate-[30deg]"
                         style={{
                           background: `
                             radial-gradient(circle at center, transparent 36%, #18181b 37%, #18181b 38%, transparent 39%),
@@ -581,12 +581,12 @@ export default function LibraryPage() {
                         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-1.5 w-1.5 rounded-full bg-background ring-1 ring-[#2a2a2e]" />
                       </div>
                     </div>
-                    <p className="mt-2.5 truncate text-sm font-medium text-center transition-colors group-hover:text-accent">{item.name}</p>
+                    <p className="mt-2.5 truncate text-sm font-medium text-center transition-colors group-hover:text-accent group-active:text-accent">{item.name}</p>
                     {item.artist && <p className="truncate text-xs text-muted text-center">{item.artist}</p>}
                   </Link>
                   <button
                     onClick={() => handleRemoveSaved(item)}
-                    className="absolute top-1 right-1 rounded-full bg-black/70 backdrop-blur-sm p-1.5 text-white opacity-0 transition-all group-hover:opacity-100 hover:bg-destructive z-10"
+                    className="absolute top-1 right-1 rounded-full bg-black/70 backdrop-blur-sm p-1.5 text-white opacity-0 transition-all group-hover:opacity-100 group-active:opacity-100 hover:bg-destructive active:bg-destructive z-10"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -606,20 +606,20 @@ export default function LibraryPage() {
               {savedArtists.map((item) => (
                 <div key={item.id} className="group relative text-center">
                   <Link href={`/artist/${item.slug}?name=${encodeURIComponent(item.name)}`}>
-                    <div className="relative mx-auto aspect-square overflow-hidden rounded-full bg-surface ring-1 ring-border transition-all group-hover:ring-accent/30 group-hover:shadow-lg group-hover:shadow-accent/5">
+                    <div className="relative mx-auto aspect-square overflow-hidden rounded-full bg-surface ring-1 ring-border transition-all group-hover:ring-accent/30 group-active:ring-accent/30 group-hover:shadow-lg group-active:shadow-lg group-hover:shadow-accent/5 group-active:shadow-accent/5">
                       {item.image ? (
-                        <img src={item.image} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                        <img src={item.image} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 group-active:scale-105" />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center text-muted">
                           <Mic2 className="h-10 w-10 opacity-40" />
                         </div>
                       )}
                     </div>
-                    <p className="mt-2.5 truncate text-sm font-medium transition-colors group-hover:text-accent">{item.name}</p>
+                    <p className="mt-2.5 truncate text-sm font-medium transition-colors group-hover:text-accent group-active:text-accent">{item.name}</p>
                   </Link>
                   <button
                     onClick={() => handleRemoveSaved(item)}
-                    className="absolute top-1.5 right-1.5 rounded-full bg-black/70 backdrop-blur-sm p-1.5 text-white opacity-0 transition-all group-hover:opacity-100 hover:bg-destructive"
+                    className="absolute top-1.5 right-1.5 rounded-full bg-black/70 backdrop-blur-sm p-1.5 text-white opacity-0 transition-all group-hover:opacity-100 group-active:opacity-100 hover:bg-destructive active:bg-destructive"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -643,7 +643,7 @@ export default function LibraryPage() {
                     <div className="relative aspect-square pr-4">
                       {/* Vinyl disc — behind the sleeve, peeks out right on hover */}
                       <div
-                        className="absolute top-0 left-3 h-full w-full rounded-full shadow-xl transition-all duration-500 ease-out group-hover/sleeve:left-[40%]"
+                        className="absolute top-0 left-3 h-full w-full rounded-full shadow-xl transition-all duration-500 ease-out group-hover/sleeve:left-[40%] group-active/sleeve:left-[40%]"
                         style={{
                           background: `
                             radial-gradient(circle at center, transparent 28%, #1a1a1d 28.5%, transparent 29%, transparent 36%, #1a1a1d 36.5%, transparent 37%,
@@ -679,12 +679,12 @@ export default function LibraryPage() {
                         )}
                       </div>
                     </div>
-                    <p className="mt-2.5 truncate text-sm font-medium transition-colors group-hover/sleeve:text-accent">{item.name}</p>
+                    <p className="mt-2.5 truncate text-sm font-medium transition-colors group-hover/sleeve:text-accent group-active/sleeve:text-accent">{item.name}</p>
                     {item.artist && <p className="truncate text-xs text-muted">{item.artist}</p>}
                   </Link>
                   <button
                     onClick={() => handleRemoveSaved(item)}
-                    className="absolute top-1.5 right-5 rounded-full bg-black/70 backdrop-blur-sm p-1.5 text-white opacity-0 transition-all group-hover/sleeve:opacity-100 hover:bg-destructive z-20"
+                    className="absolute top-1.5 right-5 rounded-full bg-black/70 backdrop-blur-sm p-1.5 text-white opacity-0 transition-all group-hover/sleeve:opacity-100 group-active/sleeve:opacity-100 hover:bg-destructive active:bg-destructive z-20"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -705,7 +705,7 @@ export default function LibraryPage() {
                 <div className="flex flex-col gap-3">
                   <button
                     onClick={() => setModal("create")}
-                    className="flex items-center gap-3 rounded-xl ring-1 ring-border p-4 text-left transition-all hover:bg-surface-hover hover:ring-accent/30"
+                    className="flex items-center gap-3 rounded-xl ring-1 ring-border p-4 text-left transition-all hover:bg-surface-hover hover:ring-accent/30 active:bg-surface-hover active:ring-accent/30 press"
                   >
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent">
                       <Plus className="h-5 w-5" />
@@ -717,7 +717,7 @@ export default function LibraryPage() {
                   </button>
                   <button
                     onClick={() => setModal("import")}
-                    className="flex items-center gap-3 rounded-xl ring-1 ring-border p-4 text-left transition-all hover:bg-surface-hover hover:ring-accent/30"
+                    className="flex items-center gap-3 rounded-xl ring-1 ring-border p-4 text-left transition-all hover:bg-surface-hover hover:ring-accent/30 active:bg-surface-hover active:ring-accent/30 press"
                   >
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-purple-500/10 text-purple-400">
                       <Music className="h-5 w-5" />
@@ -728,7 +728,7 @@ export default function LibraryPage() {
                     </div>
                   </button>
                 </div>
-                <button onClick={closeModal} className="mt-5 w-full rounded-lg ring-1 ring-border py-2.5 text-sm text-muted transition-colors hover:bg-surface-hover hover:text-foreground">
+                <button onClick={closeModal} className="mt-5 w-full rounded-lg ring-1 ring-border py-2.5 text-sm text-muted transition-colors hover:bg-surface-hover hover:text-foreground active:bg-surface-hover active:text-foreground press">
                   Cancel
                 </button>
               </>
@@ -737,7 +737,7 @@ export default function LibraryPage() {
             {modal === "import" && (
               <>
                 <div className="flex items-center gap-2.5 mb-5">
-                  <button onClick={() => setModal("choose")} className="text-muted hover:text-foreground transition-colors p-0.5">
+                  <button onClick={() => setModal("choose")} className="text-muted hover:text-foreground active:text-foreground transition-colors p-0.5 press">
                     <ChevronLeft className="h-4 w-4" />
                   </button>
                   <h3 className="text-base font-semibold">Import playlist</h3>
@@ -753,7 +753,7 @@ export default function LibraryPage() {
                 />
                 {importError && <p className="mt-2 text-xs text-red-400">{importError}</p>}
                 <div className="mt-5 flex gap-2.5">
-                  <button onClick={closeModal} className="flex-1 rounded-lg ring-1 ring-border py-2.5 text-sm text-muted transition-colors hover:bg-surface-hover hover:text-foreground">
+                  <button onClick={closeModal} className="flex-1 rounded-lg ring-1 ring-border py-2.5 text-sm text-muted transition-colors hover:bg-surface-hover hover:text-foreground active:bg-surface-hover active:text-foreground press">
                     Cancel
                   </button>
                   <button
@@ -770,7 +770,7 @@ export default function LibraryPage() {
             {modal === "create" && (
               <>
                 <div className="flex items-center gap-2.5 mb-5">
-                  <button onClick={() => setModal("choose")} className="text-muted hover:text-foreground transition-colors p-0.5">
+                  <button onClick={() => setModal("choose")} className="text-muted hover:text-foreground active:text-foreground transition-colors p-0.5 press">
                     <ChevronLeft className="h-4 w-4" />
                   </button>
                   <h3 className="text-base font-semibold">Create playlist</h3>
@@ -786,7 +786,7 @@ export default function LibraryPage() {
                 />
                 {createError && <p className="mt-2 text-xs text-red-400">{createError}</p>}
                 <div className="mt-5 flex gap-2.5">
-                  <button onClick={closeModal} className="flex-1 rounded-lg ring-1 ring-border py-2.5 text-sm text-muted transition-colors hover:bg-surface-hover hover:text-foreground">
+                  <button onClick={closeModal} className="flex-1 rounded-lg ring-1 ring-border py-2.5 text-sm text-muted transition-colors hover:bg-surface-hover hover:text-foreground active:bg-surface-hover active:text-foreground press">
                     Cancel
                   </button>
                   <button

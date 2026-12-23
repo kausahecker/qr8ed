@@ -140,7 +140,7 @@ function UserProfilePage() {
         {/* Back button */}
         <button
           onClick={() => router.back()}
-          className="mb-6 flex items-center gap-1.5 text-sm text-muted hover:text-foreground transition-colors"
+          className="mb-6 flex items-center gap-1.5 text-sm text-muted hover:text-foreground active:text-foreground transition-colors press"
         >
           <ArrowLeft className="h-4 w-4" />
           Back
@@ -208,7 +208,7 @@ function UserProfilePage() {
                     <button
                       onClick={removeFriend}
                       disabled={actionLoading}
-                      className="group/btn flex items-center gap-1.5 rounded-lg bg-accent/10 px-3 py-1.5 text-xs font-medium text-accent transition-all hover:bg-red-500/15 hover:text-red-400 active:scale-[0.98] disabled:opacity-50"
+                      className="group/btn flex items-center gap-1.5 rounded-lg bg-accent/10 px-3 py-1.5 text-xs font-medium text-accent transition-all hover:bg-red-500/15 active:bg-red-500/15 hover:text-red-400 active:text-red-400 active:scale-[0.98] disabled:opacity-50 press"
                     >
                       <Check className="h-3 w-3 group-hover/btn:hidden" />
                       <UserMinus className="h-3 w-3 hidden group-hover/btn:block" />
@@ -226,7 +226,7 @@ function UserProfilePage() {
                     <button
                       onClick={acceptRequest}
                       disabled={actionLoading}
-                      className="flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition-all hover:bg-accent-hover active:scale-[0.98] disabled:opacity-50"
+                      className="flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition-all hover:bg-accent-hover active:bg-accent-hover active:scale-[0.98] disabled:opacity-50 press"
                     >
                       <Check className="h-3 w-3" />
                       {actionLoading ? "Accepting..." : "Accept friend request"}
@@ -236,7 +236,7 @@ function UserProfilePage() {
                     <button
                       onClick={sendRequest}
                       disabled={actionLoading}
-                      className="flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition-all hover:bg-accent-hover active:scale-[0.98] disabled:opacity-50"
+                      className="flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition-all hover:bg-accent-hover active:bg-accent-hover active:scale-[0.98] disabled:opacity-50 press"
                     >
                       <UserPlus className="h-3 w-3" />
                       {actionLoading ? "Sending..." : "Add friend"}
@@ -276,11 +276,11 @@ function UserProfilePage() {
                           `/playlist/${p.id}?source=${p.source || "custom"}`
                         }
                       >
-                        <div className="relative aspect-square overflow-hidden rounded-xl bg-surface ring-1 ring-border transition-all duration-200 group-hover:ring-accent/30 group-hover:shadow-lg group-hover:shadow-accent/5">
+                        <div className="relative aspect-square overflow-hidden rounded-xl bg-surface ring-1 ring-border transition-all duration-200 group-hover:ring-accent/30 group-active:ring-accent/30 group-hover:shadow-lg group-active:shadow-lg group-hover:shadow-accent/5 group-active:shadow-accent/5">
                           {p.image ? (
                             <>
                               <img src={p.image} alt="" className="absolute inset-0 h-full w-full object-cover scale-110 blur-2xl saturate-150 opacity-80" />
-                              <img src={p.image} alt="" className="relative h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                              <img src={p.image} alt="" className="relative h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 group-active:scale-105" />
                             </>
                           ) : (
                             <div className="flex h-full w-full items-center justify-center bg-surface text-muted">
@@ -302,14 +302,14 @@ function UserProfilePage() {
                             </div>
                           )}
                         </div>
-                        <p className="mt-2.5 truncate text-sm font-medium transition-colors group-hover:text-accent">{p.name}</p>
+                        <p className="mt-2.5 truncate text-sm font-medium transition-colors group-hover:text-accent group-active:text-accent">{p.name}</p>
                         <p className="truncate text-xs text-muted">{p.tracks} track{p.tracks !== 1 && "s"}</p>
                       </Link>
                       {!isMe && (
                         <button
                           onClick={() => handleSave(p.id)}
                           disabled={savingId === p.id || savedIds.has(p.id)}
-                          className="absolute top-2 right-2 rounded-full bg-black/70 backdrop-blur-sm p-1.5 text-white opacity-0 transition-all group-hover:opacity-100 hover:bg-accent disabled:hover:bg-black/70"
+                          className="absolute top-2 right-2 rounded-full bg-black/70 backdrop-blur-sm p-1.5 text-white opacity-0 transition-all group-hover:opacity-100 group-active:opacity-100 hover:bg-accent active:bg-accent disabled:hover:bg-black/70"
                           title={savedIds.has(p.id) ? "Saved to library" : "Save to library"}
                         >
                           {savedIds.has(p.id) ? (

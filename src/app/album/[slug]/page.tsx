@@ -41,7 +41,7 @@ function AlbumSleeve({ image, spinning, onPlay }: { image: string | null; spinni
     <div className="relative mx-auto sm:mx-0 w-56 h-56 sm:w-64 sm:h-64 mr-16 sm:mr-20">
       {/* Vinyl disc — sits behind the sleeve, pokes out right */}
       <div
-        className={`absolute top-0 left-8 h-56 w-56 sm:h-64 sm:w-64 rounded-full shadow-2xl transition-all duration-500 ease-out group-hover/sleeve:left-28 sm:group-hover/sleeve:left-32 ${spinning ? "animate-[spin_4s_linear_infinite]" : ""}`}
+        className={`absolute top-0 left-8 h-56 w-56 sm:h-64 sm:w-64 rounded-full shadow-2xl transition-all duration-500 ease-out group-hover/sleeve:left-28 sm:group-hover/sleeve:left-32 group-active/sleeve:left-28 sm:group-active/sleeve:left-32 ${spinning ? "animate-[spin_4s_linear_infinite]" : ""}`}
         style={{
           background: `
             radial-gradient(circle at center, transparent 28%, #1a1a1d 28.5%, transparent 29%, transparent 31%, #1a1a1d 31.5%, transparent 32%,
@@ -82,7 +82,7 @@ function AlbumSleeve({ image, spinning, onPlay }: { image: string | null; spinni
         {onPlay && (
           <button
             onClick={onPlay}
-            className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 group-hover/art:opacity-100 transition-opacity cursor-pointer"
+            className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 group-hover/art:opacity-100 group-active/art:opacity-100 transition-opacity cursor-pointer"
           >
             <div className="flex h-14 w-14 items-center justify-center rounded-full bg-red-500 shadow-xl shadow-red-500/30">
               <Play className="h-6 w-6 ml-0.5 text-white" fill="white" />
@@ -273,7 +273,7 @@ function AlbumContent() {
       )}
       <div className="relative z-10 flex flex-col items-center px-4 py-10 sm:px-6">
         <div className="w-full max-w-3xl">
-          <button onClick={() => router.back()} className="mb-6 flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
+          <button onClick={() => router.back()} className="mb-6 flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground active:text-foreground transition-colors press">
             <ArrowLeft className="h-4 w-4" />
             Back
           </button>
@@ -281,11 +281,11 @@ function AlbumContent() {
           <div className="flex flex-col sm:flex-row gap-4 items-center sm:items-start mb-12 group/sleeve">
             <AlbumSleeve image={album.image} spinning={!!playingTrack || (yt.active && yt.playing && album.tracks.some((t) => yt.track?.slug === t.slug))} onPlay={() => playAllYt(0)} />
 
-            <div className="flex-1 text-center sm:text-left sm:pt-4 transition-all duration-500 ease-out sm:group-hover/sleeve:pl-12">
+            <div className="flex-1 text-center sm:text-left sm:pt-4 transition-all duration-500 ease-out sm:group-hover/sleeve:pl-12 sm:group-active/sleeve:pl-12">
               <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-2">{album.name}</h1>
 
               <p className="text-lg text-muted-foreground">
-                <Link href={`/artist/${album.artist.slug}`} className="hover:text-accent transition-colors">
+                <Link href={`/artist/${album.artist.slug}`} className="hover:text-accent active:text-accent transition-colors">
                   {album.artist.name}
                 </Link>
               </p>
@@ -305,7 +305,7 @@ function AlbumContent() {
                   <>
                     <button
                       onClick={() => playAllYt(0)}
-                      className="inline-flex items-center gap-2 rounded-full bg-red-500 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-red-500/20 transition-all hover:shadow-red-500/30 hover:scale-[1.02]"
+                      className="inline-flex items-center gap-2 rounded-full bg-red-500 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-red-500/20 transition-all hover:shadow-red-500/30 hover:scale-[1.02] active:scale-[0.98] press"
                     >
                       <Play className="h-4 w-4" fill="white" />
                       Play
@@ -332,7 +332,7 @@ function AlbumContent() {
                         items.forEach((item) => yt.addToQueue(item));
                         toast(`Added ${items.length} track${items.length !== 1 ? "s" : ""} to queue`);
                       }}
-                      className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] ring-1 ring-white/10 px-5 py-2.5 text-xs font-medium text-muted-foreground transition-all hover:bg-white/[0.1] hover:text-foreground hover:scale-[1.02]"
+                      className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] ring-1 ring-white/10 px-5 py-2.5 text-xs font-medium text-muted-foreground transition-all hover:bg-white/[0.1] hover:text-foreground hover:scale-[1.02] active:bg-white/[0.1] active:text-foreground active:scale-[0.98] press"
                     >
                       <ListMusic className="h-4 w-4" />
                       Queue
@@ -492,7 +492,7 @@ function TrackRow({ track, index, albumImage, albumArtist, playing, progress, ha
   const strokeOffset = circumference - progress * circumference;
 
   return (
-    <div className="flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-white/[0.03] group">
+    <div className="flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-white/[0.03] active:bg-white/[0.03] group press">
       <span className="w-5 text-right text-xs font-mono text-muted shrink-0">{String(index).padStart(2, "0")}</span>
 
       {/* Album art thumbnail with play overlay */}
@@ -511,7 +511,7 @@ function TrackRow({ track, index, albumImage, albumArtist, playing, progress, ha
               else onPlay();
             }}
             className={`absolute inset-0 flex items-center justify-center transition-all ${
-              isActive ? "bg-black/40" : "opacity-0 group-hover:opacity-100 group-hover:bg-black/40"
+              isActive ? "bg-black/40" : "opacity-0 group-hover:opacity-100 group-hover:bg-black/40 group-active:opacity-100 group-active:bg-black/40"
             }`}
           >
             <div className="relative flex items-center justify-center">
@@ -543,14 +543,14 @@ function TrackRow({ track, index, albumImage, albumArtist, playing, progress, ha
 
       {/* Track info */}
       <div className="min-w-0 flex-1">
-        <Link href={`/track/${track.slug}`} className="text-sm font-medium hover:text-accent transition-colors truncate block">
+        <Link href={`/track/${track.slug}`} className="text-sm font-medium hover:text-accent active:text-accent transition-colors truncate block">
           {track.name}
         </Link>
         <p className="text-[11px] text-muted truncate leading-tight mt-0.5">
           {displayPrimary.map((a, i) => (
             <span key={a.slug}>
               {i > 0 && ", "}
-              <Link href={`/artist/${a.slug}`} className="hover:text-accent transition-colors">{a.name}</Link>
+              <Link href={`/artist/${a.slug}`} className="hover:text-accent active:text-accent transition-colors">{a.name}</Link>
             </span>
           ))}
           {featured.length > 0 && (
@@ -559,7 +559,7 @@ function TrackRow({ track, index, albumImage, albumArtist, playing, progress, ha
               {featured.map((a, i) => (
                 <span key={a.slug}>
                   {i > 0 && ", "}
-                  <Link href={`/artist/${a.slug}`} className="hover:text-accent transition-colors">{a.name}</Link>
+                  <Link href={`/artist/${a.slug}`} className="hover:text-accent active:text-accent transition-colors">{a.name}</Link>
                 </span>
               ))}
             </>
@@ -570,7 +570,7 @@ function TrackRow({ track, index, albumImage, albumArtist, playing, progress, ha
       {onAddToQueue && (
         <button
           onClick={(e) => { e.stopPropagation(); onAddToQueue(); }}
-          className="sm:opacity-0 sm:group-hover:opacity-100 text-muted-foreground hover:text-accent transition-all shrink-0 p-1 rounded hover:bg-accent/10"
+          className="sm:opacity-0 sm:group-hover:opacity-100 text-muted-foreground hover:text-accent active:text-accent transition-all shrink-0 p-1 rounded hover:bg-accent/10 active:bg-accent/10 press"
           title="Add to queue"
         >
           <ListMusic className="h-3.5 w-3.5" />

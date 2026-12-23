@@ -9,6 +9,8 @@ import SyncedLyrics from "@/components/synced-lyrics";
 import { useMediaSSE } from "@/lib/use-media-sse";
 import { useYouTubePlayer } from "@/lib/youtube-player-context";
 import { useImageColors } from "@/lib/use-image-color";
+import { useGyroParallax } from "@/lib/use-gyro-parallax";
+import { useHaptics } from "@/lib/use-haptics";
 
 function titleCase(s: string) {
   return s === s.toLowerCase() ? s.replace(/\b\w/g, c => c.toUpperCase()) : s;
@@ -329,6 +331,8 @@ export default function Home() {
   );
 
   const artColors = useImageColors(activeEntry?.image);
+  const gyro = useGyroParallax(isActivePlaying);
+  const haptics = useHaptics();
   const showVideo = yt.active && yt.videoId && isActivePlaying && !!ytEntry;
   const [resolving, setResolving] = useState(false);
 
@@ -426,15 +430,15 @@ export default function Home() {
         {/* Desktop: vertical album art timeline */}
         <div
           className="hidden sm:flex flex-col items-center gap-1.5 py-4 px-3 overflow-y-auto scrollbar-hide shrink-0 border-r border-border/40"
-          onMouseLeave={() => setHoveredId(null)}
+          onMouseLeave={() => { if (!pinnedId) setHoveredId(null); }}
         >
           {/* Currently playing indicator */}
           {currentlyPlaying && (
             <>
               <div
-                className="relative cursor-pointer"
+                className="relative cursor-pointer press"
                 onMouseEnter={() => { if (!pinnedId) setHoveredId(null); }}
-                onClick={() => { setPinnedId(null); setHoveredId(null); }}
+                onClick={() => { haptics.selectionChanged(); setPinnedId(null); setHoveredId(null); }}
               >
                 <div
                   className={`relative transition-all duration-300 ${
@@ -466,16 +470,16 @@ export default function Home() {
           {history.map((h) => (
             <div
               key={h.id}
-              className="relative cursor-pointer group"
+              className="relative cursor-pointer group press"
               onMouseEnter={() => { if (!pinnedId) setHoveredId(h.id); }}
-              onClick={() => setPinnedId(pinnedId === h.id ? null : h.id)}
+              onClick={() => { haptics.selectionChanged(); setPinnedId(pinnedId === h.id ? null : h.id); }}
               title={h.device ? `${h.track} — ${h.device}` : h.track}
             >
               <div
                 className={`relative transition-all duration-300 ${
                   activeId === h.id
                     ? "opacity-100"
-                    : "opacity-60 hover:opacity-80"
+                    : "opacity-60 hover:opacity-80 active:opacity-80"
                 }`}
               >
                 <div className="rounded-lg overflow-hidden ring-1 ring-border/50" style={{ width: activeId === h.id ? 52 : 44, height: activeId === h.id ? 52 : 44 }}>
@@ -512,13 +516,17 @@ export default function Home() {
               <div className={`flex-1 min-w-0 px-4 py-4 sm:px-12 sm:py-8 ${showVideo ? "max-w-2xl" : "max-w-2xl"}`}>
                 {/* Track header */}
                 <div className="flex flex-col items-center sm:flex-row sm:items-start gap-4 sm:gap-5 mb-6 sm:mb-8">
-                  <div className="shrink-0 relative group cursor-pointer" onClick={playActiveTrack}>
+                  <div
+                    className="shrink-0 relative group cursor-pointer press"
+                    onClick={() => { haptics.impact("medium"); playActiveTrack(); }}
+                    style={{ transform: `translate(${gyro.x}px, ${gyro.y}px)`, transition: "transform 0.3s ease-out" }}
+                  >
                     <MiniVinyl
                       image={activeEntry.image ?? null}
                       size={96}
                       spinning={isActivePlaying}
                     />
-                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity">
                       <div className={`h-10 w-10 rounded-full flex items-center justify-center shadow-lg backdrop-blur-sm ${resolving ? "bg-white/20" : (yt.active && yt.track?.name === activeEntry.track && yt.track?.artistName === activeEntry.artist) ? (yt.playing ? "bg-white/20" : "bg-red-500/90") : "bg-red-500/90"}`}>
                         {resolving ? (
                           <div className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
@@ -547,7 +555,7 @@ export default function Home() {
                       artist={activeEntry.artist}
                       album={activeEntry.album}
                       type="track"
-                      className="text-base sm:text-lg font-bold leading-tight hover:text-accent transition-colors truncate block"
+                      className="text-base sm:text-lg font-bold leading-tight hover:text-accent active:text-accent transition-colors truncate block"
                     >
                       {activeEntry.track}
                     </EntityLink>
@@ -558,7 +566,7 @@ export default function Home() {
                           <EntityLink
                             artist={name.trim()}
                             type="artist"
-                            className="hover:text-accent transition-colors"
+                            className="hover:text-accent active:text-accent transition-colors"
                           >
                             {titleCase(name.trim())}
                           </EntityLink>
@@ -570,7 +578,7 @@ export default function Home() {
                         artist={activeEntry.artist}
                         album={activeEntry.album}
                         type="album"
-                        className="text-xs text-muted/60 hover:text-accent transition-colors truncate block mt-0.5"
+                        className="text-xs text-muted/60 hover:text-accent active:text-accent transition-colors truncate block mt-0.5"
                       >
                         {activeEntry.album}
                       </EntityLink>

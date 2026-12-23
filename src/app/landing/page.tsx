@@ -82,7 +82,7 @@ function FeatureCard({
   return (
     <div
       ref={ref}
-      className="group relative rounded-2xl bg-white/[0.03] ring-1 ring-white/[0.06] p-6 transition-all duration-500 hover:bg-white/[0.05] hover:ring-white/[0.1]"
+      className="group relative rounded-2xl bg-white/[0.03] ring-1 ring-white/[0.06] p-6 transition-all duration-500 hover:bg-white/[0.05] hover:ring-white/[0.1] active:bg-white/[0.05] active:ring-white/[0.1]"
       style={{
         opacity: visible ? 1 : 0,
         transform: visible ? "translateY(0)" : "translateY(24px)",
@@ -90,7 +90,7 @@ function FeatureCard({
       }}
     >
       <div className="flex items-center gap-3 mb-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-accent ring-1 ring-accent/20 transition-colors group-hover:bg-accent/15">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-accent ring-1 ring-accent/20 transition-colors group-hover:bg-accent/15 group-active:bg-accent/15">
           {icon}
         </div>
         <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
@@ -137,7 +137,7 @@ function DeviceOrbit() {
               top: `calc(50% + ${y}px - 20px)`,
             }}
           >
-            <div className="h-10 w-10 rounded-xl bg-surface ring-1 ring-white/[0.08] flex items-center justify-center text-muted group-hover:text-accent group-hover:ring-accent/30 transition-all shadow-lg">
+            <div className="h-10 w-10 rounded-xl bg-surface ring-1 ring-white/[0.08] flex items-center justify-center text-muted group-hover:text-accent group-active:text-accent group-hover:ring-accent/30 group-active:ring-accent/30 transition-all shadow-lg">
               {d.icon}
             </div>
             <span className="text-[10px] text-muted/60 font-medium">{d.label}</span>
@@ -219,14 +219,14 @@ export default function LandingPage() {
             <span className="text-lg font-bold tracking-tight">qr8ed</span>
           </div>
           <div className="hidden sm:flex items-center gap-6 text-sm text-muted">
-            <a href="#features" className="hover:text-white transition-colors">Features</a>
-            <a href="#sync" className="hover:text-white transition-colors">Cross-Device</a>
-            <a href="#how" className="hover:text-white transition-colors">How It Works</a>
+            <a href="#features" className="hover:text-white active:text-white transition-colors">Features</a>
+            <a href="#sync" className="hover:text-white active:text-white transition-colors">Cross-Device</a>
+            <a href="#how" className="hover:text-white active:text-white transition-colors">How It Works</a>
           </div>
           <div className="flex items-center gap-3">
             <Link
               href="/login"
-              className="rounded-xl bg-accent px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-accent/20 transition-all hover:opacity-90 hover:shadow-accent/30 active:scale-[0.97]"
+              className="rounded-xl bg-accent px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-accent/20 transition-all hover:opacity-90 active:opacity-90 hover:shadow-accent/30 active:scale-[0.97] press"
             >
               Get Started
             </Link>
@@ -302,14 +302,14 @@ export default function LandingPage() {
           >
             <Link
               href="/login"
-              className="group flex items-center gap-2 rounded-xl bg-accent px-7 py-3.5 text-base font-semibold text-white shadow-xl shadow-accent/25 transition-all hover:shadow-2xl hover:shadow-accent/30 hover:scale-[1.02] active:scale-[0.98]"
+              className="group flex items-center gap-2 rounded-xl bg-accent px-7 py-3.5 text-base font-semibold text-white shadow-xl shadow-accent/25 transition-all hover:shadow-2xl hover:shadow-accent/30 hover:scale-[1.02] active:scale-[0.98] press"
             >
               Start Listening
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-active:translate-x-0.5" />
             </Link>
             <Link
               href="/download"
-              className="flex items-center gap-2 rounded-xl px-7 py-3.5 text-base font-medium text-muted ring-1 ring-white/[0.1] transition-all hover:bg-white/[0.04] hover:text-white hover:ring-white/[0.15] active:scale-[0.98]"
+              className="flex items-center gap-2 rounded-xl px-7 py-3.5 text-base font-medium text-muted ring-1 ring-white/[0.1] transition-all hover:bg-white/[0.04] hover:text-white hover:ring-white/[0.15] active:bg-white/[0.04] active:text-white active:scale-[0.98] press"
             >
               <Download className="h-4 w-4" />
               Download App
@@ -424,7 +424,7 @@ export default function LandingPage() {
                   { icon: <Globe className="h-4 w-4" />, title: "Web App", desc: "Full experience in any browser" },
                 ].map((p) => (
                   <div key={p.title} className="flex items-start gap-3 group">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/[0.04] ring-1 ring-white/[0.06] text-muted group-hover:text-accent transition-colors">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/[0.04] ring-1 ring-white/[0.06] text-muted group-hover:text-accent group-active:text-accent transition-colors">
                       {p.icon}
                     </div>
                     <div>
@@ -534,19 +534,19 @@ export default function LandingPage() {
                     </div>
                     {/* Controls */}
                     <div className="flex items-center justify-center gap-4">
-                      <button className="text-muted hover:text-white transition-colors">
+                      <button className="text-muted hover:text-white active:text-white transition-colors"
                         <Headphones className="h-4 w-4" />
                       </button>
-                      <button className="text-muted hover:text-white transition-colors">
+                      <button className="text-muted hover:text-white active:text-white transition-colors"
                         <Music className="h-4 w-4" />
                       </button>
                       <button className="h-10 w-10 rounded-full bg-accent flex items-center justify-center shadow-lg shadow-accent/20">
                         <Play className="h-4 w-4 text-white ml-0.5" fill="white" />
                       </button>
-                      <button className="text-muted hover:text-white transition-colors">
+                      <button className="text-muted hover:text-white active:text-white transition-colors"
                         <ListMusic className="h-4 w-4" />
                       </button>
-                      <button className="text-muted hover:text-white transition-colors">
+                      <button className="text-muted hover:text-white active:text-white transition-colors"
                         <Clock className="h-4 w-4" />
                       </button>
                     </div>
@@ -633,11 +633,11 @@ export default function LandingPage() {
               className="group flex items-center gap-2 rounded-xl bg-accent px-8 py-4 text-base font-semibold text-white shadow-xl shadow-accent/25 transition-all hover:shadow-2xl hover:shadow-accent/30 hover:scale-[1.02] active:scale-[0.98]"
             >
               Get Started — It's Free
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-active:translate-x-0.5" />
             </Link>
             <Link
               href="/download"
-              className="flex items-center gap-2 rounded-xl px-8 py-4 text-base font-medium text-muted ring-1 ring-white/[0.1] transition-all hover:bg-white/[0.04] hover:text-white active:scale-[0.98]"
+              className="flex items-center gap-2 rounded-xl px-8 py-4 text-base font-medium text-muted ring-1 ring-white/[0.1] transition-all hover:bg-white/[0.04] hover:text-white active:bg-white/[0.04] active:text-white active:scale-[0.98] press"
             >
               <Download className="h-4 w-4" />
               Download for Windows
@@ -655,7 +655,7 @@ export default function LandingPage() {
             <span className="text-xs text-muted/40">music intelligence</span>
           </div>
           <div className="flex items-center gap-6 text-xs text-muted/40">
-            <Link href="/privacy" className="hover:text-muted transition-colors">Privacy</Link>
+            <Link href="/privacy" className="hover:text-muted active:text-muted transition-colors">Privacy</Link>
             <span>&copy; 2025 qr8ed</span>
           </div>
         </div>
