@@ -101,6 +101,13 @@ function loadYTApi(): Promise<void> {
 }
 
 const isAndroidApp = typeof navigator !== "undefined" && /qr8ed\/android/i.test(navigator.userAgent);
+const isElectron = typeof navigator !== "undefined" && /electron/i.test(navigator.userAgent);
+
+let _cachedHostname: string | null = null;
+if (typeof window !== "undefined" && isElectron) {
+  const dc = (window as any).deviceConnector;
+  if (dc?.getHostname) dc.getHostname().then((h: string) => { _cachedHostname = h; }).catch(() => {});
+}
 
 function notifyNativePlaying(playing: boolean) {
   try {
@@ -329,7 +336,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
         } catch {}
       }
 
-      if (!scrobbledRef.current && dur > 0 && pos > dur * 0.5 && stateRef.current.track) {
+      if (!scrobbledRef.current && dur > 0 && pos > Math.min(dur * 0.5, 30) && stateRef.current.track) {
         scrobbledRef.current = true;
         const t = stateRef.current.track!;
         fetch("/api/scrobble", {
@@ -342,11 +349,17 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
             image: t.image,
             duration: Math.round(dur * 1000),
             source: "youtube",
-            clientId: typeof navigator !== "undefined" && /android/i.test(navigator.userAgent) ? "android" : typeof navigator !== "undefined" && /electron/i.test(navigator.userAgent) ? "windows" : "web",
+            clientId: isAndroidApp ? "android" : isElectron ? "windows" : "web",
+            ...(isElectron && _cachedHostname ? { device: _cachedHostname } : {}),
           }),
-        }).then((r) => {
-          if (r.ok) window.dispatchEvent(new Event("qr8ed:scrobbled"));
-        }).catch(() => {});
+        }).then(async (r) => {
+          if (r.ok) {
+            window.dispatchEvent(new Event("qr8ed:scrobbled"));
+          } else {
+            const txt = await r.text().catch(() => "");
+            console.error("[qr8ed] scrobble failed:", r.status, txt);
+          }
+        }).catch((e) => console.error("[qr8ed] scrobble network error:", e));
       }
     }, 2000);
   }, [pushMediaStatus]);
@@ -448,6 +461,27 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
               startSilentAudio();
               updateMediaSession(true);
               startPolling();
+              // Scrobble immediately on play start (duplicate check on server prevents double-counting)
+              if (!scrobbledRef.current && stateRef.current.track) {
+                scrobbledRef.current = true;
+                const t = stateRef.current.track;
+                fetch("/api/scrobble", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    track: t.name,
+                    artist: t.artistName,
+                    album: t.albumName,
+                    image: t.image,
+                    duration: dur > 0 ? Math.round(dur * 1000) : undefined,
+                    source: "youtube",
+                    clientId: isAndroidApp ? "android" : isElectron ? "windows" : "web",
+                  }),
+                }).then(async (r) => {
+                  if (r.ok) window.dispatchEvent(new Event("qr8ed:scrobbled"));
+                  else console.error("[qr8ed] scrobble failed:", r.status, await r.text().catch(() => ""));
+                }).catch((e) => console.error("[qr8ed] scrobble error:", e));
+              }
             } else if (s === 2) { // PAUSED
               setState((prev) => ({ ...prev, playing: false }));
               notifyNativePlaying(false);
