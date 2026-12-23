@@ -342,7 +342,9 @@ export default function Home() {
     setResolving(true);
     try {
       const params = new URLSearchParams({ track: activeEntry.track, artist: activeEntry.artist });
-      const res = await fetch(`/api/music/youtube?${params}`).then((r) => r.json());
+      const ytRes = await fetch(`/api/music/youtube?${params}`);
+      const res = await ytRes.json();
+      if (res.quotaExhausted) { toast("YouTube quota exhausted — try again later"); return; }
       if (!res.videoId) { toast("Song currently unavailable"); return; }
       const resolveRes = await fetch(`/api/music/resolve?${new URLSearchParams({ track: activeEntry.track, artist: activeEntry.artist, type: "track" })}`).then((r) => r.json());
       yt.play(res.videoId, {
