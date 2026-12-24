@@ -464,7 +464,6 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
           onStateChange: (e: YT.OnStateChangeEvent) => {
             const s = e.data;
             if (s === 1) { // PLAYING
-              killCaptions(player);
               retryCountRef.current = 0;
               const dur = player.getDuration?.() ?? 0;
               const pos = player.getCurrentTime?.() ?? 0;
