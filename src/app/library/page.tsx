@@ -3,12 +3,12 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { Plus, Music, X, ChevronLeft, User, Users, Heart, Disc, Mic2, Globe, Lock, AudioLines, LayoutGrid, Trophy } from "lucide-react";
+import { Plus, Music, X, ChevronLeft, User, Users, Heart, Disc, Mic2, Globe, Lock, AudioLines, Swords, LayoutGrid, Trophy } from "lucide-react";
 import AppShell from "@/components/app-shell";
 
 type SavedPlaylist = { id: string; spotifyId?: string; youtubeId?: string; source?: string; name: string; image?: string; tracks: number; owner: string; ownerId?: string | null; isPublic?: boolean; isCollaborative?: boolean; collaboratorRole?: string };
 type SavedItem = { id: string; type: string; entityId: string; name: string; artist?: string; image?: string; slug: string };
-type LibraryTab = "playlists" | "tracks" | "artists" | "releases" | "snippets" | "tier-lists" | "brackets";
+type LibraryTab = "playlists" | "tracks" | "artists" | "releases" | "snippets" | "comparisons";
 
 function extractSpotifyPlaylistId(input: string): string | null {
   const trimmed = input.trim();
@@ -335,8 +335,7 @@ export default function LibraryPage() {
   const savedArtists = savedItems.filter((i) => i.type === "artist");
   const savedReleases = savedItems.filter((i) => i.type === "release");
   const savedSnippets = savedItems.filter((i) => i.type === "snippet");
-  const savedTierLists = savedItems.filter((i) => i.type === "tier-list");
-  const savedBrackets = savedItems.filter((i) => i.type === "bracket");
+  const savedComparisons = savedItems.filter((i) => i.type === "comparison" || i.type === "tier-list" || i.type === "bracket");
 
   const handleRemoveSaved = async (item: SavedItem) => {
     setSavedItems((prev) => prev.filter((i) => i.id !== item.id));
@@ -462,8 +461,7 @@ export default function LibraryPage() {
     { key: "artists", label: "Artists", icon: <Mic2 className="h-3.5 w-3.5" />, count: savedArtists.length },
     { key: "releases", label: "Releases", icon: <Disc className="h-3.5 w-3.5" />, count: savedReleases.length },
     { key: "snippets", label: "Snippets", icon: <AudioLines className="h-3.5 w-3.5" />, count: savedSnippets.length },
-    { key: "tier-lists", label: "Tier Lists", icon: <LayoutGrid className="h-3.5 w-3.5" />, count: savedTierLists.length },
-    { key: "brackets", label: "Brackets", icon: <Trophy className="h-3.5 w-3.5" />, count: savedBrackets.length },
+    { key: "comparisons", label: "Comparisons", icon: <Swords className="h-3.5 w-3.5" />, count: savedComparisons.length },
   ];
 
   return (
@@ -736,72 +734,48 @@ export default function LibraryPage() {
               ))}
             </div>
           )
-        ) : tab === "tier-lists" ? (
-          savedTierLists.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 text-muted">
-              <LayoutGrid className="h-14 w-14 mb-4 opacity-40" />
-              <p className="text-sm font-medium tracking-tight">No saved tier lists</p>
-              <p className="text-xs mt-1 text-muted-foreground">Save tier lists from Critics to see them here</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-              {savedTierLists.map((item) => (
-                <div key={item.id} className="group relative">
-                  <Link href={`/critics?view=tier-list&id=${item.entityId}`}>
-                    <div className="relative mx-auto aspect-square rounded-xl overflow-hidden ring-1 ring-border bg-surface transition-all group-hover:ring-accent/30 group-active:ring-accent/30 group-hover:shadow-lg group-active:shadow-lg group-hover:shadow-accent/5 group-active:shadow-accent/5">
-                      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-red-500/10 via-yellow-500/10 to-blue-500/10">
-                        <LayoutGrid className="h-10 w-10 text-muted-foreground/40" />
-                      </div>
-                      <div className="absolute bottom-2 left-2 flex items-center gap-1 rounded-full bg-black/70 backdrop-blur-sm px-2 py-0.5">
-                        <LayoutGrid className="h-2.5 w-2.5 text-amber-400" />
-                        <span className="text-[9px] font-semibold uppercase tracking-widest text-amber-400">Tier List</span>
-                      </div>
-                    </div>
-                    <p className="mt-2.5 truncate text-sm font-medium text-center transition-colors group-hover:text-accent group-active:text-accent">{item.name}</p>
-                    {item.artist && <p className="truncate text-xs text-muted text-center">{item.artist}</p>}
-                  </Link>
-                  <button
-                    onClick={() => handleRemoveSaved(item)}
-                    className="absolute top-1 right-1 rounded-full bg-black/70 backdrop-blur-sm p-1.5 text-white opacity-0 transition-all group-hover:opacity-100 group-active:opacity-100 hover:bg-destructive active:bg-destructive z-10"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )
         ) : (
-          savedBrackets.length === 0 ? (
+          savedComparisons.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-20 text-muted">
-              <Trophy className="h-14 w-14 mb-4 opacity-40" />
-              <p className="text-sm font-medium tracking-tight">No saved brackets</p>
-              <p className="text-xs mt-1 text-muted-foreground">Save brackets from Critics to see them here</p>
+              <Swords className="h-14 w-14 mb-4 opacity-40" />
+              <p className="text-sm font-medium tracking-tight">No saved comparisons</p>
+              <p className="text-xs mt-1 text-muted-foreground">Save tier lists or brackets from Critics to see them here</p>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-              {savedBrackets.map((item) => (
-                <div key={item.id} className="group relative">
-                  <Link href={`/critics?view=bracket&id=${item.entityId}`}>
-                    <div className="relative mx-auto aspect-square rounded-xl overflow-hidden ring-1 ring-border bg-surface transition-all group-hover:ring-accent/30 group-active:ring-accent/30 group-hover:shadow-lg group-active:shadow-lg group-hover:shadow-accent/5 group-active:shadow-accent/5">
-                      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-amber-500/10 via-accent/10 to-purple-500/10">
-                        <Trophy className="h-10 w-10 text-muted-foreground/40" />
+              {savedComparisons.map((item) => {
+                const isTierList = item.type === "tier-list" || item.type === "comparison";
+                const isBracket = item.type === "bracket";
+                const viewParam = isBracket ? "bracket" : "tier-list";
+                const Icon = isBracket ? Trophy : LayoutGrid;
+                const label = isBracket ? "Bracket" : "Tier List";
+                const gradient = isBracket
+                  ? "from-amber-500/10 via-accent/10 to-purple-500/10"
+                  : "from-red-500/10 via-yellow-500/10 to-blue-500/10";
+                return (
+                  <div key={item.id} className="group relative">
+                    <Link href={`/critics?view=${viewParam}&id=${item.entityId}`}>
+                      <div className="relative mx-auto aspect-square rounded-xl overflow-hidden ring-1 ring-border bg-surface transition-all group-hover:ring-accent/30 group-active:ring-accent/30 group-hover:shadow-lg group-active:shadow-lg group-hover:shadow-accent/5 group-active:shadow-accent/5">
+                        <div className={`flex h-full w-full items-center justify-center bg-gradient-to-br ${gradient}`}>
+                          <Icon className="h-10 w-10 text-muted-foreground/40" />
+                        </div>
+                        <div className="absolute bottom-2 left-2 flex items-center gap-1 rounded-full bg-black/70 backdrop-blur-sm px-2 py-0.5">
+                          <Icon className="h-2.5 w-2.5 text-amber-400" />
+                          <span className="text-[9px] font-semibold uppercase tracking-widest text-amber-400">{label}</span>
+                        </div>
                       </div>
-                      <div className="absolute bottom-2 left-2 flex items-center gap-1 rounded-full bg-black/70 backdrop-blur-sm px-2 py-0.5">
-                        <Trophy className="h-2.5 w-2.5 text-amber-400" />
-                        <span className="text-[9px] font-semibold uppercase tracking-widest text-amber-400">Bracket</span>
-                      </div>
-                    </div>
-                    <p className="mt-2.5 truncate text-sm font-medium text-center transition-colors group-hover:text-accent group-active:text-accent">{item.name}</p>
-                    {item.artist && <p className="truncate text-xs text-muted text-center">{item.artist}</p>}
-                  </Link>
-                  <button
-                    onClick={() => handleRemoveSaved(item)}
-                    className="absolute top-1 right-1 rounded-full bg-black/70 backdrop-blur-sm p-1.5 text-white opacity-0 transition-all group-hover:opacity-100 group-active:opacity-100 hover:bg-destructive active:bg-destructive z-10"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </div>
-              ))}
+                      <p className="mt-2.5 truncate text-sm font-medium text-center transition-colors group-hover:text-accent group-active:text-accent">{item.name}</p>
+                      {item.artist && <p className="truncate text-xs text-muted text-center">{item.artist}</p>}
+                    </Link>
+                    <button
+                      onClick={() => handleRemoveSaved(item)}
+                      className="absolute top-1 right-1 rounded-full bg-black/70 backdrop-blur-sm p-1.5 text-white opacity-0 transition-all group-hover:opacity-100 group-active:opacity-100 hover:bg-destructive active:bg-destructive z-10"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           )
         )}

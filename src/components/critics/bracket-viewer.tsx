@@ -85,7 +85,7 @@ export default function BracketViewer({ bracketId, onClose }: Props) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          type: "bracket",
+          type: "comparison",
           entityId: bracketId,
           name: data?.title,
           slug: bracketId,

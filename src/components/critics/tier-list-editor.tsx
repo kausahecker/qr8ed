@@ -186,7 +186,7 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
                 await fetch("/api/library/saved", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ type: "tier-list", entityId: tierListId, name: title, slug: tierListId }),
+                  body: JSON.stringify({ type: "comparison", entityId: tierListId, name: title, slug: tierListId }),
                 });
                 toast.success("Saved to library");
               } catch { toast.error("Failed to save"); }
