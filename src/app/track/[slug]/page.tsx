@@ -6,11 +6,11 @@ import Link from "next/link";
 import AppShell from "@/components/app-shell";
 import ExternalLinksBar, { buildExternalLinks } from "@/components/external-links";
 import { useImageColors } from "@/lib/use-image-color";
-import { Music, Play, Pause, ExternalLink, Disc3, GitBranch, FileText, ListPlus, ListMusic, Check, Plus, X, Loader2, ArrowLeft } from "lucide-react";
+import { Music, Play, Pause, ExternalLink, Disc3, GitBranch, FileText, ListPlus, ListMusic, Check, Plus, X, Loader2, ArrowLeft, AudioLines } from "lucide-react";
 import { toast } from "sonner";
 import SaveButton from "@/components/save-button";
 import ReportButton from "@/components/report-button";
-
+import Waveform, { generateWaveform } from "@/components/waveform";
 
 import SyncedLyrics from "@/components/synced-lyrics";
 import { pauseExternalPlayer } from "@/lib/pause-external";
@@ -184,6 +184,8 @@ function TrackContent() {
   const [previewAvailable, setPreviewAvailable] = useState(false);
   const [youtubeVideoId, setYoutubeVideoId] = useState<string | null>(null);
   const [youtubeLoading, setYoutubeLoading] = useState(false);
+  const [waveformData, setWaveformData] = useState<number[]>([]);
+  const [waveformLoading, setWaveformLoading] = useState(false);
   useEffect(() => {
     if (!showPlaylistPicker) return;
     const handler = (e: KeyboardEvent) => { if (e.key === "Escape") setShowPlaylistPicker(false); };
@@ -353,6 +355,36 @@ function TrackContent() {
     a.load();
     return () => { a.removeEventListener("canplaythrough", onCanPlay); a.removeEventListener("error", onError); };
   }, [track?.previewUrl]);
+
+  useEffect(() => {
+    if (!track?.previewUrl || !track?.slug) return;
+    fetch(`/api/music/track/${track.slug}/waveform`)
+      .then((r) => r.ok ? r.json() : null)
+      .then((d) => {
+        if (d?.waveform?.length > 0) {
+          setWaveformData(d.waveform);
+        } else if (d?.previewUrl) {
+          setWaveformLoading(true);
+          const audioCtx = new AudioContext();
+          fetch(d.previewUrl)
+            .then((r) => r.arrayBuffer())
+            .then((buf) => audioCtx.decodeAudioData(buf))
+            .then((decoded) => {
+              const wf = generateWaveform(decoded);
+              setWaveformData(wf);
+              fetch(`/api/music/track/${track.slug}/waveform`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ waveform: wf }),
+              }).catch(() => {});
+              audioCtx.close();
+            })
+            .catch(() => setWaveformLoading(false))
+            .finally(() => setWaveformLoading(false));
+        }
+      })
+      .catch(() => {});
+  }, [track?.previewUrl, track?.slug]);
 
   useEffect(() => {
     return () => { audio?.pause(); };
@@ -550,6 +582,25 @@ function TrackContent() {
                 </button>
               )}
 
+              {/* Waveform */}
+              {waveformData.length > 0 && (
+                <div className="mt-6 w-full">
+                  <Waveform
+                    waveform={waveformData}
+                    progress={playing && audio ? audio.currentTime / audio.duration : (ytIsThisTrack ? yt.position / (yt.duration || 1) : 0)}
+                    onSeek={(pct) => {
+                      if (audio && playing) {
+                        audio.currentTime = pct * audio.duration;
+                      } else if (ytIsThisTrack) {
+                        yt.seek(pct * yt.duration);
+                      }
+                    }}
+                    variant="full"
+                    isPlaying={playing || (ytIsThisTrack && yt.playing)}
+                  />
+                </div>
+              )}
+
               {/* Save + Preview + Add to playlist + External links */}
               <div className="mt-6 flex flex-wrap items-center gap-3">
                 {track && (
@@ -604,6 +655,34 @@ function TrackContent() {
                   <ListPlus className="h-4 w-4" />
                   Add to Playlist
                 </button>
+                {track.previewUrl && waveformData.length > 0 && (
+                  <button
+                    onClick={async () => {
+                      const res = await fetch("/api/snippets", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          trackId: track.id,
+                          previewUrl: track.previewUrl,
+                          waveform: waveformData,
+                          startTime: 0,
+                          endTime: 30,
+                        }),
+                      });
+                      if (res.ok) {
+                        const d = await res.json();
+                        toast("Snippet created!");
+                        router.push(`/snippet/${d.snippet.id}`);
+                      } else {
+                        toast.error("Failed to create snippet");
+                      }
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium ring-1 ring-border text-muted-foreground hover:text-foreground hover:bg-white/[0.04] active:text-foreground active:bg-white/[0.04] transition-all press"
+                  >
+                    <AudioLines className="h-4 w-4" />
+                    Create Snippet
+                  </button>
+                )}
               </div>
               <ExternalLinksBar links={externalLinks} className="mt-3" />
               <div className="mt-4">

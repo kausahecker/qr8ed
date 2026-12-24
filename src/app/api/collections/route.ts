@@ -5,7 +5,7 @@ import { getAuthUser } from "@/lib/auth-helpers";
 function plural(n: number, word: string) { return `${n} ${word}${n === 1 ? "" : "s"}`; }
 
 type CollectionItem = {
-  type: "track" | "artist" | "release" | "user" | "playlist";
+  type: "track" | "artist" | "release" | "snippet" | "user" | "playlist";
   id: string;
   name: string;
   subtitle?: string;

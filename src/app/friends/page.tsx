@@ -159,7 +159,7 @@ type ConversationData = {
   lastMessage: { content: string; senderName: string | null; createdAt: string; senderId: string; entityType?: string | null; entityName?: string | null } | null;
   unread: boolean;
 };
-type EntityAttachment = { type: "track" | "artist" | "release" | "playlist"; id: string; name: string; image?: string; artist?: string };
+type EntityAttachment = { type: "track" | "artist" | "release" | "snippet" | "playlist"; id: string; name: string; image?: string; artist?: string };
 type SpotifySearchResult = { id: string; name: string; artist?: string; image?: string; release?: string };
 type TrackInfo = { name: string; artist: string; release?: string; image?: string };
 type FriendActivity = {

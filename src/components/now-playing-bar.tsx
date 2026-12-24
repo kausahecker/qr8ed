@@ -5,6 +5,7 @@ import { Music, Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Volume1, L
 import { useMediaSSE } from "@/lib/use-media-sse";
 import { useYouTubePlayer } from "@/lib/youtube-player-context";
 import QueuePanel from "@/components/queue-panel";
+import Waveform from "@/components/waveform";
 
 type PlayingSession = {
   track: string;
@@ -88,6 +89,7 @@ export default function NowPlayingSidebar() {
     track: string; artist: string; release: string | null; image: string | null;
     playbackStatus: string; position: number; duration: number; app: string;
   } | null>(null);
+  const [waveformData, setWaveformData] = useState<number[]>([]);
 
   // Shared SSE for real-time media state from desktop (must be before effects that use it)
   const sseState = useMediaSSE();
@@ -514,6 +516,26 @@ export default function NowPlayingSidebar() {
 
   const stableImageRef = useRef<{ key: string; image: string | null }>({ key: "", image: null });
 
+  const waveformTrackRef = useRef<string>("");
+  const firstTrackKey = allSessions.length > 0 ? `${allSessions[0].track}|${allSessions[0].artist}` : "";
+  useEffect(() => {
+    if (!firstTrackKey || firstTrackKey === waveformTrackRef.current) return;
+    waveformTrackRef.current = firstTrackKey;
+    setWaveformData([]);
+    const [trackName, artistName] = firstTrackKey.split("|");
+    const params = new URLSearchParams({ track: trackName, artist: artistName, type: "track" });
+    fetch(`/api/music/resolve?${params}`)
+      .then((r) => r.ok ? r.json() : null)
+      .then((d) => {
+        if (!d?.slug) return;
+        return fetch(`/api/music/track/${d.slug}/waveform`).then((r) => r.ok ? r.json() : null);
+      })
+      .then((d) => {
+        if (d?.waveform?.length > 0) setWaveformData(d.waveform);
+      })
+      .catch(() => {});
+  }, [firstTrackKey]);
+
   if (allSessions.length === 0) return null;
 
   const current = allSessions[0];
@@ -599,21 +621,33 @@ export default function NowPlayingSidebar() {
             </div>
             <div className="flex items-center gap-2 group">
               <span className="text-[10px] font-mono text-muted-foreground/60 w-8 text-right">{stableDuration > 0 ? formatTime(effectivePosition) : ""}</span>
-              <div
-                ref={seekRef}
-                role="slider"
-                aria-label="Seek"
-                className={`relative h-3 flex-1 flex items-center ${stableDuration > 0 ? "cursor-pointer" : "cursor-default"}`}
-                onMouseDown={stableDuration > 0 ? handleSeekDown : undefined}
-                onTouchStart={stableDuration > 0 ? handleSeekDown : undefined}
-              >
-                <div className="relative h-1 w-full rounded-full bg-white/[0.08]">
-                  <div className="absolute inset-y-0 left-0 rounded-full bg-foreground/70 group-hover:bg-accent group-active:bg-accent transition-colors" style={{ width: `${progress * 100}%` }} />
+              {waveformData.length > 0 ? (
+                <div className="flex-1">
+                  <Waveform
+                    waveform={waveformData}
+                    progress={progress}
+                    onSeek={commitSeek}
+                    variant="compact"
+                    isPlaying={effectiveIsPlaying}
+                  />
                 </div>
-                {stableDuration > 0 && (
-                  <div className="absolute h-2.5 w-2.5 rounded-full bg-foreground shadow-md sm:opacity-0 sm:group-hover:opacity-100 transition-opacity -translate-x-1/2 pointer-events-none" style={{ left: `${progress * 100}%` }} />
-                )}
-              </div>
+              ) : (
+                <div
+                  ref={seekRef}
+                  role="slider"
+                  aria-label="Seek"
+                  className={`relative h-3 flex-1 flex items-center ${stableDuration > 0 ? "cursor-pointer" : "cursor-default"}`}
+                  onMouseDown={stableDuration > 0 ? handleSeekDown : undefined}
+                  onTouchStart={stableDuration > 0 ? handleSeekDown : undefined}
+                >
+                  <div className="relative h-1 w-full rounded-full bg-white/[0.08]">
+                    <div className="absolute inset-y-0 left-0 rounded-full bg-foreground/70 group-hover:bg-accent group-active:bg-accent transition-colors" style={{ width: `${progress * 100}%` }} />
+                  </div>
+                  {stableDuration > 0 && (
+                    <div className="absolute h-2.5 w-2.5 rounded-full bg-foreground shadow-md sm:opacity-0 sm:group-hover:opacity-100 transition-opacity -translate-x-1/2 pointer-events-none" style={{ left: `${progress * 100}%` }} />
+                  )}
+                </div>
+              )}
               <span className="text-[10px] font-mono text-muted-foreground/60 w-8">{stableDuration > 0 ? formatTime(stableDuration) : ""}</span>
             </div>
           </div>

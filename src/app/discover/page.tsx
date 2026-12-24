@@ -45,7 +45,7 @@ type CollectionData = {
   entityTypes: string[];
   empty?: boolean;
   items: {
-    type: "track" | "artist" | "release" | "user" | "playlist";
+    type: "track" | "artist" | "release" | "snippet" | "user" | "playlist";
     id: string;
     name: string;
     subtitle?: string;

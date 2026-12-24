@@ -7,7 +7,7 @@ import EntityLink from "@/components/entity-link";
 import { useImageColor } from "@/lib/use-image-color";
 
 type CollectionItem = {
-  type: "track" | "artist" | "release" | "user" | "playlist" | "collection";
+  type: "track" | "artist" | "release" | "snippet" | "user" | "playlist" | "collection";
   id: string;
   name: string;
   subtitle?: string;

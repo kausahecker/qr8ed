@@ -9,7 +9,7 @@ type EntityLinkProps = {
   artist?: string;
   release?: string | null;
   spotifyId?: string;
-  type: "track" | "artist" | "release";
+  type: "track" | "artist" | "release" | "snippet";
   className?: string;
   children: ReactNode;
 };
@@ -23,6 +23,13 @@ export default function EntityLink({ track, artist, release, spotifyId, type, cl
       e.preventDefault();
       if (loading) return;
       setLoading(true);
+
+      if (type === "snippet" && spotifyId) {
+        router.push(`/snippet/${spotifyId}`);
+        setLoading(false);
+        return;
+      }
+
       const params = new URLSearchParams();
       if (track) params.set("track", track);
       if (artist) params.set("artist", artist);

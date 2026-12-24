@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Heart } from "lucide-react";
 
 type Props = {
-  type: "track" | "artist" | "release";
+  type: "track" | "artist" | "release" | "snippet";
   entityId: string;
   name: string;
   artist?: string;
