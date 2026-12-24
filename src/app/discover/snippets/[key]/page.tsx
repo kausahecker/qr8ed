@@ -47,6 +47,7 @@ function SnippetDiscoverContent() {
   const rafRef = useRef<number>(0);
   const touchStartRef = useRef<{ y: number; t: number } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const goToNextRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     fetch(`/api/collections/snippets?key=${encodeURIComponent(key)}`)
@@ -119,6 +120,7 @@ function SnippetDiscoverContent() {
     a.addEventListener("ended", () => {
       setPlaying(false);
       setProgress(1);
+      setTimeout(() => goToNextRef.current(), 500);
     });
     a.play().then(() => {
       setPlaying(true);
@@ -167,6 +169,8 @@ function SnippetDiscoverContent() {
     }, 300);
   }, [currentIndex, snippets.length, transitioning, stopAudio]);
 
+  goToNextRef.current = goToNext;
+
   const goToPrev = useCallback(() => {
     if (currentIndex <= 0 || transitioning) return;
     setTransitioning(true);
@@ -204,8 +208,8 @@ function SnippetDiscoverContent() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === " ") {
         e.preventDefault();
-        if (e.key === "ArrowUp") goToNext();
-        else if (e.key === "ArrowDown") goToPrev();
+        if (e.key === "ArrowDown") goToNext();
+        else if (e.key === "ArrowUp") goToPrev();
         else togglePlay();
       }
     };
