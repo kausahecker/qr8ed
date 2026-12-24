@@ -536,7 +536,7 @@ function DiscoverContent() {
         ) : collections.length > 0 ? (
           <div className="flex flex-col gap-8">
             {collections.filter((c) => !hiddenCollections.has(c.key) && c.items.length > 0).map((c) => (
-              <CollectionRow key={c.key} title={c.title} description={c.description} items={c.items} />
+              <CollectionRow key={c.key} title={c.title} description={c.description} items={c.items} collectionKey={c.key} />
             ))}
             <div>
               <h3 className="text-xs font-semibold text-muted uppercase tracking-widest mb-4 flex items-center gap-2">

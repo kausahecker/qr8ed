@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Music, User, ListMusic, LayoutGrid, Eye, EyeOff } from "lucide-react";
+import { ChevronLeft, ChevronRight, Music, User, ListMusic, LayoutGrid, Eye, EyeOff, Headphones } from "lucide-react";
 import EntityLink from "@/components/entity-link";
 import { useImageColor } from "@/lib/use-image-color";
 
@@ -20,6 +20,7 @@ type Props = {
   title: string;
   description: string;
   items: CollectionItem[];
+  collectionKey?: string;
 };
 
 function TrackCard({ item }: { item: CollectionItem }) {
@@ -373,15 +374,27 @@ export function CollectionCard({ title, description, items, collectionKey, showE
           <LayoutGrid className="h-2.5 w-2.5 text-purple-400/60" />
           <p className="text-[10px] font-medium text-purple-300/80">{items.length} {items.length === 1 ? "item" : "items"}</p>
         </div>
-        {showEye && (
-          <button
-            onClick={(e) => { e.stopPropagation(); e.preventDefault(); onToggleEye?.(); }}
-            className={`absolute top-1.5 right-1.5 z-30 p-1 rounded-md transition-all ${eyeHidden ? "bg-purple-500/20 text-purple-400" : "bg-black/60 text-white/50 hover:text-white active:text-white"}`}
-            title={eyeHidden ? "Show collection" : "Hide collection"}
-          >
-            {eyeHidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-          </button>
-        )}
+        <div className="absolute top-1.5 right-1.5 z-30 flex items-center gap-1">
+          {!eyeHidden && items.length > 0 && (
+            <Link
+              href={`/discover/snippets/${encodeURIComponent(collectionKey)}`}
+              onClick={(e) => e.stopPropagation()}
+              className="p-1 rounded-md bg-accent/80 text-white hover:bg-accent transition-colors"
+              title="Listen to snippets"
+            >
+              <Headphones className="h-3 w-3" />
+            </Link>
+          )}
+          {showEye && (
+            <button
+              onClick={(e) => { e.stopPropagation(); e.preventDefault(); onToggleEye?.(); }}
+              className={`p-1 rounded-md transition-all ${eyeHidden ? "bg-purple-500/20 text-purple-400" : "bg-black/60 text-white/50 hover:text-white active:text-white"}`}
+              title={eyeHidden ? "Show collection" : "Hide collection"}
+            >
+              {eyeHidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+            </button>
+          )}
+        </div>
       </div>
       <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-purple-400 group-active:text-purple-400">{title}</p>
       <p className="truncate text-xs text-muted">{description}</p>
@@ -401,7 +414,7 @@ function ItemCard({ item }: { item: CollectionItem }) {
   }
 }
 
-export default function CollectionRow({ title, description, items }: Props) {
+export default function CollectionRow({ title, description, items, collectionKey }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const scroll = (dir: "left" | "right") => {
@@ -418,6 +431,15 @@ export default function CollectionRow({ title, description, items }: Props) {
           <p className="text-xs text-muted mt-0.5">{description}</p>
         </div>
         <div className="flex items-center gap-1">
+          {collectionKey && (
+            <Link
+              href={`/discover/snippets/${encodeURIComponent(collectionKey)}`}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-accent ring-1 ring-accent/30 hover:bg-accent/10 active:bg-accent/10 transition-colors press mr-1"
+            >
+              <Headphones className="h-3 w-3" />
+              Listen
+            </Link>
+          )}
           <button
             onClick={() => scroll("left")}
             className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-hover active:text-foreground active:bg-surface-hover transition-colors press"
