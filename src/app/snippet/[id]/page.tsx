@@ -7,7 +7,7 @@ import AppShell from "@/components/app-shell";
 import { useImageColors } from "@/lib/use-image-color";
 import { Music, Play, Pause, ArrowLeft, ExternalLink } from "lucide-react";
 import SaveButton from "@/components/save-button";
-import Waveform from "@/components/waveform";
+import Waveform, { generateWaveform } from "@/components/waveform";
 
 type SnippetData = {
   id: string;
@@ -62,7 +62,24 @@ function SnippetContent() {
         return r.json();
       })
       .then((d) => {
-        if (d?.snippet) setSnippet(d.snippet);
+        if (d?.snippet) {
+          setSnippet(d.snippet);
+          if (d.snippet.waveform.length === 0 && d.snippet.previewUrl) {
+            fetch(d.snippet.previewUrl)
+              .then((r) => r.arrayBuffer())
+              .then((buf) => new AudioContext().decodeAudioData(buf))
+              .then((audioBuffer) => {
+                const wf = generateWaveform(audioBuffer);
+                setSnippet((prev) => prev ? { ...prev, waveform: wf } : prev);
+                fetch(`/api/music/track/${d.snippet.track.slug}/waveform`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ waveform: wf }),
+                }).catch(() => {});
+              })
+              .catch(() => {});
+          }
+        }
         setLoading(false);
       })
       .catch(() => { setNotFound(true); setLoading(false); });

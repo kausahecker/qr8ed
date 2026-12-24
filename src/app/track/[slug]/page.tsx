@@ -10,7 +10,7 @@ import { Music, Play, Pause, ExternalLink, Disc3, GitBranch, FileText, ListPlus,
 import { toast } from "sonner";
 import SaveButton from "@/components/save-button";
 import ReportButton from "@/components/report-button";
-import Waveform from "@/components/waveform";
+import Waveform, { generateWaveform } from "@/components/waveform";
 
 import SyncedLyrics from "@/components/synced-lyrics";
 import { pauseExternalPlayer } from "@/lib/pause-external";
@@ -346,7 +346,23 @@ function TrackContent() {
     fetch(`/api/music/track/${track.slug}/waveform`)
       .then((r) => r.ok ? r.json() : null)
       .then((d) => {
-        if (d?.waveform?.length > 0) setWaveformData(d.waveform);
+        if (d?.waveform?.length > 0) {
+          setWaveformData(d.waveform);
+        } else if (d?.previewUrl) {
+          fetch(d.previewUrl)
+            .then((r) => r.arrayBuffer())
+            .then((buf) => new AudioContext().decodeAudioData(buf))
+            .then((audioBuffer) => {
+              const wf = generateWaveform(audioBuffer);
+              setWaveformData(wf);
+              fetch(`/api/music/track/${track.slug}/waveform`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ waveform: wf }),
+              }).catch(() => {});
+            })
+            .catch(() => {});
+        }
       })
       .catch(() => {});
   }, [track?.slug]);

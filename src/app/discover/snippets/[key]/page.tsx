@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ChevronUp, Music, Pause, Play, SkipForward } from "lucide-react";
-import Waveform from "@/components/waveform";
+import Waveform, { generateWaveform } from "@/components/waveform";
 import { useImageColors } from "@/lib/use-image-color";
 import SaveButton from "@/components/save-button";
 
@@ -90,6 +90,28 @@ function SnippetDiscoverContent() {
     rafRef.current = requestAnimationFrame(updateProgress);
   }, []);
 
+  const computeAndSaveWaveform = useCallback(async (item: SnippetItem, index: number) => {
+    if (item.waveform.length > 0) return;
+    try {
+      const response = await fetch(item.previewUrl);
+      const arrayBuffer = await response.arrayBuffer();
+      const audioContext = new AudioContext();
+      const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+      const wf = generateWaveform(audioBuffer);
+      audioContext.close();
+      setSnippets((prev) => {
+        const next = [...prev];
+        next[index] = { ...next[index], waveform: wf };
+        return next;
+      });
+      fetch(`/api/music/track/${item.slug}/waveform`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ waveform: wf }),
+      }).catch(() => {});
+    } catch {}
+  }, []);
+
   const playSnippet = useCallback((item: SnippetItem) => {
     stopAudio();
     const a = new Audio(item.previewUrl);
@@ -107,9 +129,10 @@ function SnippetDiscoverContent() {
   useEffect(() => {
     if (current && !loading) {
       const timer = setTimeout(() => playSnippet(current), 300);
+      computeAndSaveWaveform(current, currentIndex);
       return () => clearTimeout(timer);
     }
-  }, [currentIndex, loading, current, playSnippet]);
+  }, [currentIndex, loading, current, playSnippet, computeAndSaveWaveform]);
 
   const togglePlay = () => {
     if (!audioRef.current || !current) return;
