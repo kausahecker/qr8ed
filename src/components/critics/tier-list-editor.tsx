@@ -5,13 +5,21 @@ import { useSession } from "next-auth/react";
 import { ArrowLeft, Plus, Search, X, Save, Bookmark, Play, Users, Eye } from "lucide-react";
 import { toast } from "sonner";
 
-type TierItem = {
+type PoolItem = {
   id?: string;
-  tier: string;
   entityId: string;
   entityName: string;
   entityImage?: string;
   entityArtist?: string;
+  position: number;
+};
+
+type TierItem = {
+  entityId: string;
+  entityName: string;
+  entityImage?: string;
+  entityArtist?: string;
+  tier: string;
   position: number;
 };
 
@@ -50,24 +58,31 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [entityType, setEntityType] = useState("track");
-  const [items, setItems] = useState<TierItem[]>([]);
+  const [pool, setPool] = useState<PoolItem[]>([]);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(!!tierListId);
   const [ownerId, setOwnerId] = useState<string | null>(null);
   const [ownerName, setOwnerName] = useState<string | null>(null);
+  const [playCount, setPlayCount] = useState(0);
 
-  const [mode, setMode] = useState<"edit" | "play" | "view">("edit");
-  const [poolItems, setPoolItems] = useState<TierItem[]>([]);
+  // "create" = editing the pool (owner only, or new)
+  // "play" = ranking items into tiers
+  // "view" = viewing rankings
+  const [mode, setMode] = useState<"create" | "play" | "view">("create");
+
+  // Play state
   const [playItems, setPlayItems] = useState<TierItem[]>([]);
   const [myPlayLoaded, setMyPlayLoaded] = useState(false);
 
+  // View state
   const [otherPlays, setOtherPlays] = useState<PlayData[]>([]);
   const [viewingPlay, setViewingPlay] = useState<PlayData | null>(null);
 
+  // Search state
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
-  const [addToTier, setAddToTier] = useState<string | null>(null);
+  const [showSearch, setShowSearch] = useState(false);
   const [savingToLibrary, setSavingToLibrary] = useState(false);
 
   const isOwner = session?.user?.id === ownerId;
@@ -84,35 +99,34 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
         setEntityType(data.entityType);
         setOwnerId(data.userId);
         setOwnerName(data.user?.name ?? null);
+        setPlayCount(data.playCount ?? 0);
 
-        const allItems: TierItem[] = [];
-        for (const tier of TIERS) {
-          const tierItems = (data.tiers?.[tier] ?? []) as TierItem[];
-          tierItems.forEach((item, i) => allItems.push({ ...item, tier, position: i }));
-        }
-        setItems(allItems);
+        const poolItems: PoolItem[] = (data.pool ?? data.items ?? []).map((item: PoolItem, i: number) => ({
+          entityId: item.entityId,
+          entityName: item.entityName,
+          entityImage: item.entityImage,
+          entityArtist: item.entityArtist,
+          position: i,
+        }));
+        setPool(poolItems);
 
-        const pool = allItems.map(i => ({ ...i, tier: "pool", position: 0 }));
-        setPoolItems(pool);
-
-        if (data.userId !== session?.user?.id) {
-          setMode("play");
-          const playRes = await fetch(`/api/critics/tier-lists/${tierListId}/play`);
-          if (playRes.ok) {
-            const playData = await playRes.json();
-            if (playData.play) {
-              const loaded: TierItem[] = [];
-              for (const tier of TIERS) {
-                const tierItems = (playData.play.tiers?.[tier] ?? []) as TierItem[];
-                tierItems.forEach((item, i) => loaded.push({ ...item, tier, position: i }));
-              }
-              setPlayItems(loaded);
-              setMyPlayLoaded(true);
-            }
+        if (data.myPlay) {
+          const loaded: TierItem[] = [];
+          for (const tier of TIERS) {
+            const tierItems = (data.myPlay.tiers?.[tier] ?? []) as TierItem[];
+            tierItems.forEach((item, i) => loaded.push({ ...item, tier, position: i }));
           }
+          setPlayItems(loaded);
+          setMyPlayLoaded(true);
         }
 
-        const playsRes = await fetch(`/api/critics/tier-lists/${tierListId}/plays?limit=10`);
+        if (data.userId === session?.user?.id) {
+          setMode(data.myPlay ? "view" : "create");
+        } else {
+          setMode(data.myPlay ? "view" : "play");
+        }
+
+        const playsRes = await fetch(`/api/critics/tier-lists/${tierListId}/plays?limit=20`);
         if (playsRes.ok) {
           const playsData = await playsRes.json();
           setOtherPlays(playsData.plays ?? []);
@@ -148,35 +162,24 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
     }
   }, [entityType]);
 
-  const addItem = (tier: string, result: SearchResult) => {
-    if (items.some(i => i.entityId === result.id)) {
+  const addToPool = (result: SearchResult) => {
+    if (pool.some(i => i.entityId === result.id)) {
       toast.error("Already in this tier list");
       return;
     }
-    const tierItems = items.filter(i => i.tier === tier);
-    setItems(prev => [...prev, {
-      tier,
+    setPool(prev => [...prev, {
       entityId: result.id,
       entityName: result.name,
       entityImage: result.image,
       entityArtist: result.artist,
-      position: tierItems.length,
+      position: prev.length,
     }]);
     setSearchQuery("");
     setSearchResults([]);
-    setAddToTier(null);
   };
 
-  const removeItem = (entityId: string) => {
-    setItems(prev => prev.filter(i => i.entityId !== entityId));
-  };
-
-  const moveItem = (entityId: string, newTier: string) => {
-    setItems(prev => prev.map(i =>
-      i.entityId === entityId
-        ? { ...i, tier: newTier, position: prev.filter(x => x.tier === newTier).length }
-        : i
-    ));
+  const removeFromPool = (entityId: string) => {
+    setPool(prev => prev.filter(i => i.entityId !== entityId));
   };
 
   const movePlayItem = (entityId: string, newTier: string) => {
@@ -189,9 +192,16 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
             : i
         );
       }
-      const poolItem = poolItems.find(i => i.entityId === entityId);
+      const poolItem = pool.find(i => i.entityId === entityId);
       if (!poolItem) return prev;
-      return [...prev, { ...poolItem, tier: newTier, position: prev.filter(x => x.tier === newTier).length }];
+      return [...prev, {
+        entityId: poolItem.entityId,
+        entityName: poolItem.entityName,
+        entityImage: poolItem.entityImage,
+        entityArtist: poolItem.entityArtist,
+        tier: newTier,
+        position: prev.filter(x => x.tier === newTier).length,
+      }];
     });
   };
 
@@ -199,17 +209,16 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
     setPlayItems(prev => prev.filter(i => i.entityId !== entityId));
   };
 
-  const save = async () => {
+  const savePool = async () => {
     if (!title.trim()) { toast.error("Title is required"); return; }
-    if (items.length === 0) { toast.error("Add at least one item"); return; }
+    if (pool.length === 0) { toast.error("Add at least one item"); return; }
     setSaving(true);
     try {
       const payload = {
         title: title.trim(),
         description: description.trim() || null,
         entityType,
-        items: items.map((i, idx) => ({
-          tier: i.tier,
+        items: pool.map((i, idx) => ({
           entityId: i.entityId,
           entityName: i.entityName,
           entityImage: i.entityImage,
@@ -224,7 +233,13 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
         body: JSON.stringify(payload),
       });
       if (!res.ok) throw new Error();
-      toast.success(tierListId ? "Tier list updated" : "Tier list created");
+      const data = await res.json();
+      toast.success(tierListId ? "Tier list updated" : "Tier list created — now rank them!");
+
+      if (!tierListId) {
+        onSaved();
+        return;
+      }
       onSaved();
     } catch {
       toast.error("Failed to save tier list");
@@ -254,6 +269,13 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
       if (!res.ok) throw new Error();
       toast.success("Your ranking saved!");
       setMyPlayLoaded(true);
+      setMode("view");
+
+      const playsRes = await fetch(`/api/critics/tier-lists/${tierListId}/plays?limit=20`);
+      if (playsRes.ok) {
+        const playsData = await playsRes.json();
+        setOtherPlays(playsData.plays ?? []);
+      }
     } catch {
       toast.error("Failed to save ranking");
     } finally {
@@ -269,6 +291,7 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
     );
   }
 
+  // Viewing another user's individual ranking
   if (viewingPlay) {
     return (
       <div>
@@ -317,8 +340,9 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
     );
   }
 
-  if (mode === "play" && tierListId) {
-    const unranked = poolItems.filter(p => !playItems.some(pi => pi.entityId === p.entityId));
+  // ==================== VIEW MODE ====================
+  if (mode === "view" && tierListId) {
+    const myRanking = playItems.length > 0;
 
     return (
       <div>
@@ -328,22 +352,43 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
             Back
           </button>
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => setMode("view")}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-muted-foreground hover:text-foreground bg-white/[0.04] hover:bg-white/[0.06] transition-colors"
-            >
-              <Eye className="h-3.5 w-3.5" />
-              View Original
-            </button>
-            {otherPlays.length > 0 && (
+            {isOwner && (
               <button
-                onClick={() => setMode("view")}
+                onClick={() => setMode("create")}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-muted-foreground hover:text-foreground bg-white/[0.04] hover:bg-white/[0.06] transition-colors"
               >
-                <Users className="h-3.5 w-3.5" />
-                {otherPlays.length} Rankings
+                Edit Pool
               </button>
             )}
+            <button
+              onClick={async () => {
+                setSavingToLibrary(true);
+                try {
+                  await fetch("/api/library/saved", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ type: "comparison", entityId: tierListId, name: title, slug: tierListId }),
+                  });
+                  toast.success("Saved to library");
+                } catch { toast.error("Failed to save"); }
+                finally { setSavingToLibrary(false); }
+              }}
+              disabled={savingToLibrary}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-muted-foreground hover:text-foreground bg-white/[0.04] hover:bg-white/[0.06] transition-colors"
+            >
+              <Bookmark className="h-3.5 w-3.5" />
+              Save
+            </button>
+            <button
+              onClick={() => {
+                if (!myPlayLoaded) setPlayItems([]);
+                setMode("play");
+              }}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium bg-accent text-white hover:bg-accent/90 transition-colors"
+            >
+              <Play className="h-3.5 w-3.5" />
+              {myPlayLoaded ? "Edit Ranking" : "Play"}
+            </button>
           </div>
         </div>
 
@@ -351,10 +396,132 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
           <h3 className="text-lg font-bold">{title}</h3>
           {description && <p className="text-sm text-muted-foreground mt-0.5">{description}</p>}
           <p className="text-xs text-muted-foreground/60 mt-1">
-            Created by {ownerName ?? "someone"} &middot; Drag items into tiers to create your ranking
+            by {ownerName ?? "someone"} &middot; {pool.length} items &middot; {playCount} {playCount === 1 ? "ranking" : "rankings"}
           </p>
         </div>
 
+        {/* Item Pool */}
+        <div className="rounded-xl bg-white/[0.02] border border-white/[0.06] p-3 mb-5">
+          <p className="text-xs font-medium text-muted-foreground mb-2">Item Pool ({pool.length})</p>
+          <div className="flex flex-wrap gap-1.5">
+            {pool.map(item => (
+              <div key={item.entityId} className="flex items-center gap-2 rounded-md bg-white/[0.04] border border-white/[0.06] px-2 py-1.5">
+                {item.entityImage ? (
+                  <img src={item.entityImage} alt="" className="h-8 w-8 rounded object-cover ring-1 ring-white/10" />
+                ) : (
+                  <div className="h-8 w-8 rounded bg-white/[0.04]" />
+                )}
+                <div className="min-w-0 max-w-[100px]">
+                  <p className="text-xs font-medium truncate">{item.entityName}</p>
+                  {item.entityArtist && <p className="text-[10px] text-muted-foreground truncate">{item.entityArtist}</p>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* My ranking */}
+        {myRanking && (
+          <div className="mb-5">
+            <h4 className="text-sm font-medium mb-2">Your Ranking</h4>
+            <div className="space-y-2">
+              {TIERS.map(tier => {
+                const tierItems = playItems.filter(i => i.tier === tier);
+                if (tierItems.length === 0) return null;
+                return (
+                  <div key={tier} className="flex gap-2">
+                    <div className={`w-12 shrink-0 flex items-center justify-center rounded-lg border font-bold ${TIER_COLORS[tier]}`}>
+                      {tier}
+                    </div>
+                    <div className="flex-1 min-h-[44px] rounded-lg border border-white/[0.06] bg-white/[0.01] p-1.5 flex flex-wrap gap-1.5 items-center">
+                      {tierItems.map(item => (
+                        <div key={item.entityId} className="flex items-center gap-2 rounded-md bg-white/[0.04] border border-white/[0.06] px-2 py-1">
+                          {item.entityImage ? (
+                            <img src={item.entityImage} alt="" className="h-7 w-7 rounded object-cover ring-1 ring-white/10" />
+                          ) : (
+                            <div className="h-7 w-7 rounded bg-white/[0.04]" />
+                          )}
+                          <div className="min-w-0 max-w-[100px]">
+                            <p className="text-[11px] font-medium truncate">{item.entityName}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Other rankings */}
+        {otherPlays.length > 0 && (
+          <div>
+            <h4 className="text-sm font-medium mb-3 flex items-center gap-2">
+              <Users className="h-4 w-4 text-muted-foreground" />
+              All Rankings ({otherPlays.length})
+            </h4>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {otherPlays.map(play => (
+                <button
+                  key={play.id}
+                  onClick={() => setViewingPlay(play)}
+                  className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/[0.06] hover:bg-white/[0.04] transition-colors text-left"
+                >
+                  {play.user.image && <img src={play.user.image} alt="" className="h-8 w-8 rounded-full ring-1 ring-white/10" referrerPolicy="no-referrer" />}
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium truncate">
+                      {play.user.id === session?.user?.id ? "You" : play.user.name ?? "Anonymous"}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {Object.entries(play.tiers).reduce((sum, [, items]) => sum + (items as TierItem[]).length, 0)} items ranked
+                    </p>
+                  </div>
+                  <Eye className="h-4 w-4 text-muted-foreground/40 ml-auto" />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {!myRanking && otherPlays.length === 0 && (
+          <div className="text-center py-8">
+            <p className="text-sm text-muted-foreground">No rankings yet. Be the first to play!</p>
+            <button
+              onClick={() => setMode("play")}
+              className="mt-3 flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-accent text-white hover:bg-accent/90 transition-colors mx-auto"
+            >
+              <Play className="h-4 w-4" />
+              Play Now
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ==================== PLAY MODE ====================
+  if (mode === "play" && tierListId) {
+    const unranked = pool.filter(p => !playItems.some(pi => pi.entityId === p.entityId));
+
+    return (
+      <div>
+        <div className="flex items-center justify-between mb-4">
+          <button onClick={() => myPlayLoaded ? setMode("view") : onClose()} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
+            <ArrowLeft className="h-4 w-4" />
+            Back
+          </button>
+        </div>
+
+        <div className="mb-4">
+          <h3 className="text-lg font-bold">{title}</h3>
+          {description && <p className="text-sm text-muted-foreground mt-0.5">{description}</p>}
+          <p className="text-xs text-muted-foreground/60 mt-1">
+            Rank these items into tiers
+          </p>
+        </div>
+
+        {/* Unranked pool */}
         {unranked.length > 0 && (
           <div className="rounded-xl bg-white/[0.02] border border-white/[0.06] p-3 mb-4">
             <p className="text-xs font-medium text-muted-foreground mb-2">Unranked ({unranked.length})</p>
@@ -384,6 +551,7 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
           </div>
         )}
 
+        {/* Tier rows */}
         <div className="space-y-2 mb-6">
           {TIERS.map(tier => {
             const tierItems = playItems.filter(i => i.tier === tier);
@@ -426,7 +594,7 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
         </div>
 
         <div className="flex justify-end gap-2">
-          <button onClick={onClose} className="px-4 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors rounded-lg">
+          <button onClick={() => myPlayLoaded ? setMode("view") : onClose()} className="px-4 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors rounded-lg">
             Cancel
           </button>
           <button
@@ -442,112 +610,7 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
     );
   }
 
-  if (mode === "view" && tierListId) {
-    return (
-      <div>
-        <div className="flex items-center justify-between mb-4">
-          <button onClick={() => setMode(isOwner ? "edit" : "play")} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="h-4 w-4" />
-            {isOwner ? "Back to editing" : "Back to playing"}
-          </button>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={async () => {
-                setSavingToLibrary(true);
-                try {
-                  await fetch("/api/library/saved", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ type: "comparison", entityId: tierListId, name: title, slug: tierListId }),
-                  });
-                  toast.success("Saved to library");
-                } catch { toast.error("Failed to save"); }
-                finally { setSavingToLibrary(false); }
-              }}
-              disabled={savingToLibrary}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-muted-foreground hover:text-foreground bg-white/[0.04] hover:bg-white/[0.06] transition-colors"
-            >
-              <Bookmark className="h-3.5 w-3.5" />
-              Save to Library
-            </button>
-            {!isOwner && (
-              <button
-                onClick={() => setMode("play")}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium bg-accent text-white hover:bg-accent/90 transition-colors"
-              >
-                <Play className="h-3.5 w-3.5" />
-                Play
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="mb-4">
-          <h3 className="text-lg font-bold">{title}</h3>
-          {description && <p className="text-sm text-muted-foreground mt-0.5">{description}</p>}
-          <p className="text-xs text-muted-foreground/60 mt-1">by {ownerName ?? "someone"} &middot; {items.length} items</p>
-        </div>
-
-        <h4 className="text-sm font-medium mb-2">Creator&apos;s Ranking</h4>
-        <div className="space-y-2 mb-6">
-          {TIERS.map(tier => {
-            const tierItems = items.filter(i => i.tier === tier);
-            return (
-              <div key={tier} className="flex gap-2">
-                <div className={`w-14 shrink-0 flex items-center justify-center rounded-lg border font-bold text-lg ${TIER_COLORS[tier]}`}>
-                  {tier}
-                </div>
-                <div className="flex-1 min-h-[44px] rounded-lg border border-white/[0.06] bg-white/[0.01] p-1.5 flex flex-wrap gap-1.5 items-center">
-                  {tierItems.map(item => (
-                    <div key={item.entityId} className="flex items-center gap-2 rounded-md bg-white/[0.04] border border-white/[0.06] px-2 py-1.5">
-                      {item.entityImage ? (
-                        <img src={item.entityImage} alt="" className="h-8 w-8 rounded object-cover ring-1 ring-white/10" />
-                      ) : (
-                        <div className="h-8 w-8 rounded bg-white/[0.04]" />
-                      )}
-                      <div className="min-w-0 max-w-[120px]">
-                        <p className="text-xs font-medium truncate">{item.entityName}</p>
-                        {item.entityArtist && <p className="text-[10px] text-muted-foreground truncate">{item.entityArtist}</p>}
-                      </div>
-                    </div>
-                  ))}
-                  {tierItems.length === 0 && <span className="text-xs text-muted-foreground/20 px-2">Empty</span>}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {otherPlays.length > 0 && (
-          <div>
-            <h4 className="text-sm font-medium mb-3 flex items-center gap-2">
-              <Users className="h-4 w-4 text-muted-foreground" />
-              Other Rankings ({otherPlays.length})
-            </h4>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {otherPlays.map(play => (
-                <button
-                  key={play.id}
-                  onClick={() => setViewingPlay(play)}
-                  className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/[0.06] hover:bg-white/[0.04] transition-colors text-left"
-                >
-                  {play.user.image && <img src={play.user.image} alt="" className="h-8 w-8 rounded-full ring-1 ring-white/10" referrerPolicy="no-referrer" />}
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium truncate">{play.user.name ?? "Anonymous"}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {Object.entries(play.tiers).reduce((sum, [, items]) => sum + (items as TierItem[]).length, 0)} items ranked
-                    </p>
-                  </div>
-                  <Eye className="h-4 w-4 text-muted-foreground/40 ml-auto" />
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-    );
-  }
-
+  // ==================== CREATE MODE ====================
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
@@ -555,38 +618,17 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
           <ArrowLeft className="h-4 w-4" />
           Back
         </button>
-        <div className="flex items-center gap-2">
-          {tierListId && (
-            <>
-              <button
-                onClick={() => setMode("view")}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-muted-foreground hover:text-foreground bg-white/[0.04] hover:bg-white/[0.06] transition-colors"
-              >
-                <Eye className="h-3.5 w-3.5" />
-                View
-              </button>
-              <button
-                onClick={async () => {
-                  setSavingToLibrary(true);
-                  try {
-                    await fetch("/api/library/saved", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ type: "comparison", entityId: tierListId, name: title, slug: tierListId }),
-                    });
-                    toast.success("Saved to library");
-                  } catch { toast.error("Failed to save"); }
-                  finally { setSavingToLibrary(false); }
-                }}
-                disabled={savingToLibrary}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-muted-foreground hover:text-foreground bg-white/[0.04] hover:bg-white/[0.06] transition-colors"
-              >
-                <Bookmark className="h-3.5 w-3.5" />
-                Save to Library
-              </button>
-            </>
-          )}
-        </div>
+        {tierListId && (
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setMode("view")}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-muted-foreground hover:text-foreground bg-white/[0.04] hover:bg-white/[0.06] transition-colors"
+            >
+              <Eye className="h-3.5 w-3.5" />
+              View Rankings
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="space-y-4 mb-6">
@@ -609,7 +651,7 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
             {(["track", "release", "artist", "playlist"] as const).map(t => (
               <button
                 key={t}
-                onClick={() => { setEntityType(t); setItems([]); }}
+                onClick={() => { setEntityType(t); setPool([]); }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors ${
                   entityType === t ? "bg-accent/20 text-accent" : "bg-white/[0.04] text-muted-foreground hover:text-foreground"
                 }`}
@@ -621,62 +663,62 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
         )}
       </div>
 
-      <div className="space-y-2 mb-6">
-        {TIERS.map(tier => {
-          const tierItems = items.filter(i => i.tier === tier);
-          return (
-            <div key={tier} className="flex gap-2">
-              <div className={`w-14 shrink-0 flex items-center justify-center rounded-lg border font-bold text-lg ${TIER_COLORS[tier]}`}>
-                {tier}
-              </div>
-              <div className="flex-1 min-h-[52px] rounded-lg border border-white/[0.06] bg-white/[0.01] p-1.5 flex flex-wrap gap-1.5 items-center">
-                {tierItems.map(item => (
-                  <div
-                    key={item.entityId}
-                    className="group relative flex items-center gap-2 rounded-md bg-white/[0.04] border border-white/[0.06] px-2 py-1.5 hover:bg-white/[0.06] transition-colors"
-                  >
-                    {item.entityImage ? (
-                      <img src={item.entityImage} alt="" className="h-8 w-8 rounded object-cover ring-1 ring-white/10" />
-                    ) : (
-                      <div className="h-8 w-8 rounded bg-white/[0.04]" />
-                    )}
-                    <div className="min-w-0 max-w-[120px]">
-                      <p className="text-xs font-medium truncate">{item.entityName}</p>
-                      {item.entityArtist && <p className="text-[10px] text-muted-foreground truncate">{item.entityArtist}</p>}
-                    </div>
-                    <div className="hidden group-hover:flex items-center gap-0.5 ml-1">
-                      <select
-                        value={tier}
-                        onChange={e => moveItem(item.entityId, e.target.value)}
-                        className="bg-transparent text-xs text-muted-foreground cursor-pointer outline-none"
-                      >
-                        {TIERS.map(t => <option key={t} value={t}>{t}</option>)}
-                      </select>
-                      <button onClick={() => removeItem(item.entityId)} className="p-0.5 text-muted-foreground/40 hover:text-red-400">
-                        <X className="h-3 w-3" />
-                      </button>
-                    </div>
+      {/* Pool items */}
+      <div className="mb-4">
+        <div className="flex items-center justify-between mb-2">
+          <p className="text-sm font-medium">Item Pool ({pool.length})</p>
+          <button
+            onClick={() => setShowSearch(!showSearch)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-accent hover:bg-accent/10 transition-colors"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add Items
+          </button>
+        </div>
+
+        {pool.length === 0 ? (
+          <div className="rounded-xl bg-white/[0.02] border border-dashed border-white/[0.1] p-8 text-center">
+            <p className="text-sm text-muted-foreground">
+              Add items that players will rank into tiers
+            </p>
+            <button
+              onClick={() => setShowSearch(true)}
+              className="mt-3 flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-accent text-white hover:bg-accent/90 transition-colors mx-auto"
+            >
+              <Search className="h-4 w-4" />
+              Search {entityType}s
+            </button>
+          </div>
+        ) : (
+          <div className="rounded-xl bg-white/[0.02] border border-white/[0.06] p-3">
+            <div className="flex flex-wrap gap-1.5">
+              {pool.map(item => (
+                <div key={item.entityId} className="group flex items-center gap-2 rounded-md bg-white/[0.04] border border-white/[0.06] px-2 py-1.5 hover:bg-white/[0.06] transition-colors">
+                  {item.entityImage ? (
+                    <img src={item.entityImage} alt="" className="h-8 w-8 rounded object-cover ring-1 ring-white/10" />
+                  ) : (
+                    <div className="h-8 w-8 rounded bg-white/[0.04]" />
+                  )}
+                  <div className="min-w-0 max-w-[100px]">
+                    <p className="text-xs font-medium truncate">{item.entityName}</p>
+                    {item.entityArtist && <p className="text-[10px] text-muted-foreground truncate">{item.entityArtist}</p>}
                   </div>
-                ))}
-                <button
-                  onClick={() => setAddToTier(addToTier === tier ? null : tier)}
-                  className="h-8 w-8 rounded-md border border-dashed border-white/[0.1] flex items-center justify-center text-muted-foreground/30 hover:text-muted-foreground hover:border-white/20 transition-colors shrink-0"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                </button>
-              </div>
+                  <button onClick={() => removeFromPool(item.entityId)} className="p-0.5 text-muted-foreground/40 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              ))}
             </div>
-          );
-        })}
+          </div>
+        )}
       </div>
 
-      {addToTier && (
+      {/* Search panel */}
+      {showSearch && (
         <div className="rounded-xl bg-white/[0.02] border border-white/[0.06] p-4 mb-6">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-sm font-medium">
-              Add to <span className={`font-bold ${TIER_COLORS[addToTier].split(" ").pop()}`}>{addToTier}</span> tier
-            </span>
-            <button onClick={() => { setAddToTier(null); setSearchQuery(""); setSearchResults([]); }} className="text-muted-foreground hover:text-foreground">
+            <span className="text-sm font-medium">Search {entityType}s to add</span>
+            <button onClick={() => { setShowSearch(false); setSearchQuery(""); setSearchResults([]); }} className="text-muted-foreground hover:text-foreground">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -696,7 +738,7 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
               {searchResults.map(r => (
                 <button
                   key={r.id}
-                  onClick={() => addItem(addToTier, r)}
+                  onClick={() => addToPool(r)}
                   className="flex items-center gap-3 w-full px-3 py-2.5 text-left hover:bg-white/[0.04] transition-colors"
                 >
                   {r.image ? (
@@ -708,6 +750,9 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
                     <p className="text-sm text-foreground truncate">{r.name}</p>
                     {r.artist && <p className="text-xs text-muted-foreground truncate">{r.artist}</p>}
                   </div>
+                  {pool.some(i => i.entityId === r.id) && (
+                    <span className="text-xs text-muted-foreground/40 ml-auto">Added</span>
+                  )}
                 </button>
               ))}
             </div>
@@ -721,12 +766,12 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
           Cancel
         </button>
         <button
-          onClick={save}
-          disabled={saving || !title.trim() || items.length === 0}
+          onClick={savePool}
+          disabled={saving || !title.trim() || pool.length === 0}
           className="flex items-center gap-2 px-5 py-2 text-sm font-medium bg-accent text-white rounded-lg hover:bg-accent/90 disabled:opacity-50 transition-colors active:scale-95"
         >
           <Save className="h-4 w-4" />
-          {saving ? "Saving..." : tierListId ? "Update" : "Create"}
+          {saving ? "Saving..." : tierListId ? "Update Pool" : "Create Tier List"}
         </button>
       </div>
     </div>

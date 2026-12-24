@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     include: {
       user: { select: { id: true, name: true, image: true } },
-      _count: { select: { items: true } },
+      _count: { select: { items: true, plays: true, threads: true } },
       items: { take: 4, orderBy: { position: "asc" }, select: { entityImage: true } },
     },
   });
@@ -43,6 +43,7 @@ export async function GET(req: NextRequest) {
       createdAt: tl.createdAt,
       user: tl.user,
       itemCount: tl._count.items,
+      playCount: tl._count.plays,
       previewImages: tl.items.map((i) => i.entityImage).filter(Boolean),
     })),
     nextCursor: hasMore ? results[results.length - 1].id : null,
@@ -66,11 +67,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Items are required" }, { status: 400 });
   }
 
-  const VALID_TIERS = ["S", "A", "B", "C", "D", "F"];
   for (const item of items) {
-    if (!item.tier || !VALID_TIERS.includes(item.tier)) {
-      return NextResponse.json({ error: `Invalid tier: ${item.tier}` }, { status: 400 });
-    }
     if (!item.entityId || !item.entityName) {
       return NextResponse.json({ error: "Each item needs entityId and entityName" }, { status: 400 });
     }
@@ -83,13 +80,13 @@ export async function POST(req: NextRequest) {
       description: description || null,
       entityType,
       items: {
-        create: items.map((item: { tier: string; entityId: string; entityName: string; entityImage?: string; entityArtist?: string; position?: number }, i: number) => ({
-          tier: item.tier,
+        create: items.map((item: { entityId: string; entityName: string; entityImage?: string; entityArtist?: string }, i: number) => ({
+          tier: "pool",
           entityId: item.entityId,
           entityName: item.entityName,
           entityImage: item.entityImage || null,
           entityArtist: item.entityArtist || null,
-          position: item.position ?? i,
+          position: i,
         })),
       },
     },

@@ -505,14 +505,14 @@ model TierListItem {
   id         String   @id @default(cuid())
   tierListId String
   tierList   TierList @relation(fields: [tierListId], references: [id], onDelete: Cascade)
-  tier       String   // "S", "A", "B", "C", "D", "F"
+  tier       String   @default("pool") // "pool" = unranked item in the pool
   entityId   String
   entityName String
   entityImage String?
   entityArtist String?
   position   Int      @default(0)
 
-  @@index([tierListId, tier])
+  @@index([tierListId])
 }
 
 model TierListPlay {

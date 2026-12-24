@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Plus, Swords, Search, X, MessageSquare, LayoutGrid, Trophy, ChevronDown } from "lucide-react";
+import { Plus, Swords, Search, X, MessageSquare, LayoutGrid, Trophy, ChevronDown, Users } from "lucide-react";
 import { toast } from "sonner";
 import TierListEditor from "./tier-list-editor";
 import BracketEditor from "./bracket-editor";
@@ -20,6 +20,7 @@ type Comparison = {
   // tier-list specific
   previewImages?: string[];
   itemCount?: number;
+  playCount?: number;
   threadCount?: number;
   // bracket specific
   size?: number;
@@ -60,6 +61,7 @@ export default function ArenaTab() {
           createdAt: tl.createdAt,
           previewImages: tl.previewImages,
           itemCount: tl._count?.items ?? 0,
+          playCount: tl.playCount ?? 0,
           threadCount: tl._count?.threads ?? 0,
         })),
         ...brData.brackets.map((br: any) => ({
@@ -238,6 +240,11 @@ export default function ArenaTab() {
                 </div>
                 <span className="text-xs text-muted-foreground/40 capitalize">{c.entityType}s</span>
                 {c.format === "tier-list" && <span className="text-xs text-muted-foreground/40">{c.itemCount ?? 0} items</span>}
+                {c.format === "tier-list" && (c.playCount ?? 0) > 0 && (
+                  <span className="text-xs text-muted-foreground/40 flex items-center gap-0.5">
+                    <Users className="h-3 w-3" /> {c.playCount}
+                  </span>
+                )}
                 <button
                   onClick={e => {
                     e.stopPropagation();

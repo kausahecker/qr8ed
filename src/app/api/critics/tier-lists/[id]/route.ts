@@ -16,7 +16,8 @@ export async function GET(
     where: { id },
     include: {
       user: { select: { id: true, name: true, image: true } },
-      items: { orderBy: [{ tier: "asc" }, { position: "asc" }] },
+      items: { orderBy: { position: "asc" } },
+      _count: { select: { plays: true } },
     },
   });
 
@@ -24,14 +25,36 @@ export async function GET(
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const grouped: Record<string, typeof tierList.items> = {};
-  for (const tier of VALID_TIERS) grouped[tier] = [];
-  for (const item of tierList.items) {
-    if (!grouped[item.tier]) grouped[item.tier] = [];
-    grouped[item.tier].push(item);
+  const pool = tierList.items;
+
+  const myPlay = await prisma.tierListPlay.findUnique({
+    where: { tierListId_userId: { tierListId: id, userId: user.id } },
+    include: { items: { orderBy: { position: "asc" } } },
+  });
+
+  let myTiers: Record<string, Array<{ entityId: string; entityName: string; entityImage: string | null; entityArtist: string | null; tier: string; position: number }>> | null = null;
+  if (myPlay) {
+    myTiers = {};
+    for (const tier of VALID_TIERS) myTiers[tier] = [];
+    for (const item of myPlay.items) {
+      if (!myTiers[item.tier]) myTiers[item.tier] = [];
+      myTiers[item.tier].push({
+        entityId: item.entityId,
+        entityName: item.entityName,
+        entityImage: item.entityImage,
+        entityArtist: item.entityArtist,
+        tier: item.tier,
+        position: item.position,
+      });
+    }
   }
 
-  return NextResponse.json({ ...tierList, tiers: grouped });
+  return NextResponse.json({
+    ...tierList,
+    pool,
+    playCount: tierList._count.plays,
+    myPlay: myPlay ? { id: myPlay.id, tiers: myTiers } : null,
+  });
 }
 
 export async function PUT(
@@ -62,14 +85,14 @@ export async function PUT(
       await tx.tierListItem.deleteMany({ where: { tierListId: id } });
       if (items.length > 0) {
         await tx.tierListItem.createMany({
-          data: items.map((item: { tier: string; entityId: string; entityName: string; entityImage?: string; entityArtist?: string; position?: number }, i: number) => ({
+          data: items.map((item: { entityId: string; entityName: string; entityImage?: string; entityArtist?: string }, i: number) => ({
             tierListId: id,
-            tier: item.tier,
+            tier: "pool",
             entityId: item.entityId,
             entityName: item.entityName,
             entityImage: item.entityImage || null,
             entityArtist: item.entityArtist || null,
-            position: item.position ?? i,
+            position: i,
           })),
         });
       }
