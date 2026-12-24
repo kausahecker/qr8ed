@@ -159,6 +159,7 @@ function MixerNode({ data }: NodeProps) {
   const deleteDevice = data.deleteDevice as (id: string) => void;
   const changeType = data.changeType as (id: string, type: string) => void;
   const isWindows = data.isWindows as boolean;
+  const isAndroid = data.isAndroid as boolean;
 
   return (
     <div className="rounded-2xl ring-1 ring-border bg-[#0a0a0a] overflow-hidden min-w-[220px]">
@@ -330,7 +331,7 @@ function DevicesSignalChain({
       { id: "source-phone", type: "source", position: { x: 0, y: mixerY + 130 }, data: { label: phoneName, isPhone: true } },
       {
         id: "mixer", type: "mixer", position: { x: 250, y: mixerY },
-        data: { devices: audioDevices, expandedSlot, setExpandedSlot, toggleDevice, deleteDevice, changeType, isWindows },
+        data: { devices: audioDevices, expandedSlot, setExpandedSlot, toggleDevice, deleteDevice, changeType, isWindows, isAndroid },
       },
     ];
     audioDevices.forEach((d, i) => {
@@ -340,7 +341,7 @@ function DevicesSignalChain({
       });
     });
     return result;
-  }, [computerName, phoneName, audioDevices, expandedSlot, toggleDevice, deleteDevice, changeType, isWindows]);
+  }, [computerName, phoneName, audioDevices, expandedSlot, toggleDevice, deleteDevice, changeType, isWindows, isAndroid]);
 
   const initialEdges = useMemo((): Edge[] => {
     const result: Edge[] = [

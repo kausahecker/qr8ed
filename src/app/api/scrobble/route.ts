@@ -52,9 +52,9 @@ export async function POST(request: NextRequest) {
   const scrobble = await prisma.scrobble.create({
     data: {
       userId: user.id,
-      track: normalizeArtistName(body.track),
+      track: body.track,
       artist: normalizeArtistName(body.artist),
-      album: body.album ?? null,
+      release: body.release ?? null,
       image,
       timestamp,
       source: body.source ?? "scrobbler",
