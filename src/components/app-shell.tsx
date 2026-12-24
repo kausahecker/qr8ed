@@ -29,14 +29,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   const isPlaylistPage = pathname.startsWith("/playlist/");
   const activeTab =
-    pathname === "/" ? "home"
-    : pathname === "/discover" ? "discover"
+    pathname === "/" ? "listen"
+    : pathname === "/explore" || pathname === "/discover" || pathname === "/library" || isPlaylistPage ? "explore"
+    : pathname === "/community" || pathname === "/friends" || pathname === "/critics" ? "community"
     : pathname === "/connections" ? "connections"
-    : pathname === "/friends" ? "friends"
-    : pathname === "/history" ? "history"
     : pathname === "/download" ? "download"
-    : pathname === "/critics" ? "critics"
-    : pathname === "/library" || isPlaylistPage ? "library"
+    : pathname === "/history" ? "listen"
     : "";
 
   return (

@@ -380,7 +380,7 @@ export default function PlaylistContent() {
         return;
       }
       setDeleting(false);
-      if (isDbPlaylist) router.push("/library");
+      if (isDbPlaylist) router.push("/explore");
     } catch {
       setInLibrary(true);
       setDeleting(false);
@@ -584,7 +584,7 @@ export default function PlaylistContent() {
         <Disc className="h-12 w-12 text-muted" />
         <p className="text-sm text-muted-foreground">{error}</p>
         <div className="flex gap-3">
-          <Link href="/library" className="rounded-full px-5 py-2 text-sm text-muted-foreground ring-1 ring-border transition-colors hover:bg-surface-hover hover:text-foreground active:bg-surface-hover active:text-foreground press">Go back</Link>
+          <Link href="/explore" className="rounded-full px-5 py-2 text-sm text-muted-foreground ring-1 ring-border transition-colors hover:bg-surface-hover hover:text-foreground active:bg-surface-hover active:text-foreground press">Go back</Link>
           <button onClick={() => { setError(null); isDbPlaylist ? loadCustomPlaylist() : loadMore.current(); }} className="rounded-full bg-accent px-5 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 active:opacity-90 press">Retry</button>
         </div>
       </div>
@@ -599,7 +599,7 @@ export default function PlaylistContent() {
           <button onClick={() => setSidebarOpen(!sidebarOpen)} className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-white/[0.04] hover:text-foreground active:bg-white/[0.04] active:text-foreground sm:hidden">
             <Menu className="h-5 w-5" />
           </button>
-          <Link href="/library" className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-white/[0.04] hover:text-foreground active:bg-white/[0.04] active:text-foreground">
+          <Link href="/explore" className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-white/[0.04] hover:text-foreground active:bg-white/[0.04] active:text-foreground">
             <ChevronLeft className="h-5 w-5" />
           </Link>
           <h1 className="text-lg font-bold tracking-tight sm:text-xl truncate">{playlist?.name ? decodeHtml(playlist.name) : "Playlist"}</h1>

@@ -246,7 +246,7 @@ function ReleaseContent() {
       <div className="flex flex-col items-center justify-center py-20 text-muted">
         <Disc className="h-16 w-16 mb-4 opacity-30" />
         <p className="text-lg font-medium text-foreground">Release not found</p>
-        <Link href="/discover" className="mt-2 text-sm text-accent hover:underline">Search for music</Link>
+        <Link href="/explore" className="mt-2 text-sm text-accent hover:underline">Search for music</Link>
       </div>
     </AppShell>
   );

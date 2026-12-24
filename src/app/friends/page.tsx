@@ -191,7 +191,7 @@ const EMOJI_CATEGORIES: { label: string; emojis: string[] }[] = [
   { label: "Objects", emojis: ["🎉","🎊","💎","🏆","🎯","🚀","💡","📱","💻","🎮","📸","🍕","🍺","☕","🌈","🌟","🎁","💫"] },
 ];
 
-export default function FriendsPage() {
+export function FriendsContent() {
   const [friends, setFriends] = useState<UserInfo[]>([]);
   const [pending, setPending] = useState<PendingRequest[]>([]);
   const [outgoing, setOutgoing] = useState<UserInfo[]>([]);
@@ -560,7 +560,6 @@ export default function FriendsPage() {
   const showSearch = searchQuery.trim().length >= 2;
 
   return (
-    <AppShell>
       <div className="flex h-full">
         {/* Left panel — friend list */}
         <div className={`w-full sm:w-80 shrink-0 border-r border-border/60 flex flex-col ${activeConv ? "hidden sm:flex" : "flex"}`}>
@@ -1308,6 +1307,13 @@ export default function FriendsPage() {
           </div>
         </div>
       )}
+  );
+}
+
+export default function FriendsPage() {
+  return (
+    <AppShell>
+      <FriendsContent />
     </AppShell>
   );
 }

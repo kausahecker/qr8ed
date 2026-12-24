@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
-import { Music, Headphones, Speaker, Car, Smartphone, Radio, Monitor, Play, Pause } from "lucide-react";
+import { Music, Headphones, Speaker, Car, Smartphone, Radio, Monitor, Play, Pause, ChevronDown, Loader2, Clock } from "lucide-react";
+import Link from "next/link";
 import { toast } from "sonner";
 import AppShell from "@/components/app-shell";
 import EntityLink from "@/components/entity-link";
@@ -176,6 +177,12 @@ export default function Home() {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [pinnedId, setPinnedId] = useState<string | null>(null);
   const [audioDevice, setAudioDevice] = useState<string | null>(null);
+  const [fullHistory, setFullHistory] = useState<ActivityEntry[]>([]);
+  const [historyPage, setHistoryPage] = useState(1);
+  const [historyTotalPages, setHistoryTotalPages] = useState(1);
+  const [historyTotal, setHistoryTotal] = useState(0);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyLoadingMore, setHistoryLoadingMore] = useState(false);
   const androidActiveRef = useRef<ActivityEntry | null>(null);
   const sseState = useMediaSSE();
   const yt = useYouTubePlayer();
@@ -222,6 +229,52 @@ export default function Home() {
     window.addEventListener("qr8ed:scrobbled", onScrobbled);
     return () => { clearInterval(interval); window.removeEventListener("qr8ed:scrobbled", onScrobbled); };
   }, [updateHistoryFromServer]);
+
+  const fetchFullHistory = useCallback(async (p: number, append: boolean) => {
+    if (append) setHistoryLoadingMore(true); else setHistoryLoading(true);
+    try {
+      const res = await fetch(`/api/scrobble/history?page=${p}&limit=50`);
+      const data = await res.json();
+      if (append) {
+        setFullHistory((prev) => [...prev, ...(data.items ?? [])]);
+      } else {
+        setFullHistory(data.items ?? []);
+      }
+      setHistoryPage(data.page ?? p);
+      setHistoryTotalPages(data.totalPages ?? 1);
+      setHistoryTotal(data.total ?? 0);
+    } catch {}
+    setHistoryLoading(false);
+    setHistoryLoadingMore(false);
+  }, []);
+
+  useEffect(() => {
+    fetchFullHistory(1, false);
+  }, [fetchFullHistory]);
+
+  function dateLabel(ts: string): string {
+    const d = new Date(ts);
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const yesterday = new Date(today.getTime() - 86400000);
+    const tsDay = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    if (tsDay.getTime() === today.getTime()) return "Today";
+    if (tsDay.getTime() === yesterday.getTime()) return "Yesterday";
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  }
+
+  function toSlug(track: string, artist: string) {
+    const raw = `${artist}-${track}`.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+    return raw || "track";
+  }
+
+  const historyGrouped = new Map<string, ActivityEntry[]>();
+  for (const item of fullHistory) {
+    const label = dateLabel(item.timestamp);
+    const arr = historyGrouped.get(label);
+    if (arr) arr.push(item);
+    else historyGrouped.set(label, [item]);
+  }
 
   // Android: listen for external media events directly for instant updates
   useEffect(() => {
@@ -654,6 +707,76 @@ export default function Home() {
                     No lyrics available
                   </p>
                 )}
+
+                {/* Listening History Feed */}
+                <div className="mt-10 border-t border-white/[0.06] pt-6">
+                  <div className="flex items-center gap-2.5 mb-4">
+                    <Clock className="h-4 w-4 text-accent" />
+                    <h2 className="text-sm font-bold tracking-tight">Listening History</h2>
+                    {historyTotal > 0 && (
+                      <span className="text-[10px] text-muted-foreground">{historyTotal.toLocaleString()} listens</span>
+                    )}
+                  </div>
+
+                  {historyLoading ? (
+                    <div className="flex items-center justify-center py-8">
+                      <Loader2 className="h-5 w-5 animate-spin text-accent" />
+                    </div>
+                  ) : fullHistory.length === 0 ? (
+                    <p className="text-xs text-muted-foreground/40">No listening history yet</p>
+                  ) : (
+                    <>
+                      {Array.from(historyGrouped.entries()).map(([label, groupItems]) => (
+                        <div key={label} className="mb-4">
+                          <div className="sticky top-0 z-10 bg-background/80 backdrop-blur-sm py-1 mb-1">
+                            <h3 className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">{label}</h3>
+                          </div>
+                          <div className="space-y-0.5">
+                            {groupItems.map((item) => (
+                              <Link
+                                key={item.id}
+                                href={`/track/${toSlug(item.track, item.artist)}?track=${encodeURIComponent(item.track)}&artist=${encodeURIComponent(item.artist)}${item.release ? `&release=${encodeURIComponent(item.release)}` : ""}`}
+                                className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-surface-hover active:bg-surface-hover transition-colors group press"
+                              >
+                                {item.image ? (
+                                  <img src={item.image} alt="" className="h-9 w-9 rounded-md object-cover ring-1 ring-border/30 shrink-0" />
+                                ) : (
+                                  <div className="flex h-9 w-9 items-center justify-center rounded-md bg-surface-hover ring-1 ring-border/30 shrink-0">
+                                    <Music className="h-3.5 w-3.5 text-muted" />
+                                  </div>
+                                )}
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-[13px] font-medium truncate group-hover:text-accent group-active:text-accent transition-colors">{item.track}</p>
+                                  <p className="text-[11px] text-muted-foreground truncate">{titleCase(item.artist)}</p>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <span className="text-[9px] text-muted-foreground/50 font-mono">{timeAgo(item.timestamp)}</span>
+                                </div>
+                              </Link>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+
+                      {historyPage < historyTotalPages && (
+                        <div className="flex justify-center py-4">
+                          <button
+                            onClick={() => fetchFullHistory(historyPage + 1, true)}
+                            disabled={historyLoadingMore}
+                            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-surface-hover hover:bg-white/[0.08] active:bg-white/[0.08] text-sm font-medium text-muted-foreground hover:text-foreground active:text-foreground transition-colors disabled:opacity-50 press"
+                          >
+                            {historyLoadingMore ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <ChevronDown className="h-4 w-4" />
+                            )}
+                            Load more
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
               </div>
 
               {/* Right column: YouTube video (sticky) */}

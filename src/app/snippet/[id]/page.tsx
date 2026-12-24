@@ -163,7 +163,7 @@ function SnippetContent() {
         </div>
         <p className="text-lg font-medium text-foreground">Snippet not found</p>
         <p className="mt-1 text-sm">This snippet doesn&apos;t exist or has been removed</p>
-        <Link href="/discover" className="mt-4 text-sm text-accent hover:underline">Search the catalogue</Link>
+        <Link href="/explore" className="mt-4 text-sm text-accent hover:underline">Search the catalogue</Link>
       </div>
     </AppShell>
   );

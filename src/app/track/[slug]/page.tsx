@@ -385,7 +385,7 @@ function TrackContent() {
         </div>
         <p className="text-lg font-medium text-foreground">Track not found</p>
         <p className="mt-1 text-sm">This record isn&apos;t in our collection</p>
-        <Link href="/discover" className="mt-4 text-sm text-accent hover:underline">Search the catalogue</Link>
+        <Link href="/explore" className="mt-4 text-sm text-accent hover:underline">Search the catalogue</Link>
       </div>
     </AppShell>
   );

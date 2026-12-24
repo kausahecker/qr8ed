@@ -518,8 +518,8 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
 
       const player = new window.YT.Player(div, {
         videoId,
-        height: "1",
-        width: "1",
+        height: "200",
+        width: "200",
         playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1, cc_load_policy: 0, cc_lang_pref: "none", iv_load_policy: 3, disablekb: 1 },
         events: {
           onError: (e: { data: number }) => {
@@ -547,6 +547,8 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
           },
           onStateChange: (e: YT.OnStateChangeEvent) => {
             const s = e.data;
+            const stateNames: Record<number, string> = { [-1]: "UNSTARTED", 0: "ENDED", 1: "PLAYING", 2: "PAUSED", 3: "BUFFERING", 5: "CUED" };
+            console.log("[qr8ed-seek] onStateChange:", stateNames[s] ?? s, "pos:", player.getCurrentTime?.(), "dur:", player.getDuration?.());
             if (s === 1) { // PLAYING
               retryCountRef.current = 0;
               const dur = player.getDuration?.() ?? 0;
@@ -682,10 +684,15 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
     const p = playerRef.current;
     if (!p) return;
     const dur = p.getDuration?.() ?? 0;
-    if (dur <= 0 || seconds < 0 || seconds > dur) return;
-    seekCooldownUntil.current = Date.now() + 2000;
+    console.log("[qr8ed-seek] seek called:", { seconds, dur, hasPlayer: !!p, playerState: p.getPlayerState?.() });
+    if (dur <= 0 || seconds < 0 || seconds > dur) {
+      console.log("[qr8ed-seek] seek REJECTED — invalid range");
+      return;
+    }
+    seekCooldownUntil.current = Date.now() + 3000;
     p.seekTo(seconds, true);
     setState((prev) => ({ ...prev, position: seconds }));
+    console.log("[qr8ed-seek] seekTo dispatched, cooldown set");
     persistToServer();
   }, []);
 

@@ -306,7 +306,9 @@ export default function NowPlayingSidebar() {
   }, [fetchActivity]);
 
   const commitSeek = useCallback((pct: number) => {
+    console.log("[qr8ed-seek] commitSeek:", { pct, ytActive: !!ytActive, ytDuration: yt.duration, duration });
     if (ytActive && yt.duration > 0) {
+      console.log("[qr8ed-seek] calling yt.seek with:", pct * yt.duration);
       yt.seek(pct * yt.duration);
     } else {
       const newPos = pct * duration;

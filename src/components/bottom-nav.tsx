@@ -2,14 +2,12 @@
 
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { Home, Library, Compass, Users, Flame } from "lucide-react";
+import { Headphones, Compass, Users } from "lucide-react";
 
 const tabs = [
-  { href: "/", key: "home", icon: Home, label: "Home" },
-  { href: "/library", key: "library", icon: Library, label: "Library" },
-  { href: "/discover", key: "discover", icon: Compass, label: "Discover" },
-  { href: "/critics", key: "critics", icon: Flame, label: "Critics" },
-  { href: "/friends", key: "friends", icon: Users, label: "Friends" },
+  { href: "/", key: "listen", icon: Headphones, label: "Listen" },
+  { href: "/explore", key: "explore", icon: Compass, label: "Explore" },
+  { href: "/community", key: "community", icon: Users, label: "Community" },
 ] as const;
 
 export default function BottomNav() {
@@ -17,11 +15,9 @@ export default function BottomNav() {
 
   const isPlaylistPage = pathname.startsWith("/playlist/");
   const activeKey =
-    pathname === "/" ? "home"
-    : pathname === "/library" || isPlaylistPage ? "library"
-    : pathname === "/discover" ? "discover"
-    : pathname === "/critics" ? "critics"
-    : pathname === "/friends" ? "friends"
+    pathname === "/" ? "listen"
+    : pathname === "/explore" || pathname === "/library" || isPlaylistPage ? "explore"
+    : pathname === "/community" || pathname === "/friends" || pathname === "/critics" ? "community"
     : "";
 
   return (

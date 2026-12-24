@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { useState, useEffect } from "react";
-import { Home, Library, Compass, Users, Link2, Download, ExternalLink, Clock, Flame } from "lucide-react";
+import { Headphones, Compass, Users, Settings, Download, ExternalLink } from "lucide-react";
 
 type SidebarProps = {
   sidebarOpen: boolean;
@@ -24,16 +24,22 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab }: Side
   }, []);
   const isPlaylistPage = pathname.startsWith("/playlist/");
 
-  const currentTab = activeTab ?? (pathname === "/discover" ? "discover" : pathname === "/connections" ? "connections" : pathname === "/friends" ? "friends" : pathname === "/history" ? "history" : pathname === "/download" ? "download" : pathname === "/critics" ? "critics" : pathname === "/library" || isPlaylistPage ? "library" : pathname === "/" ? "home" : "");
+  const currentTab = activeTab ?? (
+    pathname === "/explore" || pathname === "/discover" || pathname === "/library" || isPlaylistPage ? "explore"
+    : pathname === "/community" || pathname === "/friends" || pathname === "/critics" ? "community"
+    : pathname === "/connections" ? "connections"
+    : pathname === "/download" ? "download"
+    : pathname === "/" ? "listen"
+    : ""
+  );
 
-  const navItem = (href: string, tab: string, icon: React.ReactNode, label: string, sub?: boolean) => {
+  const navItem = (href: string, tab: string, icon: React.ReactNode, label: string) => {
     const active = currentTab === tab;
     return (
       <Link
         href={href}
         className={`
           relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium transition-all duration-150
-          ${sub ? "py-2 text-[13px]" : ""}
           ${active
             ? "bg-accent/[0.12] text-foreground before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:h-5 before:w-[3px] before:rounded-r before:bg-accent"
             : "text-muted-foreground hover:bg-white/[0.04] hover:text-foreground active:bg-white/[0.04] active:text-foreground"
@@ -70,13 +76,13 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, activeTab }: Side
         </div>
 
         <nav className="flex flex-col gap-0.5 px-3 pt-2 flex-1">
-          {navItem("/", "home", <Home className="h-4 w-4 shrink-0" />, "Home")}
-          {navItem("/library", "library", <Library className="h-4 w-4 shrink-0" />, "Library")}
-          {navItem("/discover", "discover", <Compass className="h-4 w-4 shrink-0" />, "Discover")}
-          {navItem("/friends", "friends", <Users className="h-4 w-4 shrink-0" />, "Friends")}
-          {navItem("/history", "history", <Clock className="h-4 w-4 shrink-0" />, "History")}
-          {navItem("/critics", "critics", <Flame className="h-4 w-4 shrink-0" />, "Critics")}
-          {navItem("/connections", "connections", <Link2 className="h-4 w-4 shrink-0" />, "Connections")}
+          {navItem("/", "listen", <Headphones className="h-4 w-4 shrink-0" />, "Listen")}
+          {navItem("/explore", "explore", <Compass className="h-4 w-4 shrink-0" />, "Explore")}
+          {navItem("/community", "community", <Users className="h-4 w-4 shrink-0" />, "Community")}
+
+          <div className="my-3 h-px bg-white/[0.04]" />
+
+          {navItem("/connections", "connections", <Settings className="h-4 w-4 shrink-0" />, "Settings")}
 
           {isWindows ? (
             <button
