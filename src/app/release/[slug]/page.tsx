@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Disc, Music, Play, Pause, ArrowLeft, ListMusic } from "lucide-react";
 import { toast } from "sonner";
 import SaveButton from "@/components/save-button";
+import RatingButton from "@/components/rating-button";
 import ReportButton from "@/components/report-button";
 import AppShell from "@/components/app-shell";
 import ExternalLinksBar, { buildExternalLinks } from "@/components/external-links";
@@ -347,6 +348,7 @@ function ReleaseContent() {
                   image={release.image ?? undefined}
                   slug={release.slug}
                 />
+                <RatingButton entityType="release" entityId={release.id} />
               </div>
               <ExternalLinksBar links={externalLinks} className="mt-3" />
               <div className="mt-4">

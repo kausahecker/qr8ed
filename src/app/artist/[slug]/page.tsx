@@ -8,6 +8,7 @@ import ExternalLinksBar, { buildExternalLinks } from "@/components/external-link
 import { useImageColors } from "@/lib/use-image-color";
 import { Disc, ArrowLeft } from "lucide-react";
 import SaveButton from "@/components/save-button";
+import RatingButton from "@/components/rating-button";
 import ReportButton from "@/components/report-button";
 
 type ArtistData = {
@@ -155,6 +156,7 @@ function ArtistContent() {
                   image={artist.image ?? undefined}
                   slug={artist.slug}
                 />
+                <RatingButton entityType="artist" entityId={artist.id} />
               </div>
               <ExternalLinksBar links={externalLinks} className="mt-3" />
               <div className="mt-4">

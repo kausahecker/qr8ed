@@ -12,6 +12,7 @@ import BottomNav from "@/components/bottom-nav";
 import { useImageColors } from "@/lib/use-image-color";
 import { useYouTubePlayer, type QueueItem } from "@/lib/youtube-player-context";
 import { pauseExternalPlayer } from "@/lib/pause-external";
+import RatingButton from "@/components/rating-button";
 
 type Collaborator = {
   userId: string;
@@ -1013,6 +1014,7 @@ export default function PlaylistContent() {
                       Collaborate{(playlist.collaborators?.length ?? 0) > 0 ? ` (${playlist.collaborators!.length})` : ""}
                     </button>
                   )}
+                  <RatingButton entityType="playlist" entityId={id} />
                 </div>
 
                 {/* Collaborators row */}

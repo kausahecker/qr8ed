@@ -10,6 +10,7 @@ import { Music, Play, Pause, ExternalLink, Disc3, GitBranch, FileText, ListPlus,
 import { toast } from "sonner";
 import SaveButton from "@/components/save-button";
 import ReportButton from "@/components/report-button";
+import RatingButton from "@/components/rating-button";
 import Waveform, { generateWaveform } from "@/components/waveform";
 
 import SyncedLyrics from "@/components/synced-lyrics";
@@ -548,14 +549,17 @@ function TrackContent() {
               {/* Save + Snippet + Add to playlist + External links */}
               <div className="mt-6 flex flex-wrap items-center gap-3">
                 {track && (
-                  <SaveButton
-                    type="track"
-                    entityId={track.id}
-                    name={track.name}
-                    artist={track.artist.name}
-                    image={track.image ?? undefined}
-                    slug={track.slug}
-                  />
+                  <>
+                    <SaveButton
+                      type="track"
+                      entityId={track.id}
+                      name={track.name}
+                      artist={track.artist.name}
+                      image={track.image ?? undefined}
+                      slug={track.slug}
+                    />
+                    <RatingButton entityType="track" entityId={track.id} />
+                  </>
                 )}
                 {youtubeVideoId && (
                   <button
