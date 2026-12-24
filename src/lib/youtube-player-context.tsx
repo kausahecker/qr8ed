@@ -422,7 +422,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
         videoId,
         height: "1",
         width: "1",
-        playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1 },
+        playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1, cc_load_policy: 0, iv_load_policy: 3 },
         events: {
           onError: (e: { data: number }) => {
             playerErrored = true;
@@ -450,6 +450,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
           onStateChange: (e: YT.OnStateChangeEvent) => {
             const s = e.data;
             if (s === 1) { // PLAYING
+              try { (player as any).unloadModule('captions'); } catch {}
               retryCountRef.current = 0;
               const dur = player.getDuration?.() ?? 0;
               const pos = player.getCurrentTime?.() ?? 0;
@@ -540,6 +541,8 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
           onReady: () => {
             if (readyTimeout) clearTimeout(readyTimeout);
             playerRef.current = player;
+            try { (player as any).unloadModule('captions'); } catch {}
+            try { (player as any).unloadModule('cc'); } catch {}
             const dur = player.getDuration?.() ?? 0;
             if (dur > 0) setState((prev) => ({ ...prev, duration: dur }));
           },
