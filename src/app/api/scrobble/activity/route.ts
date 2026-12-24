@@ -31,7 +31,7 @@ export async function GET() {
   const playing = Array.from(deduped.values()).map((s) => ({
     track: s.track,
     artist: s.artist,
-    album: s.album,
+    release: s.release,
     image: s.image,
     device: s.device,
     app: s.app,
@@ -44,7 +44,7 @@ export async function GET() {
     id: s.id,
     track: s.track,
     artist: s.artist,
-    album: s.album,
+    release: s.release,
     image: s.image,
     device: s.device,
     app: s.app,

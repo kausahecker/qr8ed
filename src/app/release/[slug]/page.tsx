@@ -13,14 +13,14 @@ import { useImageColors } from "@/lib/use-image-color";
 import { useYouTubePlayer, type QueueItem } from "@/lib/youtube-player-context";
 import { pauseExternalPlayer } from "@/lib/pause-external";
 
-type AlbumData = {
+type ReleaseData = {
   id: string;
   name: string;
   slug: string;
   image: string | null;
   releaseDate: string | null;
   totalTracks: number;
-  albumType: string;
+  releaseType: string;
   spotifyUrl: string | null;
   itunesUrl: string | null;
   deezerUrl: string | null;
@@ -32,11 +32,11 @@ type AlbumData = {
   }[];
 };
 
-export default function AlbumPage() {
-  return <Suspense><AlbumContent /></Suspense>;
+export default function ReleasePage() {
+  return <Suspense><ReleaseContent /></Suspense>;
 }
 
-function AlbumSleeve({ image, spinning, onPlay }: { image: string | null; spinning?: boolean; onPlay?: () => void }) {
+function ReleaseSleeve({ image, spinning, onPlay }: { image: string | null; spinning?: boolean; onPlay?: () => void }) {
   return (
     <div className="relative mx-auto sm:mx-0 w-56 h-56 sm:w-64 sm:h-64 mr-16 sm:mr-20">
       {/* Vinyl disc — sits behind the sleeve, pokes out right */}
@@ -70,7 +70,7 @@ function AlbumSleeve({ image, spinning, onPlay }: { image: string | null; spinni
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-background ring-1 ring-white/20" />
       </div>
 
-      {/* Album sleeve — square cover art on top */}
+      {/* Release sleeve — square cover art on top */}
       <div className="group/art relative h-56 w-56 sm:h-64 sm:w-64 rounded-lg overflow-hidden ring-1 ring-border shadow-xl z-10">
         {image ? (
           <img src={image} alt="" className="h-full w-full object-cover" />
@@ -94,47 +94,47 @@ function AlbumSleeve({ image, spinning, onPlay }: { image: string | null; spinni
   );
 }
 
-function AlbumContent() {
+function ReleaseContent() {
   const { slug } = useParams<{ slug: string }>();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const [album, setAlbum] = useState<AlbumData | null>(null);
+  const [release, setRelease] = useState<ReleaseData | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [playingTrack, setPlayingTrack] = useState<string | null>(null);
   const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
   const [progress, setProgress] = useState(0);
   const [validPreviews, setValidPreviews] = useState<Set<string>>(new Set());
-  const artColors = useImageColors(album?.image);
+  const artColors = useImageColors(release?.image);
   const yt = useYouTubePlayer();
   const [ytVideoIds, setYtVideoIds] = useState<Map<string, string>>(new Map());
 
   useEffect(() => {
-    const albumName = searchParams.get("album");
+    const releaseName = searchParams.get("release") || searchParams.get("album");
     const artistName = searchParams.get("artist");
 
-    fetch(`/api/music/album/${slug}`)
+    fetch(`/api/music/release/${slug}`)
       .then(async (r) => {
         if (r.ok) return r.json();
-        if (r.status === 404 && albumName && artistName) {
-          const resolveRes = await fetch(`/api/music/resolve?${new URLSearchParams({ album: albumName, artist: artistName, type: "album" })}`);
+        if (r.status === 404 && releaseName && artistName) {
+          const resolveRes = await fetch(`/api/music/resolve?${new URLSearchParams({ release: releaseName, artist: artistName, type: "release" })}`);
           if (resolveRes.ok) {
-            const retryRes = await fetch(`/api/music/album/${slug}`);
+            const retryRes = await fetch(`/api/music/release/${slug}`);
             if (retryRes.ok) return retryRes.json();
           }
         }
         setNotFound(true); setLoading(false); return null;
       })
       .then((d) => {
-        if (d) setAlbum(d.album);
+        if (d) setRelease(d.release);
         setLoading(false);
       })
       .catch(() => { setNotFound(true); setLoading(false); });
   }, [slug, searchParams]);
 
   useEffect(() => {
-    if (!album) return;
-    album.tracks.forEach((t) => {
+    if (!release) return;
+    release.tracks.forEach((t) => {
       fetch(`/api/music/youtube?trackId=${t.id}`)
         .then((r) => r.ok ? r.json() : null)
         .then((d) => {
@@ -142,30 +142,30 @@ function AlbumContent() {
         })
         .catch(() => {});
     });
-  }, [album]);
+  }, [release]);
 
-  const playTrackYt = (trackData: AlbumData["tracks"][0]) => {
+  const playTrackYt = (trackData: ReleaseData["tracks"][0]) => {
     const videoId = ytVideoIds.get(trackData.id);
     if (!videoId) {
       toast("Song currently unavailable");
       return;
     }
-    if (!album) return;
+    if (!release) return;
     audio?.pause();
     setPlayingTrack(null);
     pauseExternalPlayer();
     yt.play(videoId, {
       name: trackData.name,
       artistName: trackData.artist.name,
-      albumName: album.name,
-      image: trackData.image ?? album.image ?? null,
+      releaseName: release.name,
+      image: trackData.image ?? release.image ?? null,
       slug: trackData.slug,
     });
   };
 
   const playAllYt = (startIndex = 0) => {
-    if (!album) return;
-    const items = album.tracks
+    if (!release) return;
+    const items = release.tracks
       .map((t) => {
         const videoId = ytVideoIds.get(t.id);
         if (!videoId) return null;
@@ -174,8 +174,8 @@ function AlbumContent() {
           track: {
             name: t.name,
             artistName: t.artist.name,
-            albumName: album.name as string | null,
-            image: t.image ?? album.image ?? null,
+            releaseName: release.name as string | null,
+            image: t.image ?? release.image ?? null,
             slug: t.slug,
           },
         };
@@ -193,8 +193,8 @@ function AlbumContent() {
   };
 
   useEffect(() => {
-    if (!album) return;
-    const tracks = album.tracks.filter((t) => t.previewUrl);
+    if (!release) return;
+    const tracks = release.tracks.filter((t) => t.previewUrl);
     if (tracks.length === 0) return;
     const valid = new Set<string>();
     let done = 0;
@@ -206,7 +206,7 @@ function AlbumContent() {
       a.addEventListener("error", cleanup, { once: true });
       a.load();
     });
-  }, [album]);
+  }, [release]);
 
   useEffect(() => {
     return () => { audio?.pause(); };
@@ -240,22 +240,22 @@ function AlbumContent() {
     </AppShell>
   );
 
-  if (notFound || !album) return (
+  if (notFound || !release) return (
     <AppShell>
       <div className="flex flex-col items-center justify-center py-20 text-muted">
         <Disc className="h-16 w-16 mb-4 opacity-30" />
-        <p className="text-lg font-medium text-foreground">Album not found</p>
+        <p className="text-lg font-medium text-foreground">Release not found</p>
         <Link href="/discover" className="mt-2 text-sm text-accent hover:underline">Search for music</Link>
       </div>
     </AppShell>
   );
 
-  const externalLinks = buildExternalLinks(album);
+  const externalLinks = buildExternalLinks(release);
 
-  const typeLabel = album.albumType === "single" ? "SINGLE" : album.albumType === "compilation" ? "COMPILATION" : "ALBUM";
-  const trackCount = album.tracks.length || album.totalTracks;
-  const midpoint = Math.ceil(album.tracks.length / 2);
-  const showSides = album.tracks.length > 6;
+  const typeLabel = release.releaseType === "single" ? "SINGLE" : release.releaseType === "compilation" ? "COMPILATION" : "RELEASE";
+  const trackCount = release.tracks.length || release.totalTracks;
+  const midpoint = Math.ceil(release.tracks.length / 2);
+  const showSides = release.tracks.length > 6;
 
   return (
     <AppShell>
@@ -279,21 +279,21 @@ function AlbumContent() {
           </button>
           {/* Header: Vinyl + Info */}
           <div className="flex flex-col sm:flex-row gap-4 items-center sm:items-start mb-12 group/sleeve">
-            <AlbumSleeve image={album.image} spinning={!!playingTrack || (yt.active && yt.playing && album.tracks.some((t) => yt.track?.slug === t.slug))} onPlay={() => playAllYt(0)} />
+            <ReleaseSleeve image={release.image} spinning={!!playingTrack || (yt.active && yt.playing && release.tracks.some((t) => yt.track?.slug === t.slug))} onPlay={() => playAllYt(0)} />
 
             <div className="flex-1 text-center sm:text-left sm:pt-4 transition-all duration-500 ease-out sm:group-hover/sleeve:pl-12 sm:group-active/sleeve:pl-12">
-              <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-2">{album.name}</h1>
+              <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-2">{release.name}</h1>
 
               <p className="text-lg text-muted-foreground">
-                <Link href={`/artist/${album.artist.slug}`} className="hover:text-accent active:text-accent transition-colors">
-                  {album.artist.name}
+                <Link href={`/artist/${release.artist.slug}`} className="hover:text-accent active:text-accent transition-colors">
+                  {release.artist.name}
                 </Link>
               </p>
 
               {/* Catalog info */}
               <div className="mt-3 flex items-center gap-3 text-xs text-muted justify-center sm:justify-start">
-                {album.releaseDate && (
-                  <span className="font-mono">{album.releaseDate.slice(0, 4)}</span>
+                {release.releaseDate && (
+                  <span className="font-mono">{release.releaseDate.slice(0, 4)}</span>
                 )}
                 <span className="h-3 w-px bg-border" />
                 <span>{trackCount} track{trackCount !== 1 && "s"}</span>
@@ -312,7 +312,7 @@ function AlbumContent() {
                     </button>
                     <button
                       onClick={() => {
-                        const items = album.tracks
+                        const items = release.tracks
                           .map((t) => {
                             const videoId = ytVideoIds.get(t.id);
                             if (!videoId) return null;
@@ -321,8 +321,8 @@ function AlbumContent() {
                               track: {
                                 name: t.name,
                                 artistName: t.artist.name,
-                                albumName: album.name as string | null,
-                                image: (t.image ?? album.image ?? null) as string | null,
+                                releaseName: release.name as string | null,
+                                image: (t.image ?? release.image ?? null) as string | null,
                                 slug: t.slug,
                               },
                             };
@@ -340,27 +340,27 @@ function AlbumContent() {
                   </>
                 ) : null}
                 <SaveButton
-                  type="album"
-                  entityId={album.id}
-                  name={album.name}
-                  artist={album.artist.name}
-                  image={album.image ?? undefined}
-                  slug={album.slug}
+                  type="release"
+                  entityId={release.id}
+                  name={release.name}
+                  artist={release.artist.name}
+                  image={release.image ?? undefined}
+                  slug={release.slug}
                 />
               </div>
               <ExternalLinksBar links={externalLinks} className="mt-3" />
               <div className="mt-4">
                 <ReportButton
-                  entityType="album"
-                  entityId={album.id}
-                  entityName={album.name}
+                  entityType="release"
+                  entityId={release.id}
+                  entityName={release.name}
                   fields={[
                     { value: "name", label: "Name" },
                     { value: "artist", label: "Artist" },
                     { value: "image", label: "Image" },
                     { value: "releaseDate", label: "Release date" },
                     { value: "tracks", label: "Tracks" },
-                    { value: "albumType", label: "Type" },
+                    { value: "releaseType", label: "Type" },
                   ]}
                 />
               </div>
@@ -368,7 +368,7 @@ function AlbumContent() {
           </div>
 
           {/* Tracklist */}
-          {album.tracks.length > 0 && (
+          {release.tracks.length > 0 && (
             <div className="rounded-2xl bg-surface ring-1 ring-border overflow-hidden">
               <div className="flex items-center gap-2 px-5 py-3 border-b border-border">
                 <Disc className="h-4 w-4 text-muted" />
@@ -381,7 +381,7 @@ function AlbumContent() {
                 </div>
               )}
 
-              {(showSides ? album.tracks.slice(0, midpoint) : album.tracks).map((t, i) => {
+              {(showSides ? release.tracks.slice(0, midpoint) : release.tracks).map((t, i) => {
                 const vid = ytVideoIds.get(t.id);
                 const ytIsThis = yt.active && yt.track?.slug === t.slug;
                 return (
@@ -389,8 +389,8 @@ function AlbumContent() {
                     key={t.id}
                     track={t}
                     index={i + 1}
-                    albumImage={album.image}
-                    albumArtist={album.artist}
+                    releaseImage={release.image}
+                    releaseArtist={release.artist}
                     playing={playingTrack === t.id}
                     progress={playingTrack === t.id ? progress : 0}
                     hasValidPreview={validPreviews.has(t.id)}
@@ -404,7 +404,7 @@ function AlbumContent() {
                       else { playAllYt(i); }
                     }}
                     onAddToQueue={vid ? () => {
-                      yt.addToQueue({ videoId: vid, track: { name: t.name, artistName: t.artist.name, albumName: album.name, image: t.image ?? album.image ?? null, slug: t.slug } });
+                      yt.addToQueue({ videoId: vid, track: { name: t.name, artistName: t.artist.name, releaseName: release.name, image: t.image ?? release.image ?? null, slug: t.slug } });
                       toast("Added to queue");
                     } : undefined}
                   />
@@ -417,7 +417,7 @@ function AlbumContent() {
                   <div className="px-5 pt-3 pb-1">
                     <span className="text-[10px] font-bold uppercase tracking-widest text-accent/70">Side B</span>
                   </div>
-                  {album.tracks.slice(midpoint).map((t, i) => {
+                  {release.tracks.slice(midpoint).map((t, i) => {
                     const vid = ytVideoIds.get(t.id);
                     const ytIsThis = yt.active && yt.track?.slug === t.slug;
                     const globalIdx = midpoint + i;
@@ -426,8 +426,8 @@ function AlbumContent() {
                         key={t.id}
                         track={t}
                         index={globalIdx + 1}
-                        albumImage={album.image}
-                        albumArtist={album.artist}
+                        releaseImage={release.image}
+                        releaseArtist={release.artist}
                         playing={playingTrack === t.id}
                         progress={playingTrack === t.id ? progress : 0}
                         hasValidPreview={validPreviews.has(t.id)}
@@ -441,7 +441,7 @@ function AlbumContent() {
                           else { playAllYt(globalIdx); }
                         }}
                         onAddToQueue={vid ? () => {
-                          yt.addToQueue({ videoId: vid, track: { name: t.name, artistName: t.artist.name, albumName: album.name, image: t.image ?? album.image ?? null, slug: t.slug } });
+                          yt.addToQueue({ videoId: vid, track: { name: t.name, artistName: t.artist.name, releaseName: release.name, image: t.image ?? release.image ?? null, slug: t.slug } });
                           toast("Added to queue");
                         } : undefined}
                       />
@@ -452,8 +452,8 @@ function AlbumContent() {
 
               <div className="px-5 py-3 border-t border-border">
                 <p className="text-[10px] text-muted tracking-wide uppercase">
-                  {album.artist.name} &middot; {album.name}
-                  {album.releaseDate && <> &middot; {album.releaseDate.slice(0, 4)}</>}
+                  {release.artist.name} &middot; {release.name}
+                  {release.releaseDate && <> &middot; {release.releaseDate.slice(0, 4)}</>}
                 </p>
               </div>
             </div>
@@ -464,15 +464,15 @@ function AlbumContent() {
   );
 }
 
-function TrackRow({ track, index, albumImage, albumArtist, playing, progress, hasValidPreview, onPlay, ytVideoId, ytPlaying, ytIsThisTrack, onPlayYt, onAddToQueue }: {
+function TrackRow({ track, index, releaseImage, releaseArtist, playing, progress, hasValidPreview, onPlay, ytVideoId, ytPlaying, ytIsThisTrack, onPlayYt, onAddToQueue }: {
   track: {
     id: string; name: string; slug: string; image: string | null; durationMs: number; previewUrl: string | null;
     artist: { name: string; slug: string };
     trackArtists: { role: string; artist: { name: string; slug: string } }[];
   };
   index: number;
-  albumImage: string | null;
-  albumArtist: { name: string; slug: string };
+  releaseImage: string | null;
+  releaseArtist: { name: string; slug: string };
   playing: boolean;
   progress: number;
   hasValidPreview: boolean;
@@ -483,10 +483,10 @@ function TrackRow({ track, index, albumImage, albumArtist, playing, progress, ha
   onPlayYt?: () => void;
   onAddToQueue?: () => void;
 }) {
-  const image = albumImage;
+  const image = releaseImage;
   const featured = track.trackArtists.filter((ta) => ta.role === "featured").map((ta) => ta.artist);
   const primaryArtists = track.trackArtists.filter((ta) => ta.role === "primary").map((ta) => ta.artist);
-  const displayPrimary = primaryArtists.length > 0 ? primaryArtists : [track.artist ?? albumArtist];
+  const displayPrimary = primaryArtists.length > 0 ? primaryArtists : [track.artist ?? releaseArtist];
   const isActive = ytIsThisTrack || playing;
   const circumference = 2 * Math.PI * 16;
   const strokeOffset = circumference - progress * circumference;
@@ -495,7 +495,7 @@ function TrackRow({ track, index, albumImage, albumArtist, playing, progress, ha
     <div className="flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-white/[0.03] active:bg-white/[0.03] group press">
       <span className="w-5 text-right text-xs font-mono text-muted shrink-0">{String(index).padStart(2, "0")}</span>
 
-      {/* Album art thumbnail with play overlay */}
+      {/* Release art thumbnail with play overlay */}
       <div className="relative h-10 w-10 rounded overflow-hidden ring-1 ring-border shrink-0">
         {image ? (
           <img src={image} alt="" className="h-full w-full object-cover" />

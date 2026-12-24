@@ -9,7 +9,7 @@ type HistoryItem = {
   id: string;
   track: string;
   artist: string;
-  album: string | null;
+  release: string | null;
   image: string | null;
   device: string | null;
   app: string | null;
@@ -196,7 +196,7 @@ export default function HistoryPage() {
                   {groupItems.map((item) => (
                     <Link
                       key={item.id}
-                      href={`/track/${toSlug(item.track, item.artist)}?track=${encodeURIComponent(item.track)}&artist=${encodeURIComponent(item.artist)}${item.album ? `&album=${encodeURIComponent(item.album)}` : ""}`}
+                      href={`/track/${toSlug(item.track, item.artist)}?track=${encodeURIComponent(item.track)}&artist=${encodeURIComponent(item.artist)}${item.release ? `&release=${encodeURIComponent(item.release)}` : ""}`}
                       className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-surface-hover active:bg-surface-hover transition-colors group press"
                     >
                       {item.image ? (
@@ -210,7 +210,7 @@ export default function HistoryPage() {
                         <p className="text-sm font-medium truncate group-hover:text-accent group-active:text-accent transition-colors">{item.track}</p>
                         <p className="text-xs text-muted-foreground truncate">
                           {titleCase(item.artist)}
-                          {item.album ? ` · ${item.album}` : ""}
+                          {item.release ? ` · ${item.release}` : ""}
                         </p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">

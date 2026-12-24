@@ -62,7 +62,7 @@ export type YouTubeTrack = {
   videoId: string;
   name: string;
   artists: string;
-  album: string;
+  release: string;
   image?: string;
   duration_ms: number;
   url: string;
@@ -121,7 +121,7 @@ export async function getYouTubePlaylistTracks(token: string, playlistId: string
         videoId,
         name: title,
         artists: artist,
-        album: "",
+        release: "",
         image: snippet.thumbnails?.high?.url ?? snippet.thumbnails?.medium?.url ?? snippet.thumbnails?.default?.url,
         duration_ms: 0,
         url: `https://music.youtube.com/watch?v=${videoId}`,

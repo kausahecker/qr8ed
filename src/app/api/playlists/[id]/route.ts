@@ -8,7 +8,7 @@ type SpotifyTrack = {
   id: string;
   name: string;
   artists: string;
-  album: string;
+  release: string;
   image?: string;
   duration_ms: number;
   url?: string;
@@ -26,7 +26,7 @@ function extractSpotifyTracks(items: Array<Record<string, unknown>>): SpotifyTra
         id: t.id as string,
         name: t.name as string,
         artists: artists?.map((a) => a.name).join(", ") ?? "",
-        album: album?.name ?? "",
+        release: album?.name ?? "",
         image: album?.images?.[album.images.length > 1 ? 1 : 0]?.url,
         duration_ms: (t.duration_ms as number) ?? 0,
         url: urls?.spotify,
@@ -131,7 +131,7 @@ async function syncSpotifyPlaylist(
             playlistId: playlistDbId,
             trackName: t.name,
             artist: t.artists,
-            album: t.album,
+            release: t.release,
             image: artResults[i] ?? null,
             duration: t.duration_ms,
             spotifyId: t.id,
@@ -211,7 +211,7 @@ async function syncYouTubePlaylist(
             playlistId: playlistDbId,
             trackName: t.name,
             artist: t.artists,
-            album: t.album,
+            release: t.release,
             image: t.image ?? null,
             duration: t.duration_ms,
             youtubeId: t.videoId,
@@ -287,7 +287,7 @@ export async function GET(
     id: t.id,
     name: t.trackName,
     artists: t.artist,
-    album: t.album ?? "",
+    release: t.release ?? "",
     image: t.image,
     duration_ms: t.duration,
     url: t.url,
@@ -308,7 +308,7 @@ export async function GET(
           id: t.id,
           name: t.name,
           artists: t.artists,
-          album: t.album,
+          release: t.release,
           image: t.image ?? null,
           duration_ms: t.duration_ms,
           url: t.url ?? null,
@@ -331,7 +331,7 @@ export async function GET(
           id: t.videoId,
           name: t.name,
           artists: t.artists,
-          album: t.album,
+          release: t.release,
           image: t.image ?? null,
           duration_ms: t.duration_ms,
           url: t.url,
@@ -353,7 +353,7 @@ export async function GET(
           id: t.id,
           name: t.name,
           artists: t.artists,
-          album: "",
+          release: "",
           image: arts[i],
           duration_ms: t.duration_ms,
           url: t.url,
@@ -367,7 +367,7 @@ export async function GET(
                 playlistId: playlist.id,
                 trackName: t.name,
                 artist: t.artists,
-                album: "",
+                release: "",
                 image: arts[i],
                 duration: t.duration_ms,
                 spotifyId: t.spotifyId,

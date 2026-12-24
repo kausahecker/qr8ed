@@ -18,7 +18,7 @@ type ActivityEntry = {
   id: string;
   track: string;
   artist: string;
-  album: string | null;
+  release: string | null;
   image: string | null;
   device: string | null;
   app: string | null;
@@ -160,8 +160,8 @@ export default function HomeScreen() {
             </View>
             <Text style={styles.heroTrack} numberOfLines={1}>{currentlyPlaying.track}</Text>
             <Text style={styles.heroArtist} numberOfLines={1}>{currentlyPlaying.artist}</Text>
-            {currentlyPlaying.album && (
-              <Text style={styles.heroAlbum} numberOfLines={1}>{currentlyPlaying.album}</Text>
+            {currentlyPlaying.release && (
+              <Text style={styles.heroRelease} numberOfLines={1}>{currentlyPlaying.release}</Text>
             )}
           </View>
         </View>
@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
   nowPlayingText: { fontSize: fontSize.xs, fontWeight: "700", color: colors.spotify, textTransform: "uppercase", letterSpacing: 1 },
   heroTrack: { fontSize: fontSize.xl, fontWeight: "700", color: colors.foreground },
   heroArtist: { fontSize: fontSize.md, color: colors.mutedForeground, marginTop: 2 },
-  heroAlbum: { fontSize: fontSize.sm, color: colors.muted, marginTop: 2 },
+  heroRelease: { fontSize: fontSize.sm, color: colors.muted, marginTop: 2 },
   sectionTitle: { fontSize: fontSize.sm, fontWeight: "600", color: colors.muted, textTransform: "uppercase", letterSpacing: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.sm },
   list: { paddingBottom: 100 },
   trackRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },

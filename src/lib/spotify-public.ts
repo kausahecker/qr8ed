@@ -74,8 +74,8 @@ export async function fetchItunesArt(track: string, artist: string): Promise<str
   }
 }
 
-export async function getTracksInfo(trackIds: string[], trackNames?: { name: string; artists: string }[]): Promise<Map<string, { album: string; image?: string }>> {
-  const result = new Map<string, { album: string; image?: string }>();
+export async function getTracksInfo(trackIds: string[], trackNames?: { name: string; artists: string }[]): Promise<Map<string, { release: string; image?: string }>> {
+  const result = new Map<string, { release: string; image?: string }>();
   if (trackIds.length === 0) return result;
 
   // Use iTunes for album art
@@ -84,7 +84,7 @@ export async function getTracksInfo(trackIds: string[], trackNames?: { name: str
       trackNames.map((t) => fetchItunesArt(t.name, t.artists))
     );
     trackIds.forEach((id, i) => {
-      result.set(id, { album: "", image: arts[i] ?? undefined });
+      result.set(id, { release: "", image: arts[i] ?? undefined });
     });
   }
 
@@ -113,7 +113,7 @@ export async function getTracksInfo(trackIds: string[], trackNames?: { name: str
             if (!t) continue;
             const existing = result.get(t.id);
             result.set(t.id, {
-              album: t.album?.name ?? existing?.album ?? "",
+              release: t.album?.name ?? existing?.release ?? "",
               image: existing?.image ?? undefined,
             });
           }

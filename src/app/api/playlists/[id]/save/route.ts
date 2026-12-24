@@ -59,7 +59,7 @@ export async function POST(
         create: sourcePlaylist.items.map((t) => ({
           trackName: t.trackName,
           artist: t.artist,
-          album: t.album,
+          release: t.release,
           image: t.image,
           duration: t.duration,
           spotifyId: t.spotifyId,

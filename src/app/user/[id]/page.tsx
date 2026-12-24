@@ -18,7 +18,7 @@ type ProfileUser = {
   createdAt: string;
 };
 
-type TrackInfo = { name: string; artist: string; album: string | null; image: string | null };
+type TrackInfo = { name: string; artist: string; release: string | null; image: string | null };
 
 type Activity = {
   playing: boolean;

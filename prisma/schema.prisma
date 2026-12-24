@@ -83,7 +83,7 @@ model PlaylistTrack {
   playlist   Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
   trackName  String
   artist     String
-  album      String?
+  release    String?
   image      String?
   duration   Int      @default(0)
   spotifyId  String?
@@ -128,7 +128,7 @@ model Scrobble {
   userId    String
   track     String
   artist    String
-  album     String?
+  release   String?
   image     String?
   timestamp DateTime @default(now())
   source    String   @default("scrobbler")
@@ -159,12 +159,12 @@ model Artist {
   geniusUrl   String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
-  albums       Album[]
+  releases     Release[]
   tracks       Track[]
   trackArtists TrackArtist[]
 }
 
-model Album {
+model Release {
   id          String   @id @default(cuid())
   name        String
   slug        String   @unique
@@ -173,7 +173,7 @@ model Album {
   image       String?
   releaseDate String?
   totalTracks Int      @default(0)
-  albumType   String   @default("album")
+  releaseType String   @default("album")
   spotifyId   String?  @unique
   spotifyUrl  String?
   itunesId    String?
@@ -194,8 +194,8 @@ model Track {
   slug        String        @unique
   artistId    String
   artist      Artist        @relation(fields: [artistId], references: [id], onDelete: Cascade)
-  albumId     String?
-  album       Album?        @relation(fields: [albumId], references: [id], onDelete: SetNull)
+  releaseId   String?
+  release     Release?      @relation(fields: [releaseId], references: [id], onDelete: SetNull)
   image       String?
   durationMs  Int           @default(0)
   previewUrl  String?
@@ -220,13 +220,13 @@ model Track {
   trackArtists TrackArtist[]
 
   @@index([artistId])
-  @@index([albumId])
+  @@index([releaseId])
 }
 
 model SavedItem {
   id        String   @id @default(cuid())
   userId    String
-  type      String   // "track", "artist", "album"
+  type      String   // "track", "artist", "release"
   entityId  String
   name      String
   artist    String?
@@ -328,9 +328,9 @@ model Report {
   id          String   @id @default(cuid())
   userId      String
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  entityType  String   // "track", "artist", "album"
+  entityType  String   // "track", "artist", "release"
   entityId    String
-  field       String?  // specific field being reported, e.g. "name", "image", "lyrics", "artist", "album", "genres"
+  field       String?  // specific field being reported, e.g. "name", "image", "lyrics", "artist", "release", "genres"
   reason      String   // "wrong_data", "wrong_match", "missing_data", "duplicate", "other"
   description String?
   status      String   @default("open") // "open", "resolved", "dismissed"

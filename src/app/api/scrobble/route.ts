@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
   let image = existing?.image ?? await fetchItunesArt(body.track, body.artist);
   if (!image) {
     const deezer = await searchDeezer(body.track, body.artist);
-    if (deezer.albumCover) image = deezer.albumCover;
+    if (deezer.releaseCover) image = deezer.releaseCover;
   }
 
   const scrobble = await prisma.scrobble.create({

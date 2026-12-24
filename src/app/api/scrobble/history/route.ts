@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
       id: s.id,
       track: s.track,
       artist: s.artist,
-      album: s.album,
+      release: s.release,
       image: s.image,
       device: s.device,
       app: s.app,

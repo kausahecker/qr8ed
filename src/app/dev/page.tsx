@@ -157,7 +157,7 @@ export default function DevPage() {
             </button>
           ))}
           <div className="h-4 w-px bg-border mx-1" />
-          {["", "track", "artist", "album"].map((t) => (
+          {["", "track", "artist", "release"].map((t) => (
             <button
               key={t}
               onClick={() => { setFilterType(t); setPage(1); }}

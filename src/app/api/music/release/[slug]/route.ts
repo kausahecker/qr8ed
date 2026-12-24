@@ -1,15 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import {
-  searchSpotifyAlbum,
-  getSpotifyAlbum,
-  getDeezerAlbum,
-  searchItunesAlbum,
-  getItunesAlbumTracks,
-  searchGeniusAlbum,
-  getGeniusAlbumTracks,
+  searchSpotifyRelease,
+  getSpotifyRelease,
+  getDeezerRelease,
+  searchItunesRelease,
+  getItunesReleaseTracks,
+  searchGeniusRelease,
+  getGeniusReleaseTracks,
   makeArtistSlug,
-  makeAlbumSlug,
+  makeReleaseSlug,
   makeTrackSlug,
   searchDeezer,
   searchItunes,
@@ -21,13 +21,13 @@ const trackSelect = {
   trackArtists: { select: { role: true, artist: { select: { name: true, slug: true } } }, orderBy: { id: "asc" as const } },
 };
 
-const albumInclude = {
+const releaseInclude = {
   artist: { select: { id: true, name: true, slug: true, image: true } },
   tracks: { select: trackSelect, orderBy: { id: "asc" as const } },
 } as const;
 
-function refetchAlbum(slug: string) {
-  return prisma.album.findUnique({ where: { slug }, include: albumInclude });
+function refetchRelease(slug: string) {
+  return prisma.release.findUnique({ where: { slug }, include: releaseInclude });
 }
 
 export async function GET(
@@ -36,117 +36,117 @@ export async function GET(
 ) {
   const { slug } = await params;
 
-  let album = await refetchAlbum(slug);
+  let release = await refetchRelease(slug);
 
-  if (!album) {
-    album = await resolveAlbumFromSlug(slug);
+  if (!release) {
+    release = await resolveReleaseFromSlug(slug);
   }
 
-  if (!album) {
-    return NextResponse.json({ error: "Album not found" }, { status: 404 });
+  if (!release) {
+    return NextResponse.json({ error: "Release not found" }, { status: 404 });
   }
 
   // --- 1. Spotify lookup (primary source) ---
-  if (!album.spotifyId) {
-    const spotify = await searchSpotifyAlbum(album.name, album.artist.name);
+  if (!release.spotifyId) {
+    const spotify = await searchSpotifyRelease(release.name, release.artist.name);
     if (spotify.id) {
       const updates: Record<string, string | number> = {
         spotifyId: spotify.id,
         spotifyUrl: spotify.url!,
       };
-      if (spotify.image && !album.image) updates.image = spotify.image;
-      if (spotify.releaseDate && !album.releaseDate) updates.releaseDate = spotify.releaseDate;
-      if (spotify.totalTracks && album.totalTracks === 0) updates.totalTracks = spotify.totalTracks;
-      if (spotify.albumType) updates.albumType = spotify.albumType;
-      await prisma.album.update({ where: { id: album.id }, data: updates }).catch(() => {});
-      Object.assign(album, updates);
+      if (spotify.image && !release.image) updates.image = spotify.image;
+      if (spotify.releaseDate && !release.releaseDate) updates.releaseDate = spotify.releaseDate;
+      if (spotify.totalTracks && release.totalTracks === 0) updates.totalTracks = spotify.totalTracks;
+      if (spotify.releaseType) updates.releaseType = spotify.releaseType;
+      await prisma.release.update({ where: { id: release.id }, data: updates }).catch(() => {});
+      Object.assign(release, updates);
     }
   }
 
   // --- 2. Backfill missing sources and images (iTunes > Genius for images) ---
-  if (!album.itunesUrl || !album.deezerUrl || !album.image) {
-    const [itunesAlbum, deezerSearch] = await Promise.all([
-      (!album.itunesUrl || !album.itunesId || !album.image) ? searchItunesAlbum(album.name, album.artist.name) : Promise.resolve({ artworkUrl: null, collectionViewUrl: null, collectionId: null, artistId: null, artistViewUrl: null, releaseDate: null, trackCount: null, collectionType: null }),
-      !album.deezerUrl ? searchDeezer(album.name, album.artist.name) : Promise.resolve({ id: null, previewUrl: null, artistId: null, albumId: null, albumCover: null, link: null, artistLink: null, albumLink: null }),
+  if (!release.itunesUrl || !release.deezerUrl || !release.image) {
+    const [itunesRelease, deezerSearch] = await Promise.all([
+      (!release.itunesUrl || !release.itunesId || !release.image) ? searchItunesRelease(release.name, release.artist.name) : Promise.resolve({ artworkUrl: null, collectionViewUrl: null, collectionId: null, artistId: null, artistViewUrl: null, releaseDate: null, trackCount: null, collectionType: null }),
+      !release.deezerUrl ? searchDeezer(release.name, release.artist.name) : Promise.resolve({ id: null, previewUrl: null, artistId: null, releaseId: null, releaseCover: null, link: null, artistLink: null, releaseLink: null }),
     ]);
-    const albumUpdates: Record<string, string | number> = {};
-    if (!album.image && itunesAlbum.artworkUrl) albumUpdates.image = itunesAlbum.artworkUrl;
-    if (!album.itunesUrl && itunesAlbum.collectionViewUrl) albumUpdates.itunesUrl = itunesAlbum.collectionViewUrl;
-    if (!album.itunesId && itunesAlbum.collectionId) albumUpdates.itunesId = String(itunesAlbum.collectionId);
-    if (!album.deezerUrl && deezerSearch.albumLink) albumUpdates.deezerUrl = deezerSearch.albumLink;
-    if (!album.deezerIdExt && deezerSearch.albumId) albumUpdates.deezerIdExt = String(deezerSearch.albumId);
-    if (Object.keys(albumUpdates).length > 0) {
-      await prisma.album.update({ where: { id: album.id }, data: albumUpdates }).catch(() => {});
-      Object.assign(album, albumUpdates);
+    const releaseUpdates: Record<string, string | number> = {};
+    if (!release.image && itunesRelease.artworkUrl) releaseUpdates.image = itunesRelease.artworkUrl;
+    if (!release.itunesUrl && itunesRelease.collectionViewUrl) releaseUpdates.itunesUrl = itunesRelease.collectionViewUrl;
+    if (!release.itunesId && itunesRelease.collectionId) releaseUpdates.itunesId = String(itunesRelease.collectionId);
+    if (!release.deezerUrl && deezerSearch.releaseLink) releaseUpdates.deezerUrl = deezerSearch.releaseLink;
+    if (!release.deezerIdExt && deezerSearch.releaseId) releaseUpdates.deezerIdExt = String(deezerSearch.releaseId);
+    if (Object.keys(releaseUpdates).length > 0) {
+      await prisma.release.update({ where: { id: release.id }, data: releaseUpdates }).catch(() => {});
+      Object.assign(release, releaseUpdates);
     }
     // Genius fallback for image
-    if (!album.image) {
-      const geniusAlbum = await searchGeniusAlbum(album.name, album.artist.name);
-      if (geniusAlbum.image) {
-        await prisma.album.update({ where: { id: album.id }, data: { image: geniusAlbum.image } }).catch(() => {});
-        Object.assign(album, { image: geniusAlbum.image });
+    if (!release.image) {
+      const geniusRelease = await searchGeniusRelease(release.name, release.artist.name);
+      if (geniusRelease.image) {
+        await prisma.release.update({ where: { id: release.id }, data: { image: geniusRelease.image } }).catch(() => {});
+        Object.assign(release, { image: geniusRelease.image });
       }
     }
   }
 
   // --- 2b. Re-verify against Spotify and populate tracks ---
-  let spotifyAlbum: Awaited<ReturnType<typeof getSpotifyAlbum>> = null;
-  const needsSpotifyVerify = album.spotifyId && (
-    album.tracks.length === 0 || !album.image || (album.totalTracks > 0 && album.tracks.length < album.totalTracks)
+  let spotifyRelease: Awaited<ReturnType<typeof getSpotifyRelease>> = null;
+  const needsSpotifyVerify = release.spotifyId && (
+    release.tracks.length === 0 || !release.image || (release.totalTracks > 0 && release.tracks.length < release.totalTracks)
   );
   if (needsSpotifyVerify) {
-    spotifyAlbum = await getSpotifyAlbum(album.spotifyId!);
-    if (spotifyAlbum) {
+    spotifyRelease = await getSpotifyRelease(release.spotifyId!);
+    if (spotifyRelease) {
       const verifyUpdates: Record<string, string | number> = {};
-      if (spotifyAlbum.totalTracks > album.totalTracks) {
-        verifyUpdates.totalTracks = spotifyAlbum.totalTracks;
+      if (spotifyRelease.totalTracks > release.totalTracks) {
+        verifyUpdates.totalTracks = spotifyRelease.totalTracks;
       }
-      if (spotifyAlbum.name && spotifyAlbum.name !== album.name) {
-        verifyUpdates.name = spotifyAlbum.name;
+      if (spotifyRelease.name && spotifyRelease.name !== release.name) {
+        verifyUpdates.name = spotifyRelease.name;
       }
-      if (!album.image && spotifyAlbum.image) {
-        verifyUpdates.image = spotifyAlbum.image;
+      if (!release.image && spotifyRelease.image) {
+        verifyUpdates.image = spotifyRelease.image;
       }
       if (Object.keys(verifyUpdates).length > 0) {
-        await prisma.album.update({ where: { id: album.id }, data: verifyUpdates }).catch(() => {});
-        Object.assign(album, verifyUpdates);
+        await prisma.release.update({ where: { id: release.id }, data: verifyUpdates }).catch(() => {});
+        Object.assign(release, verifyUpdates);
       }
     }
   }
 
   // --- 3. Populate tracks: Spotify first, then iTunes, then Deezer ---
   // Clear wrong-artist tracks (from bad cross-platform matches)
-  if (album.tracks.length > 0 && album.spotifyId) {
-    const albumArtistLower = album.artist.name.toLowerCase().trim();
-    const wrongTracks = album.tracks.filter((t) => {
+  if (release.tracks.length > 0 && release.spotifyId) {
+    const releaseArtistLower = release.artist.name.toLowerCase().trim();
+    const wrongTracks = release.tracks.filter((t) => {
       if (t.spotifyId) return false;
       const trackArtistLower = t.artist.name.toLowerCase().trim();
-      return trackArtistLower !== albumArtistLower;
+      return trackArtistLower !== releaseArtistLower;
     });
-    if (wrongTracks.length > 0 && wrongTracks.length >= album.tracks.length * 0.5) {
+    if (wrongTracks.length > 0 && wrongTracks.length >= release.tracks.length * 0.5) {
       const wrongIds = wrongTracks.map((t) => t.id);
       await prisma.trackArtist.deleteMany({ where: { trackId: { in: wrongIds } } }).catch(() => {});
       await prisma.track.deleteMany({ where: { id: { in: wrongIds } } }).catch(() => {});
-      album = (await refetchAlbum(slug))!;
+      release = (await refetchRelease(slug))!;
     }
   }
 
-  const expectedTracks = album.totalTracks || 0;
-  const needsTrackPopulation = album.tracks.length === 0
-    || (expectedTracks > 0 && album.tracks.length < expectedTracks);
+  const expectedTracks = release.totalTracks || 0;
+  const needsTrackPopulation = release.tracks.length === 0
+    || (expectedTracks > 0 && release.tracks.length < expectedTracks);
 
   if (needsTrackPopulation) {
     let populated = false;
 
     // Try Spotify (best source — we already have the full track list)
-    if (spotifyAlbum && spotifyAlbum.tracks.length > 0) {
-      for (const st of spotifyAlbum.tracks) {
+    if (spotifyRelease && spotifyRelease.tracks.length > 0) {
+      for (const st of spotifyRelease.tracks) {
         const primaryArtist = st.artists[0];
-        const primaryArtistName = primaryArtist?.name ?? album.artist.name;
+        const primaryArtistName = primaryArtist?.name ?? release.artist.name;
         const trackSlug = makeTrackSlug(st.name, primaryArtistName);
 
-        let primaryArtistId = album.artist.id;
-        if (primaryArtistName.toLowerCase() !== album.artist.name.toLowerCase()) {
+        let primaryArtistId = release.artist.id;
+        if (primaryArtistName.toLowerCase() !== release.artist.name.toLowerCase()) {
           const artistSlug = makeArtistSlug(primaryArtistName);
           let artist = await prisma.artist.findUnique({ where: { slug: artistSlug } });
           if (!artist) {
@@ -163,8 +163,8 @@ export async function GET(
 
         let trackRecord = await prisma.track.findUnique({ where: { slug: trackSlug } });
         if (trackRecord) {
-          if (!trackRecord.albumId || trackRecord.albumId !== album.id) {
-            await prisma.track.update({ where: { id: trackRecord.id }, data: { albumId: album.id } }).catch(() => {});
+          if (!trackRecord.releaseId || trackRecord.releaseId !== release.id) {
+            await prisma.track.update({ where: { id: trackRecord.id }, data: { releaseId: release.id } }).catch(() => {});
           }
         } else {
           trackRecord = await prisma.track.create({
@@ -172,8 +172,8 @@ export async function GET(
               name: st.name,
               slug: trackSlug,
               artistId: primaryArtistId,
-              albumId: album.id,
-              image: album.image,
+              releaseId: release.id,
+              image: release.image,
               durationMs: st.durationMs,
               spotifyId: st.id,
               spotifyUrl: st.url,
@@ -212,34 +212,34 @@ export async function GET(
 
     // iTunes fallback
     if (!populated) {
-      let itunesCollectionId = album.itunesId ? parseInt(album.itunesId) : null;
+      let itunesCollectionId = release.itunesId ? parseInt(release.itunesId) : null;
       if (!itunesCollectionId) {
-        const itunesAlbum = await searchItunesAlbum(album.name, album.artist.name);
-        if (itunesAlbum.collectionId) {
-          itunesCollectionId = itunesAlbum.collectionId;
-          const updates: Record<string, string | number> = { itunesId: String(itunesAlbum.collectionId) };
-          if (itunesAlbum.collectionViewUrl) updates.itunesUrl = itunesAlbum.collectionViewUrl;
-          if (!album.image && itunesAlbum.artworkUrl) updates.image = itunesAlbum.artworkUrl;
-          await prisma.album.update({ where: { id: album.id }, data: updates }).catch(() => {});
+        const itunesRelease = await searchItunesRelease(release.name, release.artist.name);
+        if (itunesRelease.collectionId) {
+          itunesCollectionId = itunesRelease.collectionId;
+          const updates: Record<string, string | number> = { itunesId: String(itunesRelease.collectionId) };
+          if (itunesRelease.collectionViewUrl) updates.itunesUrl = itunesRelease.collectionViewUrl;
+          if (!release.image && itunesRelease.artworkUrl) updates.image = itunesRelease.artworkUrl;
+          await prisma.release.update({ where: { id: release.id }, data: updates }).catch(() => {});
         }
       }
       if (itunesCollectionId) {
-        const itunesAlbum = await getItunesAlbumTracks(itunesCollectionId);
-        if (itunesAlbum.tracks.length > 0) {
-          const albumUpdate: Record<string, string | number> = {};
-          if (!album.image && itunesAlbum.albumArt) albumUpdate.image = itunesAlbum.albumArt;
-          if (!album.releaseDate && itunesAlbum.releaseDate) albumUpdate.releaseDate = itunesAlbum.releaseDate;
-          if (album.totalTracks === 0) albumUpdate.totalTracks = itunesAlbum.tracks.length;
-          if (Object.keys(albumUpdate).length > 0) {
-            await prisma.album.update({ where: { id: album.id }, data: albumUpdate }).catch(() => {});
+        const itunesRelease = await getItunesReleaseTracks(itunesCollectionId);
+        if (itunesRelease.tracks.length > 0) {
+          const releaseUpdate: Record<string, string | number> = {};
+          if (!release.image && itunesRelease.releaseArt) releaseUpdate.image = itunesRelease.releaseArt;
+          if (!release.releaseDate && itunesRelease.releaseDate) releaseUpdate.releaseDate = itunesRelease.releaseDate;
+          if (release.totalTracks === 0) releaseUpdate.totalTracks = itunesRelease.tracks.length;
+          if (Object.keys(releaseUpdate).length > 0) {
+            await prisma.release.update({ where: { id: release.id }, data: releaseUpdate }).catch(() => {});
           }
 
-          for (const it of itunesAlbum.tracks) {
-            const primaryArtistName = it.artistName || album.artist.name;
+          for (const it of itunesRelease.tracks) {
+            const primaryArtistName = it.artistName || release.artist.name;
             const trackSlug = makeTrackSlug(it.name, primaryArtistName);
 
-            let primaryArtistId = album.artist.id;
-            if (primaryArtistName.toLowerCase() !== album.artist.name.toLowerCase()) {
+            let primaryArtistId = release.artist.id;
+            if (primaryArtistName.toLowerCase() !== release.artist.name.toLowerCase()) {
               const artistSlug = makeArtistSlug(primaryArtistName);
               const artist = await prisma.artist.upsert({
                 where: { slug: artistSlug },
@@ -251,13 +251,13 @@ export async function GET(
 
             await prisma.track.upsert({
               where: { slug: trackSlug },
-              update: { albumId: album.id },
+              update: { releaseId: release.id },
               create: {
                 name: it.name,
                 slug: trackSlug,
                 artistId: primaryArtistId,
-                albumId: album.id,
-                image: itunesAlbum.albumArt,
+                releaseId: release.id,
+                image: itunesRelease.releaseArt,
                 durationMs: it.durationMs,
                 previewUrl: it.previewUrl,
                 itunesUrl: it.trackViewUrl,
@@ -271,35 +271,35 @@ export async function GET(
 
     // Deezer fallback
     if (!populated) {
-      let deezerId = album.deezerIdExt ? parseInt(album.deezerIdExt) : null;
+      let deezerId = release.deezerIdExt ? parseInt(release.deezerIdExt) : null;
       if (!deezerId) {
-        const search = await searchDeezer(album.name, album.artist.name);
-        if (search.albumId) {
-          deezerId = search.albumId;
-          await prisma.album.update({
-            where: { id: album.id },
-            data: { deezerIdExt: String(search.albumId), deezerUrl: search.albumLink },
+        const search = await searchDeezer(release.name, release.artist.name);
+        if (search.releaseId) {
+          deezerId = search.releaseId;
+          await prisma.release.update({
+            where: { id: release.id },
+            data: { deezerIdExt: String(search.releaseId), deezerUrl: search.releaseLink },
           }).catch(() => {});
         }
       }
       if (deezerId) {
-        const deezerAlbum = await getDeezerAlbum(deezerId);
-        if (deezerAlbum && deezerAlbum.tracks.length > 0) {
-          const albumUpdate: Record<string, string | number> = {};
-          if (!album.image && deezerAlbum.cover) albumUpdate.image = deezerAlbum.cover;
-          if (!album.releaseDate && deezerAlbum.releaseDate) albumUpdate.releaseDate = deezerAlbum.releaseDate;
-          if (album.totalTracks === 0) albumUpdate.totalTracks = deezerAlbum.nbTracks;
-          if (Object.keys(albumUpdate).length > 0) {
-            await prisma.album.update({ where: { id: album.id }, data: albumUpdate }).catch(() => {});
+        const deezerRelease = await getDeezerRelease(deezerId);
+        if (deezerRelease && deezerRelease.tracks.length > 0) {
+          const releaseUpdate: Record<string, string | number> = {};
+          if (!release.image && deezerRelease.cover) releaseUpdate.image = deezerRelease.cover;
+          if (!release.releaseDate && deezerRelease.releaseDate) releaseUpdate.releaseDate = deezerRelease.releaseDate;
+          if (release.totalTracks === 0) releaseUpdate.totalTracks = deezerRelease.nbTracks;
+          if (Object.keys(releaseUpdate).length > 0) {
+            await prisma.release.update({ where: { id: release.id }, data: releaseUpdate }).catch(() => {});
           }
 
-          for (const dt of deezerAlbum.tracks) {
+          for (const dt of deezerRelease.tracks) {
             const primaryArtist = dt.artists[0];
-            const primaryArtistName = primaryArtist?.name ?? album.artist.name;
+            const primaryArtistName = primaryArtist?.name ?? release.artist.name;
             const trackSlug = makeTrackSlug(dt.title, primaryArtistName);
 
-            let primaryArtistId = album.artist.id;
-            if (primaryArtist && primaryArtist.name.toLowerCase() !== album.artist.name.toLowerCase()) {
+            let primaryArtistId = release.artist.id;
+            if (primaryArtist && primaryArtist.name.toLowerCase() !== release.artist.name.toLowerCase()) {
               const artistSlug = makeArtistSlug(primaryArtist.name);
               const artist = await prisma.artist.upsert({
                 where: { slug: artistSlug },
@@ -311,13 +311,13 @@ export async function GET(
 
             await prisma.track.upsert({
               where: { slug: trackSlug },
-              update: { albumId: album.id },
+              update: { releaseId: release.id },
               create: {
                 name: dt.title,
                 slug: trackSlug,
                 artistId: primaryArtistId,
-                albumId: album.id,
-                image: deezerAlbum.cover,
+                releaseId: release.id,
+                image: deezerRelease.cover,
                 durationMs: dt.duration * 1000,
                 previewUrl: dt.preview || null,
                 deezerIdExt: String(dt.id),
@@ -330,52 +330,52 @@ export async function GET(
     }
 
     if (populated) {
-      album = await refetchAlbum(slug);
-      if (!album) return NextResponse.json({ error: "Album not found" }, { status: 404 });
+      release = await refetchRelease(slug);
+      if (!release) return NextResponse.json({ error: "Release not found" }, { status: 404 });
     }
   }
 
   // --- 4. Singles fallback ---
-  if (album.tracks.length === 0 && album.totalTracks <= 2) {
-    const trackSlug = makeTrackSlug(album.name, album.artist.name);
+  if (release.tracks.length === 0 && release.totalTracks <= 2) {
+    const trackSlug = makeTrackSlug(release.name, release.artist.name);
     let track = await prisma.track.findUnique({ where: { slug: trackSlug } });
     if (track) {
-      if (!track.albumId) {
-        await prisma.track.update({ where: { id: track.id }, data: { albumId: album.id } }).catch(() => {});
+      if (!track.releaseId) {
+        await prisma.track.update({ where: { id: track.id }, data: { releaseId: release.id } }).catch(() => {});
       }
     } else {
       track = await prisma.track.create({
         data: {
-          name: album.name,
+          name: release.name,
           slug: trackSlug,
-          artistId: album.artist.id,
-          albumId: album.id,
-          image: album.image,
+          artistId: release.artist.id,
+          releaseId: release.id,
+          image: release.image,
           durationMs: 0,
         },
       }).catch(() => null);
     }
     if (track) {
-      album = await refetchAlbum(slug);
-      if (!album) return NextResponse.json({ error: "Album not found" }, { status: 404 });
+      release = await refetchRelease(slug);
+      if (!release) return NextResponse.json({ error: "Release not found" }, { status: 404 });
     }
   }
 
   // --- 5. Backfill trackArtists from Deezer ---
-  const needsArtistBackfill = album.tracks.length > 0 && album.tracks.some((t) => t.trackArtists.length === 0);
+  const needsArtistBackfill = release.tracks.length > 0 && release.tracks.some((t) => t.trackArtists.length === 0);
   if (needsArtistBackfill) {
     let backfilled = false;
 
-    let deezerId = album.deezerIdExt ? parseInt(album.deezerIdExt) : null;
+    let deezerId = release.deezerIdExt ? parseInt(release.deezerIdExt) : null;
     if (!deezerId) {
-      const search = await searchDeezer(album.name, album.artist.name);
-      if (search.albumId) deezerId = search.albumId;
+      const search = await searchDeezer(release.name, release.artist.name);
+      if (search.releaseId) deezerId = search.releaseId;
     }
     if (deezerId) {
-      const deezerAlbum = await getDeezerAlbum(deezerId);
-      if (deezerAlbum) {
+      const deezerRelease = await getDeezerRelease(deezerId);
+      if (deezerRelease) {
         backfilled = await backfillTrackArtistsFromSource(
-          album.id, album.tracks, deezerAlbum.tracks.map((dt) => ({
+          release.id, release.tracks, deezerRelease.tracks.map((dt) => ({
             name: dt.title,
             externalId: String(dt.id),
             externalIdField: "deezerIdExt" as const,
@@ -389,13 +389,13 @@ export async function GET(
     }
 
     if (backfilled) {
-      album = await refetchAlbum(slug);
-      if (!album) return NextResponse.json({ error: "Album not found" }, { status: 404 });
+      release = await refetchRelease(slug);
+      if (!release) return NextResponse.json({ error: "Release not found" }, { status: 404 });
     }
   }
 
   // --- 6. Parse "feat./with" from track names ---
-  const stillNeedsArtists = album.tracks.filter((t) => !t.trackArtists.some((ta) => ta.role === "featured"));
+  const stillNeedsArtists = release.tracks.filter((t) => !t.trackArtists.some((ta) => ta.role === "featured"));
   if (stillNeedsArtists.length > 0) {
     const featPattern = /(?:[\(\[]\s*)?(?:feat\.?|ft\.?|featuring|with)\s+(.+?)(?:[\)\]]|$)/i;
     let didBackfill = false;
@@ -403,12 +403,12 @@ export async function GET(
       const match = t.name.match(featPattern);
       if (!match) continue;
       const featNames = match[1].split(/\s*[,&]\s*/);
-      const albumArtistRecord = await prisma.artist.findUnique({ where: { slug: album.artist.slug } });
-      if (albumArtistRecord) {
+      const releaseArtistRecord = await prisma.artist.findUnique({ where: { slug: release.artist.slug } });
+      if (releaseArtistRecord) {
         await prisma.trackArtist.upsert({
-          where: { trackId_artistId: { trackId: t.id, artistId: albumArtistRecord.id } },
+          where: { trackId_artistId: { trackId: t.id, artistId: releaseArtistRecord.id } },
           update: {},
-          create: { trackId: t.id, artistId: albumArtistRecord.id, role: "primary" },
+          create: { trackId: t.id, artistId: releaseArtistRecord.id, role: "primary" },
         }).catch(() => {});
       }
       for (const featName of featNames) {
@@ -431,17 +431,17 @@ export async function GET(
       }
     }
     if (didBackfill) {
-      album = await refetchAlbum(slug);
-      if (!album) return NextResponse.json({ error: "Album not found" }, { status: 404 });
+      release = await refetchRelease(slug);
+      if (!release) return NextResponse.json({ error: "Release not found" }, { status: 404 });
     }
   }
 
   // --- 7. Genius fallback for featured artists ---
-  const onlyPrimary = album.tracks.filter((t) => t.trackArtists.length <= 1);
-  if (onlyPrimary.length > 0 && album.tracks.length > 0) {
-    const geniusAlbum = await searchGeniusAlbum(album.name, album.artist.name);
-    if (geniusAlbum.id) {
-      const geniusTracks = await getGeniusAlbumTracks(geniusAlbum.id);
+  const onlyPrimary = release.tracks.filter((t) => t.trackArtists.length <= 1);
+  if (onlyPrimary.length > 0 && release.tracks.length > 0) {
+    const geniusRelease = await searchGeniusRelease(release.name, release.artist.name);
+    if (geniusRelease.id) {
+      const geniusTracks = await getGeniusReleaseTracks(geniusRelease.id);
       if (geniusTracks && geniusTracks.tracks.length > 0) {
         let didBackfill = false;
         const featPattern = /\s+feat\.\s+(.+)$/i;
@@ -474,76 +474,76 @@ export async function GET(
           }
         }
         if (didBackfill) {
-          album = await refetchAlbum(slug);
-          if (!album) return NextResponse.json({ error: "Album not found" }, { status: 404 });
+          release = await refetchRelease(slug);
+          if (!release) return NextResponse.json({ error: "Release not found" }, { status: 404 });
         }
       }
     }
   }
 
-  // --- 8. Backfill album image from track ---
-  if (!album.image) {
-    const trackImage = album.tracks.find((t) => t.image)?.image ?? null;
+  // --- 8. Backfill release image from track ---
+  if (!release.image) {
+    const trackImage = release.tracks.find((t) => t.image)?.image ?? null;
     if (trackImage) {
-      await prisma.album.update({ where: { id: album.id }, data: { image: trackImage } }).catch(() => {});
-      (album as typeof album & { image: string }).image = trackImage;
+      await prisma.release.update({ where: { id: release.id }, data: { image: trackImage } }).catch(() => {});
+      (release as typeof release & { image: string }).image = trackImage;
     }
   }
 
-  return NextResponse.json({ album });
+  return NextResponse.json({ release });
 }
 
-async function resolveAlbumFromSlug(slug: string) {
+async function resolveReleaseFromSlug(slug: string) {
   const words = slug.split("-");
 
-  // Try splitting the slug into artist prefix + album suffix by matching existing artists
+  // Try splitting the slug into artist prefix + release suffix by matching existing artists
   for (let i = 1; i < words.length; i++) {
     const candidateArtistSlug = words.slice(0, i).join("-");
     const candidateAlbumName = words.slice(i).join(" ");
     const existingArtist = await prisma.artist.findUnique({ where: { slug: candidateArtistSlug } });
     if (existingArtist) {
-      const sp = await searchSpotifyAlbum(candidateAlbumName, existingArtist.name);
+      const sp = await searchSpotifyRelease(candidateAlbumName, existingArtist.name);
       if (sp.id) {
-        const spotifyAlbum = await getSpotifyAlbum(sp.id);
-        const realAlbumName = spotifyAlbum?.name ?? candidateAlbumName;
-        await prisma.album.upsert({
+        const spotifyRelease = await getSpotifyRelease(sp.id);
+        const realAlbumName = spotifyRelease?.name ?? candidateAlbumName;
+        await prisma.release.upsert({
           where: { slug },
           update: {
             spotifyId: sp.id, spotifyUrl: sp.url,
             ...(sp.image ? { image: sp.image } : {}),
             name: realAlbumName,
-            totalTracks: spotifyAlbum?.totalTracks ?? sp.totalTracks ?? 0,
+            totalTracks: spotifyRelease?.totalTracks ?? sp.totalTracks ?? 0,
           },
           create: {
             name: realAlbumName, slug, artistId: existingArtist.id,
             image: sp.image, releaseDate: sp.releaseDate,
-            totalTracks: spotifyAlbum?.totalTracks ?? sp.totalTracks ?? 0,
-            albumType: sp.albumType ?? undefined,
+            totalTracks: spotifyRelease?.totalTracks ?? sp.totalTracks ?? 0,
+            releaseType: sp.releaseType ?? undefined,
             spotifyId: sp.id, spotifyUrl: sp.url,
           },
         });
-        return refetchAlbum(slug);
+        return refetchRelease(slug);
       }
-      // Even without Spotify match, create the album under the known artist
-      await prisma.album.create({
+      // Even without Spotify match, create the release under the known artist
+      await prisma.release.create({
         data: { name: candidateAlbumName, slug, artistId: existingArtist.id },
       }).catch(() => {});
-      return refetchAlbum(slug);
+      return refetchRelease(slug);
     }
   }
 
   // No known artist prefix found — try structured Spotify search with the full slug as freetext
   const query = words.join(" ");
-  const sp = await searchSpotifyAlbum(query, "");
+  const sp = await searchSpotifyRelease(query, "");
   if (!sp.id || !sp.artists.length) return null;
 
-  const spotifyAlbum = await getSpotifyAlbum(sp.id);
-  const realAlbumName = spotifyAlbum?.name ?? query;
+  const spotifyRelease = await getSpotifyRelease(sp.id);
+  const realAlbumName = spotifyRelease?.name ?? query;
   const primaryArtist = sp.artists[0];
   const artistSlug = makeArtistSlug(primaryArtist.name);
 
   // Validate: the resulting slug must match what was requested
-  const expectedSlug = makeAlbumSlug(realAlbumName, primaryArtist.name);
+  const expectedSlug = makeReleaseSlug(realAlbumName, primaryArtist.name);
   if (expectedSlug !== slug) return null;
 
   const artist = await prisma.artist.upsert({
@@ -552,29 +552,29 @@ async function resolveAlbumFromSlug(slug: string) {
     create: { name: primaryArtist.name, slug: artistSlug, spotifyId: primaryArtist.id, spotifyUrl: primaryArtist.url },
   });
 
-  await prisma.album.upsert({
+  await prisma.release.upsert({
     where: { slug },
     update: {
       spotifyId: sp.id, spotifyUrl: sp.url,
       ...(sp.image ? { image: sp.image } : {}),
       name: realAlbumName,
-      totalTracks: spotifyAlbum?.totalTracks ?? sp.totalTracks ?? 0,
+      totalTracks: spotifyRelease?.totalTracks ?? sp.totalTracks ?? 0,
     },
     create: {
       name: realAlbumName, slug, artistId: artist.id,
       image: sp.image, releaseDate: sp.releaseDate,
-      totalTracks: spotifyAlbum?.totalTracks ?? sp.totalTracks ?? 0,
-      albumType: sp.albumType ?? undefined,
+      totalTracks: spotifyRelease?.totalTracks ?? sp.totalTracks ?? 0,
+      releaseType: sp.releaseType ?? undefined,
       spotifyId: sp.id, spotifyUrl: sp.url,
     },
   });
 
-  return refetchAlbum(slug);
+  return refetchRelease(slug);
 }
 
 // --- Helper: backfill trackArtists from Deezer ---
 async function backfillTrackArtistsFromSource(
-  albumId: string,
+  releaseId: string,
   dbTracks: { id: string; name: string; trackArtists: { role: string }[] }[],
   sourceTracks: {
     name: string;

@@ -5,7 +5,7 @@ type Track = {
   id: string;
   name: string;
   artists: string;
-  album: string;
+  release: string;
   image?: string;
   duration_ms: number;
   url?: string;
@@ -24,7 +24,7 @@ function extractTracks(items: Array<Record<string, unknown>>): Track[] {
       id: t.id as string,
       name: t.name as string,
       artists: artists?.map((a) => a.name).join(", ") ?? "",
-      album: album?.name ?? "",
+      release: album?.name ?? "",
       image: album?.images?.[album.images.length > 1 ? 1 : 0]?.url,
       duration_ms: (t.duration_ms as number) ?? 0,
       url: urls?.spotify,
@@ -132,7 +132,7 @@ export async function GET(
           id: t.id,
           name: t.name,
           artists: t.artists,
-          album: meta?.album ?? "",
+          release: meta?.release ?? "",
           image: meta?.image,
           duration_ms: t.duration_ms,
           url: t.url,
@@ -175,7 +175,7 @@ export async function GET(
           id: t.id,
           name: t.name,
           artists: t.artists,
-          album: meta?.album ?? "",
+          release: meta?.release ?? "",
           image: meta?.image,
           duration_ms: t.duration_ms,
           url: t.url,

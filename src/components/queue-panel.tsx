@@ -5,10 +5,10 @@ import { Search, X, ListMusic, Music, Plus, Disc3, Loader2, Trash2, ListPlus, Gr
 import { useYouTubePlayer } from "@/lib/youtube-player-context";
 import { toast } from "sonner";
 
-type SearchTrack = { id: string; name: string; artist: string; album: string; image?: string; duration_ms: number };
-type SearchAlbum = { id: string; name: string; artist: string; image?: string; totalTracks: number };
+type SearchTrack = { id: string; name: string; artist: string; release: string; image?: string; duration_ms: number };
+type SearchRelease = { id: string; name: string; artist: string; image?: string; totalTracks: number };
 type SearchPlaylist = { id: string; name: string; owner: string; image?: string; totalTracks: number };
-type SearchResults = { tracks: SearchTrack[]; albums: SearchAlbum[]; playlists: SearchPlaylist[] };
+type SearchResults = { tracks: SearchTrack[]; releases: SearchRelease[]; playlists: SearchPlaylist[] };
 
 async function resolveYouTube(track: string, artist: string): Promise<string | null> {
   try {
@@ -23,7 +23,7 @@ async function resolveYouTube(track: string, artist: string): Promise<string | n
 }
 
 async function batchResolve(
-  tracks: { name: string; artist: string; album: string; image?: string }[],
+  tracks: { name: string; artist: string; release: string; image?: string }[],
   yt: ReturnType<typeof useYouTubePlayer>,
 ) {
   let added = 0;
@@ -37,7 +37,7 @@ async function batchResolve(
       const videoId = results[j];
       if (videoId) {
         const t = batch[j];
-        yt.addToQueue({ videoId, track: { name: t.name, artistName: t.artist, albumName: t.album, image: t.image ?? null, slug: "" } });
+        yt.addToQueue({ videoId, track: { name: t.name, artistName: t.artist, releaseName: t.release, image: t.image ?? null, slug: "" } });
         added++;
       }
     }
@@ -82,7 +82,7 @@ export default function QueuePanel({ open, onClose }: { open: boolean; onClose: 
     setSearching(true);
     fetch(`/api/spotify/search?q=${encodeURIComponent(q.trim())}`)
       .then((r) => r.json())
-      .then((d) => setResults({ tracks: d.tracks ?? [], albums: d.albums ?? [], playlists: d.playlists ?? [] }))
+      .then((d) => setResults({ tracks: d.tracks ?? [], releases: d.releases ?? [], playlists: d.playlists ?? [] }))
       .catch(() => setResults(null))
       .finally(() => setSearching(false));
   }, []);
@@ -97,7 +97,7 @@ export default function QueuePanel({ open, onClose }: { open: boolean; onClose: 
     setAddingTrack(t.id);
     const videoId = await resolveYouTube(t.name, t.artist);
     if (videoId) {
-      yt.addToQueue({ videoId, track: { name: t.name, artistName: t.artist, albumName: t.album, image: t.image ?? null, slug: "" } });
+      yt.addToQueue({ videoId, track: { name: t.name, artistName: t.artist, releaseName: t.release, image: t.image ?? null, slug: "" } });
       toast("Added to queue");
     } else {
       toast("Song currently unavailable");
@@ -105,18 +105,18 @@ export default function QueuePanel({ open, onClose }: { open: boolean; onClose: 
     setAddingTrack(null);
   };
 
-  const queueAlbum = async (album: SearchAlbum) => {
-    setAddingCollection(album.id);
+  const queueRelease = async (release: SearchRelease) => {
+    setAddingCollection(release.id);
     try {
-      const res = await fetch(`/api/spotify/albums/${album.id}/tracks`);
+      const res = await fetch(`/api/spotify/releases/${release.id}/tracks`);
       const data = await res.json();
-      const tracks = (data.tracks ?? []).map((t: { name: string; artist: string; album?: string; image?: string }) => ({
-        name: t.name, artist: t.artist, album: album.name, image: t.image ?? album.image,
+      const tracks = (data.tracks ?? []).map((t: { name: string; artist: string; release?: string; image?: string }) => ({
+        name: t.name, artist: t.artist, release: release.name, image: t.image ?? release.image,
       }));
       const added = await batchResolve(tracks, yt);
       if (added > 0) toast(`Added ${added} track${added !== 1 ? "s" : ""} to queue`);
       else toast("No tracks could be resolved");
-    } catch { toast("Failed to load album tracks"); }
+    } catch { toast("Failed to load release tracks"); }
     setAddingCollection(null);
   };
 
@@ -125,8 +125,8 @@ export default function QueuePanel({ open, onClose }: { open: boolean; onClose: 
     try {
       const res = await fetch(`/api/spotify/playlists/${playlist.id}`);
       const data = await res.json();
-      const tracks = (data.tracks ?? []).map((t: { name: string; artists: string; album?: string; image?: string }) => ({
-        name: t.name, artist: t.artists, album: t.album ?? "", image: t.image ?? playlist.image,
+      const tracks = (data.tracks ?? []).map((t: { name: string; artists: string; release?: string; image?: string }) => ({
+        name: t.name, artist: t.artists, release: t.release ?? "", image: t.image ?? playlist.image,
       }));
       const added = await batchResolve(tracks, yt);
       if (added > 0) toast(`Added ${added} track${added !== 1 ? "s" : ""} to queue`);
@@ -179,7 +179,7 @@ export default function QueuePanel({ open, onClose }: { open: boolean; onClose: 
                   type="text"
                   value={query}
                   onChange={(e) => onQueryChange(e.target.value)}
-                  placeholder="Search tracks, albums, playlists..."
+                  placeholder="Search tracks, releases, playlists..."
                   className="w-full rounded-lg bg-surface-hover border border-border/50 pl-8 pr-8 py-2 text-xs text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-accent/50"
                 />
                 {query && (
@@ -200,12 +200,12 @@ export default function QueuePanel({ open, onClose }: { open: boolean; onClose: 
               {!searching && !results && !query && (
                 <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
                   <Search className="h-8 w-8 mb-2 opacity-30" />
-                  <p className="text-xs">Search for songs, albums, or playlists to add</p>
+                  <p className="text-xs">Search for songs, releases, or playlists to add</p>
                 </div>
               )}
               {!searching && results && (
                 <>
-                  {results.tracks.length === 0 && results.albums.length === 0 && results.playlists.length === 0 && (
+                  {results.tracks.length === 0 && results.releases.length === 0 && results.playlists.length === 0 && (
                     <p className="text-xs text-muted-foreground text-center py-6">No results found</p>
                   )}
 
@@ -237,11 +237,11 @@ export default function QueuePanel({ open, onClose }: { open: boolean; onClose: 
                     </div>
                   )}
 
-                  {/* Albums */}
-                  {results.albums.length > 0 && (
+                  {/* Releases */}
+                  {results.releases.length > 0 && (
                     <div className="mb-3">
-                      <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 px-1">Albums</p>
-                      {results.albums.slice(0, 4).map((a) => (
+                      <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 px-1">Releases</p>
+                      {results.releases.slice(0, 4).map((a) => (
                         <div key={a.id} className="flex items-center gap-2.5 px-1 py-1.5 rounded-md hover:bg-surface-hover active:bg-surface-hover transition-colors group/sr">
                           {a.image ? (
                             <img src={a.image} alt="" className="h-8 w-8 rounded-sm ring-1 ring-border/50 shrink-0 object-cover" />
@@ -253,7 +253,7 @@ export default function QueuePanel({ open, onClose }: { open: boolean; onClose: 
                             <p className="text-[9px] text-muted-foreground truncate">{a.artist} · {a.totalTracks} {a.totalTracks === 1 ? "track" : "tracks"}</p>
                           </div>
                           <button
-                            onClick={() => queueAlbum(a)}
+                            onClick={() => queueRelease(a)}
                             disabled={addingCollection === a.id}
                             className="sm:opacity-0 sm:group-hover/sr:opacity-100 text-muted-foreground hover:text-accent transition-all shrink-0 px-2 py-1 rounded text-[9px] font-medium hover:bg-accent/10 disabled:opacity-50 flex items-center gap-1"
                             title="Queue all tracks"

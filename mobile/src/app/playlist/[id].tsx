@@ -11,7 +11,7 @@ type PlaylistData = {
   image?: string;
   owner: string;
   description?: string;
-  tracks: { id: string; name: string; artist: string; album?: string; image?: string; slug?: string }[];
+  tracks: { id: string; name: string; artist: string; release?: string; image?: string; slug?: string }[];
 };
 
 export default function PlaylistScreen() {

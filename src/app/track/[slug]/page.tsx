@@ -30,7 +30,7 @@ type TrackData = {
   geniusId: string | null;
   geniusUrl: string | null;
   artist: { id: string; name: string; slug: string; image: string | null };
-  album: { id: string; name: string; slug: string; image: string | null } | null;
+  release: { id: string; name: string; slug: string; image: string | null } | null;
   trackArtists?: { role: string; artist: { id: string; name: string; slug: string } }[];
 };
 
@@ -159,7 +159,7 @@ function TrackContent() {
   const [syncedLyrics, setSyncedLyrics] = useState<string | null>(null);
   const [lyricsLoading, setLyricsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<"details" | "connections">("details");
-  const artColors = useImageColors(track?.image ?? track?.album?.image);
+  const artColors = useImageColors(track?.image ?? track?.release?.image);
   const yt = useYouTubePlayer();
   const ytIsThisTrack = yt.active && yt.track?.slug === slug;
 
@@ -218,8 +218,8 @@ function TrackContent() {
           tracks: [{
             trackName: track.name,
             artist: track.artist.name,
-            album: track.album?.name,
-            image: track.image ?? track.album?.image,
+            release: track.release?.name,
+            image: track.image ?? track.release?.image,
             duration: track.durationMs,
             spotifyId: track.id,
             url: track.spotifyUrl,
@@ -262,12 +262,12 @@ function TrackContent() {
 
     const trackName = searchParams.get("track");
     const artistName = searchParams.get("artist");
-    const albumName = searchParams.get("album");
+    const releaseName = searchParams.get("release");
 
     const hintParams = new URLSearchParams();
     if (trackName) hintParams.set("track", trackName);
     if (artistName) hintParams.set("artist", artistName);
-    if (albumName) hintParams.set("album", albumName);
+    if (releaseName) hintParams.set("release", releaseName);
     const hintQs = hintParams.toString();
 
     fetch(`/api/music/track/${slug}${hintQs ? `?${hintQs}` : ""}`)
@@ -275,7 +275,7 @@ function TrackContent() {
         if (r.ok) return r.json();
         if (r.status === 404 && trackName && artistName) {
           const resolveParams = new URLSearchParams({ track: trackName, artist: artistName, type: "track" });
-          if (albumName) resolveParams.set("album", albumName);
+          if (releaseName) resolveParams.set("release", releaseName);
           const resolveRes = await fetch(`/api/music/resolve?${resolveParams}`);
           if (resolveRes.ok) {
             const retryRes = await fetch(`/api/music/track/${slug}`);
@@ -335,8 +335,8 @@ function TrackContent() {
     yt.play(youtubeVideoId, {
       name: track.name,
       artistName: track.artist.name,
-      albumName: track.album?.name ?? null,
-      image: track.image ?? track.album?.image ?? null,
+      releaseName: track.release?.name ?? null,
+      image: track.image ?? track.release?.image ?? null,
       slug: track.slug,
     });
   };
@@ -404,7 +404,7 @@ function TrackContent() {
     </AppShell>
   );
 
-  const displayImage = track.image ?? track.album?.image;
+  const displayImage = track.image ?? track.release?.image;
   const externalLinks = buildExternalLinks(track);
 
   const relationshipLabels: Record<string, string> = {
@@ -466,7 +466,7 @@ function TrackContent() {
                   boxShadow: "0 0 0 1px #1f1f23, 0 8px 32px rgba(0,0,0,0.5)",
                 }}
               >
-                {/* Center label (album art) */}
+                {/* Center label (release art) */}
                 <div className="absolute inset-0 flex items-center justify-center">
                   <div className="h-[42%] w-[42%] rounded-full overflow-hidden ring-2 ring-[#2a2a2e] shadow-inner">
                     {displayImage ? (
@@ -521,11 +521,11 @@ function TrackContent() {
                   </span>
                 ))}
               </p>
-              {track.album && (
+              {track.release && (
                 <p className="text-sm text-muted mt-1.5">
                   from{" "}
-                  <Link href={`/album/${track.album.slug}`} className="hover:text-foreground active:text-foreground transition-colors underline underline-offset-4 decoration-border hover:decoration-accent active:decoration-accent italic">
-                    {track.album.name}
+                  <Link href={`/release/${track.release.slug}`} className="hover:text-foreground active:text-foreground transition-colors underline underline-offset-4 decoration-border hover:decoration-accent active:decoration-accent italic">
+                    {track.release.name}
                   </Link>
                 </p>
               )}
@@ -584,8 +584,8 @@ function TrackContent() {
                         track: {
                           name: track.name,
                           artistName: track.artist.name,
-                          albumName: track.album?.name ?? null,
-                          image: track.image ?? track.album?.image ?? null,
+                          releaseName: track.release?.name ?? null,
+                          image: track.image ?? track.release?.image ?? null,
                           slug: track.slug,
                         },
                       });
@@ -614,7 +614,7 @@ function TrackContent() {
                   fields={[
                     { value: "name", label: "Name" },
                     { value: "artist", label: "Artist" },
-                    { value: "album", label: "Album" },
+                    { value: "release", label: "Release" },
                     { value: "image", label: "Image" },
                     { value: "lyrics", label: "Lyrics" },
                     { value: "duration", label: "Duration" },

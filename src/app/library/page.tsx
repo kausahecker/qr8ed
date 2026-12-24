@@ -8,7 +8,7 @@ import AppShell from "@/components/app-shell";
 
 type SavedPlaylist = { id: string; spotifyId?: string; youtubeId?: string; source?: string; name: string; image?: string; tracks: number; owner: string; ownerId?: string | null; isPublic?: boolean; isCollaborative?: boolean; collaboratorRole?: string };
 type SavedItem = { id: string; type: string; entityId: string; name: string; artist?: string; image?: string; slug: string };
-type LibraryTab = "playlists" | "tracks" | "artists" | "albums";
+type LibraryTab = "playlists" | "tracks" | "artists" | "releases";
 
 function extractSpotifyPlaylistId(input: string): string | null {
   const trimmed = input.trim();
@@ -138,7 +138,7 @@ function PlaylistCard({ p, onRemove, isMine }: { p: SavedPlaylist; onRemove: (id
           >
             {/* Label texture */}
             <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: "repeating-linear-gradient(0deg, transparent 0px, transparent 2px, rgba(255,255,255,0.03) 2px, rgba(255,255,255,0.03) 3px)", backgroundSize: "100% 3px" }} />
-            {/* Album art + source badge on label */}
+            {/* Release art + source badge on label */}
             <div className="absolute inset-0 flex items-center px-[4%] gap-[3%]">
               <div className="shrink-0 overflow-hidden" style={{ width: "24%", height: "78%", borderRadius: "2px", border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 1px 3px rgba(0,0,0,0.4)" }}>
                 {p.image ? (
@@ -333,7 +333,7 @@ export default function LibraryPage() {
 
   const savedTracks = savedItems.filter((i) => i.type === "track");
   const savedArtists = savedItems.filter((i) => i.type === "artist");
-  const savedAlbums = savedItems.filter((i) => i.type === "album");
+  const savedReleases = savedItems.filter((i) => i.type === "release");
 
   const handleRemoveSaved = async (item: SavedItem) => {
     setSavedItems((prev) => prev.filter((i) => i.id !== item.id));
@@ -457,7 +457,7 @@ export default function LibraryPage() {
     { key: "playlists", label: "Playlists", icon: <Music className="h-3.5 w-3.5" />, count: playlists.length },
     { key: "tracks", label: "Tracks", icon: <Heart className="h-3.5 w-3.5" />, count: savedTracks.length },
     { key: "artists", label: "Artists", icon: <Mic2 className="h-3.5 w-3.5" />, count: savedArtists.length },
-    { key: "albums", label: "Albums", icon: <Disc className="h-3.5 w-3.5" />, count: savedAlbums.length },
+    { key: "releases", label: "Releases", icon: <Disc className="h-3.5 w-3.5" />, count: savedReleases.length },
   ];
 
   return (
@@ -628,18 +628,18 @@ export default function LibraryPage() {
             </div>
           )
         ) : (
-          savedAlbums.length === 0 ? (
+          savedReleases.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-20 text-muted">
               <Disc className="h-14 w-14 mb-4 opacity-40" />
-              <p className="text-sm font-medium tracking-tight">No saved albums</p>
-              <p className="text-xs mt-1 text-muted-foreground">Save albums from their pages to see them here</p>
+              <p className="text-sm font-medium tracking-tight">No saved releases</p>
+              <p className="text-xs mt-1 text-muted-foreground">Save releases from their pages to see them here</p>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-              {savedAlbums.map((item) => (
+              {savedReleases.map((item) => (
                 <div key={item.id} className="group/sleeve relative">
-                  <Link href={`/album/${item.slug}?album=${encodeURIComponent(item.name)}&artist=${encodeURIComponent(item.artist ?? "")}`}>
-                    {/* Album sleeve + vinyl combo */}
+                  <Link href={`/release/${item.slug}?release=${encodeURIComponent(item.name)}&artist=${encodeURIComponent(item.artist ?? "")}`}>
+                    {/* Release sleeve + vinyl combo */}
                     <div className="relative aspect-square pr-4">
                       {/* Vinyl disc — behind the sleeve, peeks out right on hover */}
                       <div
@@ -668,7 +668,7 @@ export default function LibraryPage() {
                         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-1.5 w-1.5 rounded-full bg-background ring-1 ring-white/20" />
                       </div>
 
-                      {/* Album sleeve (cover art) — on top */}
+                      {/* Release sleeve (cover art) — on top */}
                       <div className="relative h-full w-full rounded-lg overflow-hidden ring-1 ring-border shadow-xl z-10">
                         {item.image ? (
                           <img src={item.image} alt="" className="h-full w-full object-cover" />

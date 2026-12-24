@@ -27,7 +27,7 @@ type SavedItem = {
   slug: string;
 };
 
-type LibraryTab = "playlists" | "tracks" | "artists" | "albums";
+type LibraryTab = "playlists" | "tracks" | "artists" | "releases";
 
 export default function LibraryScreen() {
   const [tab, setTab] = useState<LibraryTab>("playlists");
@@ -42,7 +42,7 @@ export default function LibraryScreen() {
         const d = await api<{ playlists: SavedPlaylist[] }>("/api/library");
         setPlaylists(d.playlists ?? []);
       } else {
-        const d = await api<{ items: SavedItem[] }>(`/api/library/saved?type=${tab === "tracks" ? "track" : tab === "artists" ? "artist" : "album"}`);
+        const d = await api<{ items: SavedItem[] }>(`/api/library/saved?type=${tab === "tracks" ? "track" : tab === "artists" ? "artist" : "release"}`);
         setSaved(d.items ?? []);
       }
     } catch {}
@@ -64,7 +64,7 @@ export default function LibraryScreen() {
     { key: "playlists", label: "Playlists", icon: "list" },
     { key: "tracks", label: "Tracks", icon: "musical-note" },
     { key: "artists", label: "Artists", icon: "mic" },
-    { key: "albums", label: "Albums", icon: "disc" },
+    { key: "releases", label: "Releases", icon: "disc" },
   ];
 
   function renderPlaylist({ item }: { item: SavedPlaylist }) {
@@ -93,7 +93,7 @@ export default function LibraryScreen() {
   function renderSavedItem({ item }: { item: SavedItem }) {
     const href = tab === "tracks" ? `/track/${item.slug}?track=${encodeURIComponent(item.name)}&artist=${encodeURIComponent(item.artist ?? "")}`
       : tab === "artists" ? `/artist/${item.slug}`
-      : `/album/${item.slug}`;
+      : `/release/${item.slug}`;
     return (
       <Link href={href} asChild>
         <TouchableOpacity style={styles.row} activeOpacity={0.7}>

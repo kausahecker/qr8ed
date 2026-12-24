@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 export interface MediaSSEState {
   track: string | null;
   artist: string | null;
-  album: string | null;
+  release: string | null;
   image: string | null;
   playbackStatus: string;
   position: number;

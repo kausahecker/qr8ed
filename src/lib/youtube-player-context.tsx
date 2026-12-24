@@ -37,7 +37,7 @@ declare global {
 export type TrackInfo = {
   name: string;
   artistName: string;
-  albumName: string | null;
+  releaseName: string | null;
   image: string | null;
   slug: string;
 };
@@ -124,7 +124,7 @@ function notifyNativeMetadata(track: TrackInfo, position: number, duration: numb
       bridge.updateMetadata(
         track.name,
         track.artistName,
-        track.albumName ?? "",
+        track.releaseName ?? "",
         track.image ?? "",
         Math.round(position * 1000),
         Math.round(duration * 1000),
@@ -246,7 +246,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
       body: JSON.stringify({
         track: t.name,
         artist: t.artistName,
-        album: t.albumName,
+        release: t.releaseName,
         image: t.image,
         playbackStatus,
         position: pos,
@@ -280,7 +280,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
       navigator.mediaSession.metadata = new MediaMetadata({
         title: t.name,
         artist: t.artistName,
-        album: t.albumName ?? undefined,
+        album: t.releaseName ?? undefined,
         artwork: t.image ? [{ src: t.image, sizes: "512x512", type: "image/jpeg" }] : [],
       });
       navigator.mediaSession.playbackState = playing ? "playing" : "paused";
@@ -345,7 +345,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
           body: JSON.stringify({
             track: t.name,
             artist: t.artistName,
-            album: t.albumName,
+            release: t.releaseName,
             image: t.image,
             duration: Math.round(dur * 1000),
             source: "youtube",
@@ -471,7 +471,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
                   body: JSON.stringify({
                     track: t.name,
                     artist: t.artistName,
-                    album: t.albumName,
+                    release: t.releaseName,
                     image: t.image,
                     duration: dur > 0 ? Math.round(dur * 1000) : undefined,
                     source: "youtube",
@@ -836,7 +836,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
       if (cachedArt.key === key) return cachedArt.url;
       try {
         console.log("[qr8ed-ext] fetching art for:", track, artist);
-        const r = await fetch(`/api/album-art?track=${encodeURIComponent(track)}&artist=${encodeURIComponent(artist)}`);
+        const r = await fetch(`/api/release-art?track=${encodeURIComponent(track)}&artist=${encodeURIComponent(artist)}`);
         if (r.ok) {
           const d = await r.json();
           console.log("[qr8ed-ext] art result:", d.image ? "found" : "null");
@@ -855,7 +855,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
       window.dispatchEvent(new CustomEvent("qr8ed:external-media", { detail }));
     };
 
-    const handler = async (event: { type: string; track: string; artist: string; album?: string; pkg: string; duration: number; position?: number; playing: boolean }) => {
+    const handler = async (event: { type: string; track: string; artist: string; album?: string; pkg: string; duration: number; position?: number; playing: boolean }) => { // album from Android native bridge
       if (!event.track || !event.artist) return;
       console.log("[qr8ed-ext]", event.type, event.track, "by", event.artist, "dur=" + event.duration, "pos=" + event.position);
       const appName = friendlyAppName(event.pkg);
@@ -866,7 +866,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
           body: JSON.stringify({
             track: event.track,
             artist: event.artist,
-            album: event.album || null,
+            release: event.album || null,
             source: "android-media-listener",
             app: appName,
           }),
@@ -881,7 +881,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
         const durSeconds = event.duration > 0 ? event.duration / 1000 : 0;
         const cachedImage = cachedArt.key === `${event.track}|${event.artist}` ? cachedArt.url : null;
         dispatchLocal({
-          track: event.track, artist: event.artist, album: event.album || null,
+          track: event.track, artist: event.artist, release: event.album || null,
           image: cachedImage, playbackStatus: "playing",
           position: posSeconds, duration: durSeconds, app: appName,
         });
@@ -889,7 +889,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            track: event.track, artist: event.artist, album: event.album || null,
+            track: event.track, artist: event.artist, release: event.album || null,
             image: cachedImage, playbackStatus: "playing",
             position: posSeconds, duration: durSeconds, app: appName,
           }),
@@ -899,7 +899,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
           fetchArt(event.track, event.artist).then((image) => {
             if (image) {
               dispatchLocal({
-                track: event.track, artist: event.artist, album: event.album || null,
+                track: event.track, artist: event.artist, release: event.album || null,
                 image, playbackStatus: "playing",
                 position: posSeconds, duration: durSeconds, app: appName,
               });
@@ -907,7 +907,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                  track: event.track, artist: event.artist, album: event.album || null,
+                  track: event.track, artist: event.artist, release: event.album || null,
                   image, playbackStatus: "playing",
                   position: posSeconds, duration: durSeconds, app: appName,
                 }),
@@ -921,7 +921,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
         const durSeconds = event.duration > 0 ? event.duration / 1000 : 0;
         const image = cachedArt.key === `${event.track}|${event.artist}` ? cachedArt.url : null;
         dispatchLocal({
-          track: event.track, artist: event.artist, album: event.album || null,
+          track: event.track, artist: event.artist, release: event.album || null,
           image, playbackStatus: "paused",
           position: posSeconds, duration: durSeconds, app: appName,
         });
@@ -929,7 +929,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            track: event.track, artist: event.artist, album: event.album || null,
+            track: event.track, artist: event.artist, release: event.album || null,
             image, playbackStatus: "paused",
             position: posSeconds, duration: durSeconds, app: appName,
           }),

@@ -29,7 +29,7 @@ export async function POST(
     tracks: {
       trackName: string;
       artist: string;
-      album?: string;
+      release?: string;
       image?: string;
       duration?: number;
       spotifyId?: string;
@@ -55,7 +55,7 @@ export async function POST(
           playlistId: id,
           trackName: t.trackName,
           artist: t.artist,
-          album: t.album ?? null,
+          release: t.release ?? null,
           image: t.image ?? null,
           duration: t.duration ?? 0,
           spotifyId: t.spotifyId ?? null,

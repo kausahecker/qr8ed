@@ -70,7 +70,7 @@ export async function GET(
     },
   });
 
-  let activity: { playing: boolean; track?: { name: string; artist: string; album: string | null; image: string | null }; lastPlayed?: { name: string; artist: string; album: string | null; image: string | null } } | null = null;
+  let activity: { playing: boolean; track?: { name: string; artist: string; release: string | null; image: string | null }; lastPlayed?: { name: string; artist: string; release: string | null; image: string | null } } | null = null;
 
   const latestScrobble = await prisma.scrobble.findFirst({
     where: { userId: targetUserId },
@@ -83,8 +83,8 @@ export async function GET(
     activity = {
       playing: isRecent,
       ...(isRecent
-        ? { track: { name: latestScrobble.track, artist: latestScrobble.artist, album: latestScrobble.album, image: latestScrobble.image } }
-        : { lastPlayed: { name: latestScrobble.track, artist: latestScrobble.artist, album: latestScrobble.album, image: latestScrobble.image } }),
+        ? { track: { name: latestScrobble.track, artist: latestScrobble.artist, release: latestScrobble.release, image: latestScrobble.image } }
+        : { lastPlayed: { name: latestScrobble.track, artist: latestScrobble.artist, release: latestScrobble.release, image: latestScrobble.image } }),
     };
   }
 

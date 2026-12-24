@@ -22,7 +22,7 @@ type ArtistData = {
   itunesUrl: string | null;
   deezerUrl: string | null;
   geniusUrl: string | null;
-  albums: { id: string; name: string; slug: string; image: string | null; releaseDate: string | null; albumType: string; totalTracks: number }[];
+  releases: { id: string; name: string; slug: string; image: string | null; releaseDate: string | null; releaseType: string; totalTracks: number }[];
 };
 
 export default function ArtistPage() {
@@ -167,28 +167,28 @@ function ArtistContent() {
                     { value: "image", label: "Image" },
                     { value: "bio", label: "Bio" },
                     { value: "genres", label: "Genres" },
-                    { value: "albums", label: "Albums" },
+                    { value: "releases", label: "Releases" },
                   ]}
                 />
               </div>
             </div>
           </div>
 
-          {/* Albums — Vinyl Collection */}
-          {artist.albums.length > 0 && (
+          {/* Releases — Vinyl Collection */}
+          {artist.releases.length > 0 && (
             <div>
               <div className="flex items-center gap-4 mb-5">
                 <div className="h-px flex-1 bg-border" />
                 <h2 className="text-[11px] font-bold text-muted uppercase tracking-[0.3em] flex items-center gap-2">
                   <Disc className="h-3.5 w-3.5" />
-                  Albums
+                  Releases
                 </h2>
                 <div className="h-px flex-1 bg-border" />
               </div>
               <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4">
-                {artist.albums.map((a) => (
-                  <Link key={a.id} href={`/album/${a.slug}`} className="group text-center">
-                    {/* Album as vinyl in a sleeve */}
+                {artist.releases.map((a) => (
+                  <Link key={a.id} href={`/release/${a.slug}`} className="group text-center">
+                    {/* Release as vinyl in a sleeve */}
                     <div className="relative mx-auto w-full aspect-square max-w-[160px]">
                       {/* The vinyl disc behind */}
                       <div className="absolute top-1 right-0 h-full w-full rounded-full bg-gradient-to-br from-[#1a1a1d] via-[#111113] to-[#0a0a0a] ring-1 ring-white/5 transition-transform duration-300 group-hover:translate-x-3 group-hover:-translate-y-1"
@@ -199,7 +199,7 @@ function ArtistContent() {
                         />
                         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-muted/30" />
                       </div>
-                      {/* The album sleeve */}
+                      {/* The release sleeve */}
                       <div className="relative h-full w-full overflow-hidden rounded-lg ring-1 ring-border shadow-lg bg-surface">
                         {a.image ? (
                           <img src={a.image} alt="" className="h-full w-full object-cover" />
@@ -212,7 +212,7 @@ function ArtistContent() {
                     </div>
                     <p className="mt-3 truncate text-sm font-semibold group-hover:text-accent transition-colors">{a.name}</p>
                     <p className="truncate text-xs text-muted">
-                      {a.releaseDate?.slice(0, 4)}{a.albumType !== "album" && ` · ${a.albumType}`}
+                      {a.releaseDate?.slice(0, 4)}{a.releaseType !== "album" && ` · ${a.releaseType}`}
                     </p>
                   </Link>
                 ))}

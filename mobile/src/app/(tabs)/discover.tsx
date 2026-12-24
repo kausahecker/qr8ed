@@ -13,7 +13,7 @@ type SearchResult = {
   name: string;
   subtitle?: string;
   image?: string | null;
-  type: "track" | "artist" | "album" | "playlist" | "user";
+  type: "track" | "artist" | "release" | "playlist" | "user";
   slug?: string;
 };
 
@@ -58,7 +58,7 @@ export default function DiscoverScreen() {
     switch (item.type) {
       case "track": return `/track/${item.slug ?? item.id}?track=${encodeURIComponent(item.name)}&artist=${encodeURIComponent(item.subtitle ?? "")}`;
       case "artist": return `/artist/${item.slug ?? item.id}`;
-      case "album": return `/album/${item.slug ?? item.id}`;
+      case "release": return `/release/${item.slug ?? item.id}`;
       case "playlist": return `/playlist/${item.id}`;
       case "user": return `/user/${item.id}`;
       default: return `/track/${item.id}`;
@@ -122,7 +122,7 @@ export default function DiscoverScreen() {
         <Ionicons name="search" size={18} color={colors.muted} />
         <TextInput
           style={styles.searchInput}
-          placeholder="Search tracks, artists, albums..."
+          placeholder="Search tracks, artists, releases..."
           placeholderTextColor={colors.muted}
           value={query}
           onChangeText={setQuery}

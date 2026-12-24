@@ -7,14 +7,14 @@ import { toast } from "sonner";
 type EntityLinkProps = {
   track?: string;
   artist?: string;
-  album?: string | null;
+  release?: string | null;
   spotifyId?: string;
-  type: "track" | "artist" | "album";
+  type: "track" | "artist" | "release";
   className?: string;
   children: ReactNode;
 };
 
-export default function EntityLink({ track, artist, album, spotifyId, type, className, children }: EntityLinkProps) {
+export default function EntityLink({ track, artist, release, spotifyId, type, className, children }: EntityLinkProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
 
@@ -26,7 +26,7 @@ export default function EntityLink({ track, artist, album, spotifyId, type, clas
       const params = new URLSearchParams();
       if (track) params.set("track", track);
       if (artist) params.set("artist", artist);
-      if (album) params.set("album", album);
+      if (release) params.set("release", release);
       if (spotifyId) params.set("spotifyId", spotifyId);
       params.set("type", type);
 
@@ -47,7 +47,7 @@ export default function EntityLink({ track, artist, album, spotifyId, type, clas
         })
         .finally(() => setLoading(false));
     },
-    [track, artist, album, spotifyId, type, router, loading]
+    [track, artist, release, spotifyId, type, router, loading]
   );
 
   return (

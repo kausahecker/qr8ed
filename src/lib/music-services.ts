@@ -11,8 +11,8 @@ export function makeTrackSlug(track: string, artist: string): string {
   return slugify(`${extractPrimaryArtist(artist)}-${track}`);
 }
 
-export function makeAlbumSlug(album: string, artist: string): string {
-  return slugify(`${extractPrimaryArtist(artist)}-${album}`);
+export function makeReleaseSlug(release: string, artist: string): string {
+  return slugify(`${extractPrimaryArtist(artist)}-${release}`);
 }
 
 export function extractPrimaryArtist(name: string): string {
@@ -95,12 +95,12 @@ export async function searchSpotifyTrack(
   url: string | null;
   previewUrl: string | null;
   image: string | null;
-  albumId: string | null;
-  albumUrl: string | null;
-  albumName: string | null;
-  albumImage: string | null;
-  albumReleaseDate: string | null;
-  albumTotalTracks: number | null;
+  releaseId: string | null;
+  releaseUrl: string | null;
+  releaseName: string | null;
+  releaseImage: string | null;
+  releaseDate: string | null;
+  releaseTotalTracks: number | null;
   artistId: string | null;
   artistUrl: string | null;
   artistImage: string | null;
@@ -110,7 +110,7 @@ export async function searchSpotifyTrack(
   type SpotifyTrackSearchResult = {
     tracks?: { items?: { id: string; name: string; external_urls: { spotify: string }; preview_url: string | null; duration_ms: number; album: { id: string; external_urls: { spotify: string }; name: string; images: { url: string; width: number }[]; release_date: string; total_tracks: number }; artists: { id: string; name: string; external_urls: { spotify: string }; images?: { url: string; width: number }[] }[] }[] };
   };
-  const empty = { id: null, name: null, url: null, previewUrl: null, image: null, albumId: null, albumUrl: null, albumName: null, albumImage: null, albumReleaseDate: null, albumTotalTracks: null, artistId: null, artistUrl: null, artistImage: null, artists: [], durationMs: null };
+  const empty = { id: null, name: null, url: null, previewUrl: null, image: null, releaseId: null, releaseUrl: null, releaseName: null, releaseImage: null, releaseDate: null, releaseTotalTracks: null, artistId: null, artistUrl: null, artistImage: null, artists: [], durationMs: null };
 
   const JUNK_PATTERNS = /karaoke|tribute|originally performed|cover version|made famous|in the style of|instrumental version.*karaoke/i;
 
@@ -146,8 +146,8 @@ export async function searchSpotifyTrack(
   }
 
   if (!t) return empty;
-  const albumImages = t.album?.images ?? [];
-  const bestAlbumImage = albumImages.sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url ?? null;
+  const releaseImages = t.album?.images ?? [];
+  const bestAlbumImage = releaseImages.sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url ?? null;
   const artists = t.artists ?? [];
   return {
     id: t.id,
@@ -155,12 +155,12 @@ export async function searchSpotifyTrack(
     url: t.external_urls?.spotify ?? null,
     previewUrl: t.preview_url ?? null,
     image: bestAlbumImage,
-    albumId: t.album?.id ?? null,
-    albumUrl: t.album?.external_urls?.spotify ?? null,
-    albumName: t.album?.name ?? null,
-    albumImage: bestAlbumImage,
-    albumReleaseDate: t.album?.release_date ?? null,
-    albumTotalTracks: t.album?.total_tracks ?? null,
+    releaseId: t.album?.id ?? null,
+    releaseUrl: t.album?.external_urls?.spotify ?? null,
+    releaseName: t.album?.name ?? null,
+    releaseImage: bestAlbumImage,
+    releaseDate: t.album?.release_date ?? null,
+    releaseTotalTracks: t.album?.total_tracks ?? null,
     artistId: artists[0]?.id ?? null,
     artistUrl: artists[0]?.external_urls?.spotify ?? null,
     artistImage: null,
@@ -201,8 +201,8 @@ export async function searchSpotifyArtist(
   };
 }
 
-export async function searchSpotifyAlbum(
-  albumName: string,
+export async function searchSpotifyRelease(
+  releaseName: string,
   artistName: string
 ): Promise<{
   id: string | null;
@@ -210,16 +210,16 @@ export async function searchSpotifyAlbum(
   image: string | null;
   releaseDate: string | null;
   totalTracks: number | null;
-  albumType: string | null;
+  releaseType: string | null;
   artists: { id: string; name: string; url: string }[];
 }> {
-  type SpotifyAlbumSearchResult = {
+  type SpotifyReleaseSearchResult = {
     albums?: { items?: { id: string; external_urls: { spotify: string }; images: { url: string; width: number }[]; release_date: string; total_tracks: number; album_type: string; artists: { id: string; name: string; external_urls: { spotify: string } }[] }[] };
   };
-  const empty = { id: null, url: null, image: null, releaseDate: null, totalTracks: null, albumType: null, artists: [] };
+  const empty = { id: null, url: null, image: null, releaseDate: null, totalTracks: null, releaseType: null, artists: [] };
 
-  type AlbumItem = NonNullable<NonNullable<SpotifyAlbumSearchResult["albums"]>["items"]>[number];
-  function pickBestAlbum(items: AlbumItem[], artistHint: string): AlbumItem | null {
+  type ReleaseItem = NonNullable<NonNullable<SpotifyReleaseSearchResult["albums"]>["items"]>[number];
+  function pickBestRelease(items: ReleaseItem[], artistHint: string): ReleaseItem | null {
     if (!items.length) return null;
     if (!artistHint) return items[0];
     const lower = artistHint.toLowerCase().trim();
@@ -231,16 +231,16 @@ export async function searchSpotifyAlbum(
 
   // Try structured search first
   const q = artistName
-    ? encodeURIComponent(`album:${albumName} artist:${artistName}`)
-    : encodeURIComponent(`album:${albumName}`);
-  let data = (await spotifyFetch(`/search?q=${q}&type=album&limit=10`)) as SpotifyAlbumSearchResult | null;
-  let al = pickBestAlbum(data?.albums?.items ?? [], artistName);
+    ? encodeURIComponent(`album:${releaseName} artist:${artistName}`)
+    : encodeURIComponent(`album:${releaseName}`);
+  let data = (await spotifyFetch(`/search?q=${q}&type=album&limit=10`)) as SpotifyReleaseSearchResult | null;
+  let al = pickBestRelease(data?.albums?.items ?? [], artistName);
 
   // Fall back to free-text search if structured search found nothing
   if (!al) {
-    const freeQ = encodeURIComponent(artistName ? `${albumName} ${artistName}` : albumName);
-    data = (await spotifyFetch(`/search?q=${freeQ}&type=album&limit=10`)) as SpotifyAlbumSearchResult | null;
-    al = pickBestAlbum(data?.albums?.items ?? [], artistName);
+    const freeQ = encodeURIComponent(artistName ? `${releaseName} ${artistName}` : releaseName);
+    data = (await spotifyFetch(`/search?q=${freeQ}&type=album&limit=10`)) as SpotifyReleaseSearchResult | null;
+    al = pickBestRelease(data?.albums?.items ?? [], artistName);
   }
 
   // Last resort: return first result if no artist hint
@@ -256,7 +256,7 @@ export async function searchSpotifyAlbum(
     image: bestImage,
     releaseDate: al.release_date ?? null,
     totalTracks: al.total_tracks ?? null,
-    albumType: al.album_type ?? null,
+    releaseType: al.album_type ?? null,
     artists: (al.artists ?? []).map((a) => ({ id: a.id, name: a.name, url: a.external_urls?.spotify ?? "" })),
   };
 }
@@ -287,17 +287,17 @@ export async function getSpotifyArtist(spotifyId: string): Promise<{
   };
 }
 
-export async function getSpotifyArtistAlbums(spotifyId: string): Promise<
-  { id: string; name: string; url: string; image: string | null; releaseDate: string; totalTracks: number; albumType: string }[]
+export async function getSpotifyArtistReleases(spotifyId: string): Promise<
+  { id: string; name: string; url: string; image: string | null; releaseDate: string; totalTracks: number; releaseType: string }[]
 > {
-  type SpotifyAlbumItem = { id: string; name: string; external_urls: { spotify: string }; images: { url: string; width: number }[]; release_date: string; total_tracks: number; album_type: string; artists: { id: string }[] };
-  type SpotifyAlbumsResponse = { items?: SpotifyAlbumItem[]; next?: string | null; total?: number };
+  type SpotifyReleaseItem = { id: string; name: string; external_urls: { spotify: string }; images: { url: string; width: number }[]; release_date: string; total_tracks: number; album_type: string; artists: { id: string }[] };
+  type SpotifyReleasesResponse = { items?: SpotifyReleaseItem[]; next?: string | null; total?: number };
 
-  const allItems: SpotifyAlbumItem[] = [];
+  const allItems: SpotifyReleaseItem[] = [];
   let url: string | null = `/artists/${spotifyId}/albums?include_groups=album%2Csingle%2Ccompilation`;
 
   while (url) {
-    const data = (await spotifyFetch(url)) as SpotifyAlbumsResponse | null;
+    const data = (await spotifyFetch(url)) as SpotifyReleasesResponse | null;
     if (!data?.items) break;
     allItems.push(...data.items);
     // Spotify returns full URL in `next`, extract the path
@@ -316,11 +316,11 @@ export async function getSpotifyArtistAlbums(spotifyId: string): Promise<
       image: (a.images ?? []).sort((x, y) => (y.width || 0) - (x.width || 0))[0]?.url ?? null,
       releaseDate: a.release_date ?? "",
       totalTracks: a.total_tracks ?? 0,
-      albumType: a.album_type ?? "album",
+      releaseType: a.album_type ?? "album",
     }));
 }
 
-export async function getSpotifyAlbumTracks(spotifyId: string): Promise<
+export async function getSpotifyReleaseTracks(spotifyId: string): Promise<
   { id: string; name: string; url: string; durationMs: number; trackNumber: number; artists: { id: string; name: string; url: string }[] }[]
 > {
   const data = (await spotifyFetch(`/albums/${spotifyId}/tracks`)) as {
@@ -336,14 +336,14 @@ export async function getSpotifyAlbumTracks(spotifyId: string): Promise<
   }));
 }
 
-export async function getSpotifyAlbum(spotifyId: string): Promise<{
+export async function getSpotifyRelease(spotifyId: string): Promise<{
   id: string;
   name: string;
   url: string;
   image: string | null;
   releaseDate: string;
   totalTracks: number;
-  albumType: string;
+  releaseType: string;
   artists: { id: string; name: string; url: string }[];
   tracks: { id: string; name: string; url: string; durationMs: number; trackNumber: number; artists: { id: string; name: string; url: string }[] }[];
 } | null> {
@@ -375,7 +375,7 @@ export async function getSpotifyAlbum(spotifyId: string): Promise<{
     image: bestImage,
     releaseDate: data.release_date ?? "",
     totalTracks: data.total_tracks ?? 0,
-    albumType: data.album_type ?? "album",
+    releaseType: data.album_type ?? "album",
     artists: (data.artists ?? []).map((a) => ({ id: a.id, name: a.name, url: a.external_urls?.spotify ?? "" })),
     tracks: allTrackItems.map((t) => ({
       id: t.id,
@@ -458,8 +458,8 @@ export async function searchItunesArtist(
   }
 }
 
-export async function searchItunesAlbum(
-  albumName: string,
+export async function searchItunesRelease(
+  releaseName: string,
   artistName: string
 ): Promise<{
   collectionId: number | null;
@@ -473,7 +473,7 @@ export async function searchItunesAlbum(
 }> {
   const empty = { collectionId: null, collectionViewUrl: null, artworkUrl: null, releaseDate: null, trackCount: null, artistId: null, artistViewUrl: null, collectionType: null };
   try {
-    const query = `${albumName} ${artistName}`;
+    const query = `${releaseName} ${artistName}`;
     const params = new URLSearchParams({ term: query, media: "music", entity: "album", limit: "5" });
     const res = await fetch(`https://itunes.apple.com/search?${params}`);
     if (!res.ok) return empty;
@@ -488,7 +488,7 @@ export async function searchItunesAlbum(
     const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
     const match = data.results?.find((r) => {
       const n = normalize(r.collectionName ?? "");
-      const target = normalize(albumName);
+      const target = normalize(releaseName);
       return n === target || n.includes(target) || target.includes(n);
     }) ?? data.results?.[0];
     if (!match) return empty;
@@ -507,13 +507,13 @@ export async function searchItunesAlbum(
   }
 }
 
-export async function getItunesAlbumTracks(collectionId: number): Promise<{
-  albumName: string | null;
-  albumArt: string | null;
+export async function getItunesReleaseTracks(collectionId: number): Promise<{
+  releaseName: string | null;
+  releaseArt: string | null;
   releaseDate: string | null;
   tracks: { name: string; trackNumber: number; durationMs: number; previewUrl: string | null; artistName: string; trackViewUrl: string | null }[];
 }> {
-  const empty = { albumName: null, albumArt: null, releaseDate: null, tracks: [] };
+  const empty = { releaseName: null, releaseArt: null, releaseDate: null, tracks: [] };
   try {
     const res = await fetch(`https://itunes.apple.com/lookup?id=${collectionId}&entity=song&limit=200`);
     if (!res.ok) return empty;
@@ -527,8 +527,8 @@ export async function getItunesAlbumTracks(collectionId: number): Promise<{
     const collection = data.results?.find((r) => r.wrapperType === "collection");
     const songs = data.results?.filter((r) => r.wrapperType === "track") ?? [];
     return {
-      albumName: collection?.collectionName ?? null,
-      albumArt: collection?.artworkUrl100?.replace("100x100", "600x600") ?? null,
+      releaseName: collection?.collectionName ?? null,
+      releaseArt: collection?.artworkUrl100?.replace("100x100", "600x600") ?? null,
       releaseDate: collection?.releaseDate?.slice(0, 10) ?? null,
       tracks: songs.map((s) => ({
         name: s.trackName ?? "",
@@ -544,7 +544,7 @@ export async function getItunesAlbumTracks(collectionId: number): Promise<{
   }
 }
 
-export async function getItunesArtistAlbums(artistId: number): Promise<
+export async function getItunesArtistReleases(artistId: number): Promise<
   { collectionId: number; name: string; artworkUrl: string | null; releaseDate: string | null; trackCount: number; collectionType: string | null }[]
 > {
   try {
@@ -581,17 +581,17 @@ export async function searchDeezer(
   id: number | null;
   previewUrl: string | null;
   artistId: number | null;
-  albumId: number | null;
-  albumCover: string | null;
+  releaseId: number | null;
+  releaseCover: string | null;
   link: string | null;
   artistLink: string | null;
-  albumLink: string | null;
+  releaseLink: string | null;
 }> {
   try {
     const query = encodeURIComponent(`${track} ${artist}`);
     const res = await fetch(`https://api.deezer.com/search?q=${query}&limit=1`);
     if (!res.ok)
-      return { id: null, previewUrl: null, artistId: null, albumId: null, albumCover: null, link: null, artistLink: null, albumLink: null };
+      return { id: null, previewUrl: null, artistId: null, releaseId: null, releaseCover: null, link: null, artistLink: null, releaseLink: null };
 
     const data = (await res.json()) as {
       data?: {
@@ -604,20 +604,20 @@ export async function searchDeezer(
     };
     const r = data.data?.[0];
     if (!r)
-      return { id: null, previewUrl: null, artistId: null, albumId: null, albumCover: null, link: null, artistLink: null, albumLink: null };
+      return { id: null, previewUrl: null, artistId: null, releaseId: null, releaseCover: null, link: null, artistLink: null, releaseLink: null };
 
     return {
       id: r.id,
       previewUrl: r.preview || null,
       artistId: r.artist?.id ?? null,
-      albumId: r.album?.id ?? null,
-      albumCover: r.album?.cover_medium ?? null,
+      releaseId: r.album?.id ?? null,
+      releaseCover: r.album?.cover_medium ?? null,
       link: r.link ?? null,
       artistLink: r.artist?.link ?? null,
-      albumLink: r.album?.link ?? null,
+      releaseLink: r.album?.link ?? null,
     };
   } catch {
-    return { id: null, previewUrl: null, artistId: null, albumId: null, albumCover: null, link: null, artistLink: null, albumLink: null };
+    return { id: null, previewUrl: null, artistId: null, releaseId: null, releaseCover: null, link: null, artistLink: null, releaseLink: null };
   }
 }
 
@@ -650,7 +650,7 @@ export async function getDeezerArtist(deezerId: number): Promise<{
   }
 }
 
-export async function getDeezerAlbum(deezerId: number): Promise<{
+export async function getDeezerRelease(deezerId: number): Promise<{
   title: string;
   cover: string | null;
   link: string | null;
@@ -672,7 +672,7 @@ export async function getDeezerAlbum(deezerId: number): Promise<{
         data: { id: number; title: string; preview: string; duration: number; artist?: { id: number; name: string }; contributors?: { id: number; name: string }[] }[];
       };
     };
-    const albumArtist = data.artist ? { name: data.artist.name, id: data.artist.id } : null;
+    const releaseArtist = data.artist ? { name: data.artist.name, id: data.artist.id } : null;
     return {
       title: data.title,
       cover: data.cover_medium ?? null,
@@ -685,8 +685,8 @@ export async function getDeezerAlbum(deezerId: number): Promise<{
             ? t.contributors.map((c) => ({ name: c.name, id: c.id }))
             : t.artist
               ? [{ name: t.artist.name, id: t.artist.id }]
-              : albumArtist
-                ? [albumArtist]
+              : releaseArtist
+                ? [releaseArtist]
                 : [];
           return {
             id: t.id,
@@ -723,7 +723,7 @@ export async function getDeezerArtistTopTracks(deezerId: number): Promise<
   }
 }
 
-export async function getDeezerArtistAlbums(deezerId: number): Promise<
+export async function getDeezerArtistReleases(deezerId: number): Promise<
   { id: number; title: string; cover: string | null; releaseDate: string | null; nbTracks: number; type: string; link: string | null }[]
 > {
   try {
@@ -895,23 +895,23 @@ export async function getGeniusArtist(artistId: number): Promise<{
   };
 }
 
-export async function getGeniusAlbumTracks(albumId: number): Promise<{
+export async function getGeniusReleaseTracks(releaseId: number): Promise<{
   name: string | null;
   image: string | null;
   releaseDate: string | null;
   tracks: { title: string; artistNames: string; url: string }[];
 } | null> {
-  const data = (await geniusFetch(`/albums/${albumId}/tracks?per_page=50`)) as {
+  const data = (await geniusFetch(`/albums/${releaseId}/tracks?per_page=50`)) as {
     tracks?: { song: { title: string; url: string; primary_artist: { name: string }; featured_artists?: { name: string }[] } }[];
   } | null;
-  const albumData = (await geniusFetch(`/albums/${albumId}`)) as {
+  const releaseData = (await geniusFetch(`/albums/${releaseId}`)) as {
     album?: { name: string; cover_art_url?: string; release_date_for_display?: string };
   } | null;
   if (!data?.tracks) return null;
   return {
-    name: albumData?.album?.name ?? null,
-    image: albumData?.album?.cover_art_url ?? null,
-    releaseDate: albumData?.album?.release_date_for_display ?? null,
+    name: releaseData?.album?.name ?? null,
+    image: releaseData?.album?.cover_art_url ?? null,
+    releaseDate: releaseData?.album?.release_date_for_display ?? null,
     tracks: data.tracks.map((t) => {
       const featured = t.song.featured_artists?.map((a) => a.name) ?? [];
       const artistNames = featured.length > 0
@@ -922,13 +922,13 @@ export async function getGeniusAlbumTracks(albumId: number): Promise<{
   };
 }
 
-export async function searchGeniusAlbum(
-  albumName: string,
+export async function searchGeniusRelease(
+  releaseName: string,
   artistName: string
 ): Promise<{ id: number | null; url: string | null; image: string | null }> {
   const empty = { id: null, url: null, image: null };
   const data = (await geniusFetch(
-    `/search?q=${encodeURIComponent(`${albumName} ${artistName}`)}`
+    `/search?q=${encodeURIComponent(`${releaseName} ${artistName}`)}`
   )) as { hits?: { result: { id: number; url: string; primary_artist: { name: string }; header_image_url?: string; song_art_image_url?: string } }[] } | null;
   if (!data?.hits?.length) return empty;
   // Search returns songs, not albums — we need to get the album from the song
@@ -939,7 +939,7 @@ export async function searchGeniusAlbum(
       song?: { album?: { id: number; url: string; cover_art_url?: string; name: string } };
     } | null;
     const album = songData?.song?.album;
-    if (album && normalize(album.name).includes(normalize(albumName))) {
+    if (album && normalize(album.name).includes(normalize(releaseName))) {
       return { id: album.id, url: album.url, image: album.cover_art_url ?? null };
     }
   }
@@ -947,15 +947,15 @@ export async function searchGeniusAlbum(
 }
 
 export async function getGeniusArtistSongs(artistId: number): Promise<
-  { title: string; albumName: string | null; albumImage: string | null; releaseDate: string | null; url: string }[]
+  { title: string; releaseName: string | null; releaseImage: string | null; releaseDate: string | null; url: string }[]
 > {
   const data = (await geniusFetch(`/artists/${artistId}/songs?sort=popularity&per_page=50`)) as {
     songs?: { title: string; url: string; release_date_for_display?: string; album?: { name: string; cover_art_url?: string } }[];
   } | null;
   return (data?.songs ?? []).map((s) => ({
     title: s.title,
-    albumName: s.album?.name ?? null,
-    albumImage: s.album?.cover_art_url ?? null,
+    releaseName: s.album?.name ?? null,
+    releaseImage: s.album?.cover_art_url ?? null,
     releaseDate: s.release_date_for_display ?? null,
     url: s.url,
   }));
@@ -991,7 +991,7 @@ export async function searchGeniusArtist(
   return empty;
 }
 
-export async function getGeniusArtistAlbums(artistId: number): Promise<
+export async function getGeniusArtistReleases(artistId: number): Promise<
   { name: string; image: string | null; releaseDate: string | null }[]
 > {
   const allSongs: { album?: { name: string; cover_art_url?: string }; release_date_for_display?: string }[] = [];
@@ -1192,20 +1192,20 @@ export async function enrichTrack(
   spotifyUrl: string | null;
   spotifyArtistId: string | null;
   spotifyArtistUrl: string | null;
-  spotifyAlbumId: string | null;
-  spotifyAlbumUrl: string | null;
+  spotifyReleaseId: string | null;
+  spotifyReleaseUrl: string | null;
   itunesUrl: string | null;
   deezerUrl: string | null;
   deezerIdExt: string | null;
   itunesId: string | null;
   deezerArtistId: string | null;
-  deezerAlbumId: string | null;
+  deezerReleaseId: string | null;
   itunesArtistId: string | null;
-  itunesAlbumId: string | null;
+  itunesReleaseId: string | null;
   itunesArtistUrl: string | null;
-  itunesAlbumUrl: string | null;
+  itunesReleaseUrl: string | null;
   deezerArtistUrl: string | null;
-  deezerAlbumUrl: string | null;
+  deezerReleaseUrl: string | null;
   geniusId: string | null;
   geniusUrl: string | null;
   geniusArtistId: string | null;
@@ -1230,7 +1230,7 @@ export async function enrichTrack(
   }
 
   // Image priority: iTunes > Genius > Deezer
-  const image = itunes.artworkUrl ?? geniusImage ?? deezer.albumCover ?? null;
+  const image = itunes.artworkUrl ?? geniusImage ?? deezer.releaseCover ?? null;
 
   return {
     image,
@@ -1239,20 +1239,20 @@ export async function enrichTrack(
     spotifyUrl: spotify.url,
     spotifyArtistId: spotify.artistId,
     spotifyArtistUrl: spotify.artistUrl,
-    spotifyAlbumId: spotify.albumId,
-    spotifyAlbumUrl: spotify.albumUrl,
+    spotifyReleaseId: spotify.releaseId,
+    spotifyReleaseUrl: spotify.releaseUrl,
     itunesUrl: itunes.trackViewUrl,
     deezerUrl: deezer.link,
     deezerIdExt: deezer.id?.toString() ?? null,
     itunesId: itunes.collectionId?.toString() ?? null,
     deezerArtistId: deezer.artistId?.toString() ?? null,
-    deezerAlbumId: deezer.albumId?.toString() ?? null,
+    deezerReleaseId: deezer.releaseId?.toString() ?? null,
     itunesArtistId: itunes.artistId?.toString() ?? null,
-    itunesAlbumId: itunes.collectionId?.toString() ?? null,
+    itunesReleaseId: itunes.collectionId?.toString() ?? null,
     itunesArtistUrl: itunes.artistViewUrl,
-    itunesAlbumUrl: itunes.collectionViewUrl,
+    itunesReleaseUrl: itunes.collectionViewUrl,
     deezerArtistUrl: deezer.artistLink,
-    deezerAlbumUrl: deezer.albumLink,
+    deezerReleaseUrl: deezer.releaseLink,
     geniusId: genius.id?.toString() ?? null,
     geniusUrl: genius.url,
     geniusArtistId: genius.artistId?.toString() ?? null,

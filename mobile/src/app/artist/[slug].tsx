@@ -19,7 +19,7 @@ type TopTrack = {
   id: string;
   name: string;
   artist: string;
-  album: string;
+  release: string;
   image?: string;
   slug?: string;
 };

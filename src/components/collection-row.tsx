@@ -7,7 +7,7 @@ import EntityLink from "@/components/entity-link";
 import { useImageColor } from "@/lib/use-image-color";
 
 type CollectionItem = {
-  type: "track" | "artist" | "album" | "user" | "playlist" | "collection";
+  type: "track" | "artist" | "release" | "user" | "playlist" | "collection";
   id: string;
   name: string;
   subtitle?: string;
@@ -27,7 +27,7 @@ function TrackCard({ item }: { item: CollectionItem }) {
     <EntityLink
       track={item.name}
       artist={item.subtitle ?? ""}
-      album={(item.extra?.album as string) ?? undefined}
+      release={(item.extra?.release as string) ?? undefined}
       type="track"
       className="group flex flex-col items-center shrink-0 w-[140px] text-center"
     >
@@ -103,12 +103,12 @@ function ArtistCard({ item }: { item: CollectionItem }) {
   );
 }
 
-function AlbumCard({ item }: { item: CollectionItem }) {
+function ReleaseCard({ item }: { item: CollectionItem }) {
   return (
     <EntityLink
       artist={item.subtitle?.split(" · ")[0] ?? ""}
-      album={item.name}
-      type="album"
+      release={item.name}
+      type="release"
       className="group/sleeve flex flex-col shrink-0 w-[160px] text-left"
     >
       <div className="relative aspect-square pr-3">
@@ -393,7 +393,7 @@ function ItemCard({ item }: { item: CollectionItem }) {
   switch (item.type) {
     case "track": return <TrackCard item={item} />;
     case "artist": return <ArtistCard item={item} />;
-    case "album": return <AlbumCard item={item} />;
+    case "release": return <ReleaseCard item={item} />;
     case "playlist": return <PlaylistCard item={item} />;
     case "user": return <UserCard item={item} />;
     case "collection": return <InternalCollectionCard item={item} />;

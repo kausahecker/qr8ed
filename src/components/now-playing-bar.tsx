@@ -9,7 +9,7 @@ import QueuePanel from "@/components/queue-panel";
 type PlayingSession = {
   track: string;
   artist: string;
-  album: string | null;
+  release: string | null;
   image: string | null;
   device: string | null;
   app: string | null;
@@ -20,15 +20,15 @@ type PlayingSession = {
 type DesktopSession = {
   track: string;
   artist: string;
-  album: string | null;
+  release: string | null;
   app: string;
 };
 
 type MediaStatus = {
   title: string;
   artist: string;
-  album: string | null;
-  albumArtist: string | null;
+  release: string | null;
+  releaseArtist: string | null;
   thumbnail: string | null;
   playbackStatus: "playing" | "paused" | "stopped" | "closed" | "opened" | "changing" | "unknown";
   shuffle: boolean | null;
@@ -85,7 +85,7 @@ export default function NowPlayingSidebar() {
   const volRef = useRef<HTMLDivElement>(null);
   const seekCooldownUntil = useRef(0);
   const [androidMedia, setAndroidMedia] = useState<{
-    track: string; artist: string; album: string | null; image: string | null;
+    track: string; artist: string; release: string | null; image: string | null;
     playbackStatus: string; position: number; duration: number; app: string;
   } | null>(null);
 
@@ -172,7 +172,7 @@ export default function NowPlayingSidebar() {
           body: JSON.stringify({
             track: status.title,
             artist: status.artist,
-            album: status.album,
+            release: status.release,
             image: status.thumbnail,
             playbackStatus: status.playbackStatus,
             position: status.timeline?.position ?? 0,
@@ -450,13 +450,13 @@ export default function NowPlayingSidebar() {
   const serverOnly = playing.filter((s) => !desktopKeys.has(`${s.track}|${s.artist}|${s.app ?? ""}`));
   const serverByKey = new Map(playing.map((s) => [`${s.track}|${s.artist}`, s]));
 
-  const allSessions: { track: string; artist: string; album: string | null; image: string | null; app: string | null; device: string | null; source: string | undefined }[] = [];
+  const allSessions: { track: string; artist: string; release: string | null; image: string | null; app: string | null; device: string | null; source: string | undefined }[] = [];
 
   if (ytActive) {
     allSessions.push({
       track: yt.track!.name,
       artist: yt.track!.artistName,
-      album: yt.track!.albumName ?? null,
+      release: yt.track!.releaseName ?? null,
       image: yt.track!.image ?? null,
       app: "qr8ed",
       device: null,
@@ -469,7 +469,7 @@ export default function NowPlayingSidebar() {
     allSessions.push({
       track: androidMedia!.track,
       artist: androidMedia!.artist,
-      album: androidMedia!.album,
+      release: androidMedia!.release,
       image: androidMedia!.image ?? serverMatch?.image ?? null,
       app: androidMedia!.app,
       device: "This Phone",
@@ -482,7 +482,7 @@ export default function NowPlayingSidebar() {
     allSessions.push({
       track: remoteSrc!.track!,
       artist: remoteSrc!.artist ?? "",
-      album: remoteSrc!.album,
+      release: remoteSrc!.release,
       image: remoteSrc!.image ?? serverMatch?.image ?? null,
       app: remoteSrc!.app ?? "Desktop",
       device: "Desktop",
@@ -494,7 +494,7 @@ export default function NowPlayingSidebar() {
     allSessions.push(...desktopSessions.map((s) => {
       const server = serverByKey.get(`${s.track}|${s.artist}`);
       return {
-        track: s.track, artist: s.artist, album: s.album,
+        track: s.track, artist: s.artist, release: s.release,
         image: mediaStatus?.thumbnail ?? server?.image ?? null,
         app: s.app, device: "This device" as string | null, source: undefined as string | undefined,
       };
@@ -506,7 +506,7 @@ export default function NowPlayingSidebar() {
   for (const s of serverOnly) {
     if (!coveredKeys.has(`${s.track}|${s.artist}`)) {
       allSessions.push({
-        track: s.track, artist: s.artist, album: s.album, image: s.image,
+        track: s.track, artist: s.artist, release: s.release, image: s.image,
         app: s.app, device: s.device, source: s.source,
       });
     }

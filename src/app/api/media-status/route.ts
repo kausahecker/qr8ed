@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
   const state = {
     track: body.track ?? null,
     artist: body.artist ?? null,
-    album: body.album ?? null,
+    release: body.release ?? null,
     image: body.image ?? null,
     playbackStatus: body.playbackStatus ?? "unknown",
     position: body.position ?? 0,

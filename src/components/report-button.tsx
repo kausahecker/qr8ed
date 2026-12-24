@@ -12,7 +12,7 @@ const REASONS = [
 ] as const;
 
 type Props = {
-  entityType: "track" | "artist" | "album";
+  entityType: "track" | "artist" | "release";
   entityId: string;
   entityName: string;
   fields?: { value: string; label: string }[];

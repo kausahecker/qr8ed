@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
   }
 
-  if (!["track", "artist", "album"].includes(entityType)) {
+  if (!["track", "artist", "release"].includes(entityType)) {
     return NextResponse.json({ error: "Invalid entity type" }, { status: 400 });
   }
 
@@ -73,8 +73,8 @@ export async function GET(req: NextRequest) {
         entity = await prisma.track.findUnique({ where: { id: r.entityId }, select: { name: true, slug: true, image: true } });
       } else if (r.entityType === "artist") {
         entity = await prisma.artist.findUnique({ where: { id: r.entityId }, select: { name: true, slug: true, image: true } });
-      } else if (r.entityType === "album") {
-        entity = await prisma.album.findUnique({ where: { id: r.entityId }, select: { name: true, slug: true, image: true } });
+      } else if (r.entityType === "release") {
+        entity = await prisma.release.findUnique({ where: { id: r.entityId }, select: { name: true, slug: true, image: true } });
       }
       return { ...r, entity };
     })

@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
   let image = await fetchItunesArt(track, artist);
   if (!image) {
     const deezer = await searchDeezer(track, artist);
-    if (deezer.albumCover) image = deezer.albumCover;
+    if (deezer.releaseCover) image = deezer.releaseCover;
   }
 
   return NextResponse.json({ image });

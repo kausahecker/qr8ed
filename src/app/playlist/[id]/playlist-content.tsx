@@ -41,7 +41,7 @@ type Track = {
   id: string;
   name: string;
   artists: string;
-  album: string;
+  release: string;
   image?: string;
   duration_ms: number;
   url?: string;
@@ -141,7 +141,7 @@ export default function PlaylistContent() {
   const filteredTracks = filterQuery.trim()
     ? tracks.filter((t) => {
         const q = filterQuery.toLowerCase();
-        return t.name.toLowerCase().includes(q) || t.artists.toLowerCase().includes(q) || (t.album && t.album.toLowerCase().includes(q));
+        return t.name.toLowerCase().includes(q) || t.artists.toLowerCase().includes(q) || (t.release && t.release.toLowerCase().includes(q));
       })
     : tracks;
 
@@ -211,7 +211,7 @@ export default function PlaylistContent() {
           track: {
             name: t.name,
             artistName: primaryArtist(t.artists),
-            albumName: (t.album ?? null) as string | null,
+            releaseName: (t.release ?? null) as string | null,
             image: (t.image ?? null) as string | null,
             slug: slugify(`${primaryArtist(t.artists)}-${t.name}`),
           },
@@ -244,7 +244,7 @@ export default function PlaylistContent() {
           track: {
             name: t.name,
             artistName: primaryArtist(t.artists),
-            albumName: (t.album ?? null) as string | null,
+            releaseName: (t.release ?? null) as string | null,
             image: (t.image ?? null) as string | null,
             slug: slugify(`${primaryArtist(t.artists)}-${t.name}`),
           },
@@ -509,11 +509,11 @@ export default function PlaylistContent() {
         const res = await fetch(`/api/spotify/search?q=${encodeURIComponent(query)}`);
         const data = await res.json();
         setSearchResults(
-          (data.tracks ?? []).map((t: { id: string; name: string; artist: string; album: string; image?: string; duration_ms: number; url?: string }) => ({
+          (data.tracks ?? []).map((t: { id: string; name: string; artist: string; release: string; image?: string; duration_ms: number; url?: string }) => ({
             id: t.id,
             name: t.name,
             artists: t.artist,
-            album: t.album,
+            release: t.release,
             image: t.image,
             duration_ms: t.duration_ms,
             url: t.url,
@@ -538,7 +538,7 @@ export default function PlaylistContent() {
           tracks: [{
             trackName: track.name,
             artist: track.artists,
-            album: track.album,
+            release: track.release,
             image: track.image,
             duration: track.duration_ms,
             spotifyId: track.spotifyId,
@@ -684,9 +684,9 @@ export default function PlaylistContent() {
                     {/* Label texture — subtle horizontal lines */}
                     <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: "repeating-linear-gradient(0deg, transparent 0px, transparent 2px, rgba(255,255,255,0.03) 2px, rgba(255,255,255,0.03) 3px)", backgroundSize: "100% 4px" }} />
 
-                    {/* Label content: album art + playlist info */}
+                    {/* Label content: release art + playlist info */}
                     <div className="absolute inset-0 flex items-center px-[4%] gap-[3%]">
-                      {/* Album art thumbnail on label */}
+                      {/* Release art thumbnail on label */}
                       <div
                         className="shrink-0 overflow-hidden group/img relative"
                         style={{ width: "22%", height: "78%", borderRadius: "3px", border: "1px solid rgba(255,255,255,0.15)", boxShadow: "0 2px 6px rgba(0,0,0,0.4)" }}
@@ -929,7 +929,7 @@ export default function PlaylistContent() {
                               track: {
                                 name: t.name,
                                 artistName: primaryArtist(t.artists),
-                                albumName: (t.album ?? null) as string | null,
+                                releaseName: (t.release ?? null) as string | null,
                                 image: (t.image ?? null) as string | null,
                                 slug: slugify(`${primaryArtist(t.artists)}-${t.name}`),
                               },
@@ -1266,7 +1266,7 @@ export default function PlaylistContent() {
               <span className="w-8 text-center">#</span>
               <span className="w-10" />
               <span className="flex-1">Title</span>
-              {tracks.some((t) => t.album && t.album.trim()) && <span className="hidden sm:block w-40 truncate">Album</span>}
+              {tracks.some((t) => t.release && t.release.trim()) && <span className="hidden sm:block w-40 truncate">Release</span>}
               {tracks.some((t) => t.duration_ms > 0) && <span className="w-12 text-right">
                 <Clock className="inline h-3.5 w-3.5" />
               </span>}
@@ -1318,7 +1318,7 @@ export default function PlaylistContent() {
                     </button>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <Link href={`/track/${slugify(`${primaryArtist(track.artists)}-${track.name}`)}?track=${encodeURIComponent(track.name)}&artist=${encodeURIComponent(primaryArtist(track.artists))}${track.album ? `&album=${encodeURIComponent(track.album)}` : ""}`} className="truncate text-sm font-medium group-hover:text-accent group-active:text-accent transition-colors block">{track.name}</Link>
+                  <Link href={`/track/${slugify(`${primaryArtist(track.artists)}-${track.name}`)}?track=${encodeURIComponent(track.name)}&artist=${encodeURIComponent(primaryArtist(track.artists))}${track.release ? `&release=${encodeURIComponent(track.release)}` : ""}`} className="truncate text-sm font-medium group-hover:text-accent group-active:text-accent transition-colors block">{track.name}</Link>
                   <span className="truncate text-xs text-muted block">
                     {track.artists.split(/\s*(?:&(?!\s*the\b)|,|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*/i).filter(Boolean).map((name, i, arr) => (
                       <span key={name.trim()}>
@@ -1328,8 +1328,8 @@ export default function PlaylistContent() {
                     ))}
                   </span>
                 </div>
-                {tracks.some((t) => t.album && t.album.trim()) && (track.album && track.album.trim() ? (
-                  <Link href={`/album/${slugify(`${primaryArtist(track.artists)}-${track.album}`)}?album=${encodeURIComponent(track.album)}&artist=${encodeURIComponent(primaryArtist(track.artists))}`} className="hidden sm:block w-40 truncate text-xs text-muted hover:text-accent active:text-accent transition-colors">{track.album}</Link>
+                {tracks.some((t) => t.release && t.release.trim()) && (track.release && track.release.trim() ? (
+                  <Link href={`/release/${slugify(`${primaryArtist(track.artists)}-${track.release}`)}?release=${encodeURIComponent(track.release)}&artist=${encodeURIComponent(primaryArtist(track.artists))}`} className="hidden sm:block w-40 truncate text-xs text-muted hover:text-accent active:text-accent transition-colors">{track.release}</Link>
                 ) : (
                   <span className="hidden sm:block w-40 truncate text-xs text-muted" />
                 ))}
@@ -1345,7 +1345,7 @@ export default function PlaylistContent() {
                           track: {
                             name: track.name,
                             artistName: primaryArtist(track.artists),
-                            albumName: track.album ?? null,
+                            releaseName: track.release ?? null,
                             image: track.image ?? null,
                             slug: slugify(`${primaryArtist(track.artists)}-${track.name}`),
                           },

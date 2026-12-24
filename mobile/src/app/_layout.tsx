@@ -18,7 +18,7 @@ export default function RootLayout() {
         <Stack.Screen name="login" options={{ animation: "fade" }} />
         <Stack.Screen name="track/[slug]" options={{ headerShown: true, headerTitle: "", headerTransparent: true, headerTintColor: colors.foreground }} />
         <Stack.Screen name="artist/[slug]" options={{ headerShown: true, headerTitle: "", headerTransparent: true, headerTintColor: colors.foreground }} />
-        <Stack.Screen name="album/[slug]" options={{ headerShown: true, headerTitle: "", headerTransparent: true, headerTintColor: colors.foreground }} />
+        <Stack.Screen name="release/[slug]" options={{ headerShown: true, headerTitle: "", headerTransparent: true, headerTintColor: colors.foreground }} />
         <Stack.Screen name="playlist/[id]" options={{ headerShown: true, headerTitle: "", headerTransparent: true, headerTintColor: colors.foreground }} />
         <Stack.Screen name="user/[id]" options={{ headerShown: true, headerTitle: "", headerTransparent: true, headerTintColor: colors.foreground }} />
         <Stack.Screen name="connections" options={{ headerShown: true, headerTitle: "Connections", headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.foreground }} />

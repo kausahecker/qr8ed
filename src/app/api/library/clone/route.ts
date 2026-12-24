@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
         playlistId: cloned.id,
         trackName: t.trackName,
         artist: t.artist,
-        album: t.album,
+        release: t.release,
         image: t.image,
         duration: t.duration,
         spotifyId: t.spotifyId,

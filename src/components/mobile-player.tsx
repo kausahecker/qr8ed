@@ -192,8 +192,8 @@ export default function MobilePlayer({ open, onClose }: { open: boolean; onClose
         <div className="px-8 shrink-0">
           <h2 className="text-xl font-bold truncate">{track?.name ?? "Not Playing"}</h2>
           <p className="text-sm text-muted truncate mt-0.5">{track?.artistName ?? ""}</p>
-          {track?.albumName && (
-            <p className="text-xs text-muted/60 truncate mt-0.5">{track.albumName}</p>
+          {track?.releaseName && (
+            <p className="text-xs text-muted/60 truncate mt-0.5">{track.releaseName}</p>
           )}
         </div>
 

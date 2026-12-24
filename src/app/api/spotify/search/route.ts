@@ -4,7 +4,7 @@ import { getClientToken } from "@/lib/spotify-public";
 export async function GET(request: NextRequest) {
   const q = request.nextUrl.searchParams.get("q")?.trim();
   if (!q) {
-    return NextResponse.json({ tracks: [], artists: [], albums: [], playlists: [] });
+    return NextResponse.json({ tracks: [], artists: [], releases: [], playlists: [] });
   }
 
   const token = await getClientToken();
@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   });
 
   if (!res.ok) {
-    return NextResponse.json({ tracks: [], artists: [], albums: [], playlists: [] });
+    return NextResponse.json({ tracks: [], artists: [], releases: [], playlists: [] });
   }
 
   const data = await res.json();
@@ -54,7 +54,7 @@ export async function GET(request: NextRequest) {
     url: a.external_urls?.spotify,
   }));
 
-  const albums = (data.albums?.items ?? []).filter(Boolean).map((a: {
+  const releases = (data.albums?.items ?? []).filter(Boolean).map((a: {
     id: string;
     name: string;
     images: { url: string }[];
@@ -90,5 +90,5 @@ export async function GET(request: NextRequest) {
     url: p.external_urls?.spotify,
   }));
 
-  return NextResponse.json({ tracks, artists, albums, playlists });
+  return NextResponse.json({ tracks, artists, releases, playlists });
 }

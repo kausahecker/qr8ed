@@ -9,7 +9,7 @@ import SaveButton from "../../components/save-button";
 type TrackData = {
   name: string;
   artist: string;
-  album?: string;
+  release?: string;
   image?: string;
   duration_ms?: number;
   key?: string;
@@ -63,7 +63,7 @@ export default function TrackScreen() {
         )}
         <Text style={styles.trackName}>{displayName}</Text>
         <Text style={styles.trackArtist}>{displayArtist}</Text>
-        {data?.album && <Text style={styles.trackAlbum}>{data.album}</Text>}
+        {data?.release && <Text style={styles.trackRelease}>{data.release}</Text>}
         <SaveButton type="track" slug={slug!} name={displayName} artist={displayArtist} image={data?.image} />
       </View>
 
@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
   artPlaceholder: { backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
   trackName: { fontSize: fontSize.xxl, fontWeight: "800", color: colors.foreground, textAlign: "center" },
   trackArtist: { fontSize: fontSize.lg, color: colors.mutedForeground, marginTop: 4, textAlign: "center" },
-  trackAlbum: { fontSize: fontSize.md, color: colors.muted, marginTop: 2, textAlign: "center" },
+  trackRelease: { fontSize: fontSize.md, color: colors.muted, marginTop: 2, textAlign: "center" },
   features: {
     flexDirection: "row", justifyContent: "space-around",
     marginHorizontal: spacing.lg, marginVertical: spacing.lg,

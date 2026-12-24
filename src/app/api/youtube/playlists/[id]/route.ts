@@ -39,7 +39,7 @@ export async function GET(
       id: t.videoId,
       name: t.name,
       artists: t.artists,
-      album: t.album,
+      release: t.release,
       image: t.image,
       duration_ms: t.duration_ms,
       url: t.url,

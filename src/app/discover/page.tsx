@@ -14,7 +14,7 @@ function titleCase(s: string) {
 }
 
 type Track = {
-  id: string; name: string; artist: string; album: string;
+  id: string; name: string; artist: string; release: string;
   image?: string; duration_ms: number; url?: string;
 };
 
@@ -23,7 +23,7 @@ type Artist = {
   genres: string[]; followers: number; url?: string;
 };
 
-type Album = {
+type Release = {
   id: string; name: string; image?: string; artist: string;
   releaseDate: string; totalTracks: number; type: string; url?: string;
 };
@@ -45,7 +45,7 @@ type CollectionData = {
   entityTypes: string[];
   empty?: boolean;
   items: {
-    type: "track" | "artist" | "album" | "user" | "playlist";
+    type: "track" | "artist" | "release" | "user" | "playlist";
     id: string;
     name: string;
     subtitle?: string;
@@ -172,7 +172,7 @@ function DiscoverContent() {
   const [discoverQuery, setDiscoverQuery] = useState(searchParams.get("q") ?? "");
   const [searchResults, setSearchResults] = useState<Track[]>([]);
   const [searchArtists, setSearchArtists] = useState<Artist[]>([]);
-  const [searchAlbums, setSearchAlbums] = useState<Album[]>([]);
+  const [searchReleases, setSearchReleases] = useState<Release[]>([]);
   const [searchPlaylists, setSearchPlaylists] = useState<Playlist[]>([]);
   const [searchUsers, setSearchUsers] = useState<UserResult[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -212,7 +212,7 @@ function DiscoverContent() {
     if (!q) {
       setSearchResults([]);
       setSearchArtists([]);
-      setSearchAlbums([]);
+      setSearchReleases([]);
       setSearchPlaylists([]);
       setSearchUsers([]);
       return;
@@ -225,7 +225,7 @@ function DiscoverContent() {
       ]).then(([music, people]) => {
         setSearchResults(music.tracks ?? []);
         setSearchArtists(music.artists ?? []);
-        setSearchAlbums(music.albums ?? []);
+        setSearchReleases(music.releases ?? []);
         setSearchPlaylists(music.playlists ?? []);
         setSearchUsers(people.users ?? []);
       }).finally(() => setSearchLoading(false));
@@ -258,7 +258,7 @@ function DiscoverContent() {
             <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted pointer-events-none" />
             <input
               type="text"
-              placeholder="Search artists, albums, songs, playlists, people..."
+              placeholder="Search artists, releases, songs, playlists, people..."
               value={discoverQuery}
               onChange={(e) => setDiscoverQuery(e.target.value)}
               className="w-full rounded-xl ring-1 ring-border bg-surface/80 py-2.5 pl-10 pr-10 text-sm text-foreground placeholder:text-muted outline-none transition-all focus:ring-accent"
@@ -280,7 +280,7 @@ function DiscoverContent() {
               <div className="flex justify-center py-12">
                 <div className="h-7 w-7 animate-spin rounded-full border-2 border-muted border-t-accent" />
               </div>
-            ) : searchResults.length === 0 && searchArtists.length === 0 && searchAlbums.length === 0 && searchPlaylists.length === 0 && searchUsers.length === 0 ? (
+            ) : searchResults.length === 0 && searchArtists.length === 0 && searchReleases.length === 0 && searchPlaylists.length === 0 && searchUsers.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
                 <Search className="h-10 w-10 mb-3 opacity-30" />
                 <p className="text-sm">No results for &ldquo;{discoverQuery}&rdquo;</p>
@@ -398,20 +398,20 @@ function DiscoverContent() {
                   </div>
                 )}
 
-                {searchAlbums.length > 0 && (
+                {searchReleases.length > 0 && (
                   <div>
                     <h3 className="flex items-center gap-2 text-xs font-semibold text-muted uppercase tracking-widest mb-4">
                       <span className="h-1 w-1 rounded-full bg-accent" />
-                      Albums
+                      Releases
                     </h3>
                     <div className="grid grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-                      {searchAlbums.map((a) => (
+                      {searchReleases.map((a) => (
                         <EntityLink
                           key={a.id}
                           artist={a.artist}
-                          album={a.name}
+                          release={a.name}
                           spotifyId={a.id}
-                          type="album"
+                          type="release"
                           className="group/sleeve text-left"
                         >
                           <div className="relative aspect-square pr-4">
@@ -469,7 +469,7 @@ function DiscoverContent() {
                           key={t.id}
                           track={t.name}
                           artist={t.artist}
-                          album={t.album}
+                          release={t.release}
                           type="track"
                           className="group text-center"
                         >
@@ -564,7 +564,7 @@ function DiscoverContent() {
         ) : (
           <div className="flex flex-col items-center justify-center py-20 text-muted">
             <Search className="h-14 w-14 mb-4 opacity-25" />
-            <p className="text-sm font-medium tracking-tight">Search for artists, albums, songs, playlists, and people</p>
+            <p className="text-sm font-medium tracking-tight">Search for artists, releases, songs, playlists, and people</p>
             <p className="text-xs mt-1 text-muted-foreground">Start typing to discover music and find friends</p>
           </div>
         )}

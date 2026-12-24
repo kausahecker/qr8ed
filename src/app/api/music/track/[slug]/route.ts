@@ -3,14 +3,14 @@ import { prisma } from "@/lib/db";
 import {
   searchSpotifyTrack,
   enrichTrack,
-  makeAlbumSlug,
+  makeReleaseSlug,
   makeArtistSlug,
   makeTrackSlug,
 } from "@/lib/music-services";
 
 const trackInclude = {
   artist: { select: { id: true, name: true, slug: true, image: true, spotifyUrl: true, itunesUrl: true, deezerUrl: true } },
-  album: { select: { id: true, name: true, slug: true, image: true, spotifyUrl: true, itunesUrl: true, deezerUrl: true } },
+  release: { select: { id: true, name: true, slug: true, image: true, spotifyUrl: true, itunesUrl: true, deezerUrl: true } },
   trackArtists: { select: { role: true, artist: { select: { id: true, name: true, slug: true } } }, orderBy: { id: "asc" as const } },
 };
 export async function GET(
@@ -133,28 +133,28 @@ async function resolveTrackFromSlug(correctSlug: string, hintTrack?: string | nu
   }
   if (!artist) return null;
 
-  let albumId: string | null = null;
-  if (sp.albumName) {
-    const albumSlug = makeAlbumSlug(sp.albumName, primaryArtist.name);
-    let album = await prisma.album.findUnique({ where: { slug: albumSlug } });
-    if (!album) {
-      album = await prisma.album.create({
+  let releaseId: string | null = null;
+  if (sp.releaseName) {
+    const releaseSlug = makeReleaseSlug(sp.releaseName, primaryArtist.name);
+    let releaseRecord = await prisma.release.findUnique({ where: { slug: releaseSlug } });
+    if (!releaseRecord) {
+      releaseRecord = await prisma.release.create({
         data: {
-          name: sp.albumName!,
-          slug: albumSlug,
+          name: sp.releaseName!,
+          slug: releaseSlug,
           artistId: artist.id,
-          image: sp.albumImage ?? enriched.image,
-          releaseDate: sp.albumReleaseDate,
-          totalTracks: sp.albumTotalTracks ?? 0,
-          spotifyId: sp.albumId,
-          spotifyUrl: sp.albumUrl,
+          image: sp.releaseImage ?? enriched.image,
+          releaseDate: sp.releaseDate,
+          totalTracks: sp.releaseTotalTracks ?? 0,
+          spotifyId: sp.releaseId,
+          spotifyUrl: sp.releaseUrl,
         },
       }).catch(() => null);
-      if (!album) {
-        album = await prisma.album.findUnique({ where: { slug: albumSlug } });
+      if (!releaseRecord) {
+        releaseRecord = await prisma.release.findUnique({ where: { slug: releaseSlug } });
       }
     }
-    albumId = album?.id ?? null;
+    releaseId = releaseRecord?.id ?? null;
   }
 
   const existingTrack = await prisma.track.findUnique({ where: { slug } });
@@ -164,7 +164,7 @@ async function resolveTrackFromSlug(correctSlug: string, hintTrack?: string | nu
       data: {
         name: trackName,
         artistId: artist.id,
-        albumId,
+        releaseId,
         spotifyId: sp.id,
         spotifyUrl: sp.url,
         image: enriched.image ?? existingTrack.image,
@@ -184,7 +184,7 @@ async function resolveTrackFromSlug(correctSlug: string, hintTrack?: string | nu
         name: trackName,
         slug,
         artistId: artist.id,
-        albumId,
+        releaseId,
         image: enriched.image,
         durationMs: sp.durationMs ?? enriched.durationMs ?? undefined,
         previewUrl: enriched.previewUrl,

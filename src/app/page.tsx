@@ -94,7 +94,7 @@ type ActivityEntry = {
   id: string;
   track: string;
   artist: string;
-  album: string | null;
+  release: string | null;
   image: string | null;
   device: string | null;
   app: string | null;
@@ -228,7 +228,7 @@ export default function Home() {
         id: `android-${d.track}-${d.artist}`,
         track: d.track,
         artist: d.artist,
-        album: d.album || null,
+        release: d.album || null,
         image: d.image || null,
         device: null,
         app: d.app || "External",
@@ -291,7 +291,7 @@ export default function Home() {
     id: `yt-${yt.videoId}`,
     track: yt.track.name,
     artist: yt.track.artistName,
-    album: yt.track.albumName ?? null,
+    release: yt.track.releaseName ?? null,
     image: yt.track.image ?? null,
     device: null,
     app: "qr8ed",
@@ -351,7 +351,7 @@ export default function Home() {
       yt.play(res.videoId, {
         name: activeEntry.track,
         artistName: activeEntry.artist,
-        albumName: activeEntry.album ?? null,
+        releaseName: activeEntry.release ?? null,
         image: activeEntry.image ?? null,
         slug: resolveRes?.slug ?? activeEntry.track.toLowerCase().replace(/\s+/g, "-"),
       });
@@ -374,7 +374,7 @@ export default function Home() {
         />
       )}
       <div className="relative z-10 flex flex-col sm:flex-row h-full min-h-0">
-        {/* Mobile: horizontal album art timeline */}
+        {/* Mobile: horizontal release art timeline */}
         {(currentlyPlaying || history.length > 0) && (
           <div className="flex sm:hidden items-center gap-2 px-3 py-2.5 overflow-x-auto scrollbar-hide shrink-0 border-b border-border/40">
             {currentlyPlaying && (
@@ -427,7 +427,7 @@ export default function Home() {
           </div>
         )}
 
-        {/* Desktop: vertical album art timeline */}
+        {/* Desktop: vertical release art timeline */}
         <div
           className="hidden sm:flex flex-col items-center gap-1.5 py-4 px-3 overflow-y-auto scrollbar-hide shrink-0 border-r border-border/40"
           onMouseLeave={() => { if (!pinnedId) setHoveredId(null); }}
@@ -553,7 +553,7 @@ export default function Home() {
                     <EntityLink
                       track={activeEntry.track}
                       artist={activeEntry.artist}
-                      album={activeEntry.album}
+                      release={activeEntry.release}
                       type="track"
                       className="text-base sm:text-lg font-bold leading-tight hover:text-accent active:text-accent transition-colors truncate block"
                     >
@@ -573,14 +573,14 @@ export default function Home() {
                         </span>
                       ))}
                     </span>
-                    {activeEntry.album && (
+                    {activeEntry.release && (
                       <EntityLink
                         artist={activeEntry.artist}
-                        album={activeEntry.album}
-                        type="album"
+                        release={activeEntry.release}
+                        type="release"
                         className="text-xs text-muted/60 hover:text-accent active:text-accent transition-colors truncate block mt-0.5"
                       >
-                        {activeEntry.album}
+                        {activeEntry.release}
                       </EntityLink>
                     )}
                     <div className="flex items-center gap-3 mt-2 text-[11px] text-muted-foreground/50">

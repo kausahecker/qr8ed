@@ -5,7 +5,7 @@ import { getAuthUser } from "@/lib/auth-helpers";
 function plural(n: number, word: string) { return `${n} ${word}${n === 1 ? "" : "s"}`; }
 
 type CollectionItem = {
-  type: "track" | "artist" | "album" | "user" | "playlist";
+  type: "track" | "artist" | "release" | "user" | "playlist";
   id: string;
   name: string;
   subtitle?: string;
@@ -68,7 +68,7 @@ async function recentlyPlayedByFriends(userId: string): Promise<Collection | nul
         name: s.track,
         subtitle: s.artist,
         image: s.image,
-        extra: { friendName: friend?.name ?? "A friend", friendImage: friend?.image, album: s.album },
+        extra: { friendName: friend?.name ?? "A friend", friendImage: friend?.image, release: s.release },
       });
       if (items.length >= 15) break;
     }
@@ -101,7 +101,7 @@ async function recentlyPlayedByFriends(userId: string): Promise<Collection | nul
       name: s.track,
       subtitle: s.artist,
       image: s.image,
-      extra: { friendName: friend?.name ?? "A friend", friendImage: friend?.image, album: s.album },
+      extra: { friendName: friend?.name ?? "A friend", friendImage: friend?.image, release: s.release },
     });
     if (items.length >= 15) break;
   }
@@ -133,7 +133,7 @@ async function topSongsThisWeek(): Promise<Collection | null> {
     const latest = await prisma.scrobble.findFirst({
       where: { track: s.track, artist: s.artist, timestamp: { gte: oneWeekAgo } },
       orderBy: { timestamp: "desc" },
-      select: { id: true, image: true, album: true },
+      select: { id: true, image: true, release: true },
     });
     items.push({
       type: "track",
@@ -141,7 +141,7 @@ async function topSongsThisWeek(): Promise<Collection | null> {
       name: s.track,
       subtitle: s.artist,
       image: latest?.image,
-      extra: { plays: s._count.id, album: latest?.album },
+      extra: { plays: s._count.id, release: latest?.release },
     });
   }
 
@@ -560,11 +560,11 @@ async function completeTheDiscography(userId: string): Promise<Collection | null
     });
     if (!artist) continue;
 
-    const allAlbums = await prisma.album.findMany({
+    const allReleases = await prisma.release.findMany({
       where: { artistId: artist.id },
-      select: { id: true, name: true, slug: true, image: true, albumType: true },
+      select: { id: true, name: true, slug: true, image: true, releaseType: true },
     });
-    if (allAlbums.length <= 1) continue;
+    if (allReleases.length <= 1) continue;
 
     const myTracks = await prisma.scrobble.groupBy({
       by: ["track"],
@@ -572,20 +572,20 @@ async function completeTheDiscography(userId: string): Promise<Collection | null
     });
     const myTrackNames = new Set(myTracks.map((t) => t.track.toLowerCase()));
 
-    for (const album of allAlbums) {
-      const albumTracks = await prisma.track.findMany({
-        where: { albumId: album.id },
+    for (const rel of allReleases) {
+      const relTracks = await prisma.track.findMany({
+        where: { releaseId: rel.id },
         select: { name: true },
       });
-      const listened = albumTracks.filter((t) => myTrackNames.has(t.name.toLowerCase()));
-      if (listened.length === 0 && albumTracks.length > 0) {
+      const listened = relTracks.filter((t) => myTrackNames.has(t.name.toLowerCase()));
+      if (listened.length === 0 && relTracks.length > 0) {
         items.push({
-          type: "album",
-          id: album.id,
-          name: album.name,
-          subtitle: `${artist.name} · ${plural(albumTracks.length, "track")}`,
-          image: album.image,
-          slug: album.slug,
+          type: "release",
+          id: rel.id,
+          name: rel.name,
+          subtitle: `${artist.name} · ${plural(relTracks.length, "track")}`,
+          image: rel.image,
+          slug: rel.slug,
         });
       }
     }
@@ -597,8 +597,8 @@ async function completeTheDiscography(userId: string): Promise<Collection | null
   return {
     key: "complete-the-discography",
     title: "Complete the Discography",
-    description: "Albums you're missing from artists you love",
-    entityTypes: ["album"],
+    description: "Releases you're missing from artists you love",
+    entityTypes: ["release"],
     items: items.slice(0, 15),
   };
 }
@@ -612,7 +612,7 @@ const ALL_COLLECTORS = [
   { key: "taste-twins", title: "Taste Twins", description: "Users with the highest listening overlap with you", fn: tasteTwins, needsUser: true },
   { key: "people-who-listen-to", title: "People Who Listen To...", description: "Find users who share your favorite artist", fn: peopleWhoListenTo, needsUser: true },
   { key: "friends-of-friends", title: "Friends of Friends", description: "Second-degree connections you might know", fn: friendsOfFriends, needsUser: true },
-  { key: "complete-the-discography", title: "Complete the Discography", description: "Albums you're missing from artists you love", fn: completeTheDiscography, needsUser: true },
+  { key: "complete-the-discography", title: "Complete the Discography", description: "Releases you're missing from artists you love", fn: completeTheDiscography, needsUser: true },
   { key: "top-curators", title: "Top Curators", description: "Users with the most popular playlists", fn: topCurators, needsUser: false },
 ] as const;
 

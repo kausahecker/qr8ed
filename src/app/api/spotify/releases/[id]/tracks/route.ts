@@ -8,20 +8,20 @@ export async function GET(
   const token = await getClientToken();
   const { id } = await params;
 
-  const albumRes = await fetch(`https://api.spotify.com/v1/albums/${id}`, {
+  const releaseRes = await fetch(`https://api.spotify.com/v1/albums/${id}`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
   });
 
-  if (!albumRes.ok) {
-    return NextResponse.json({ tracks: [], album: null });
+  if (!releaseRes.ok) {
+    return NextResponse.json({ tracks: [], release: null });
   }
 
-  const album = await albumRes.json();
-  const albumImage =
-    album.images?.[album.images.length > 1 ? 1 : 0]?.url ?? null;
+  const release = await releaseRes.json();
+  const releaseImage =
+    release.images?.[release.images.length > 1 ? 1 : 0]?.url ?? null;
 
-  const tracks = (album.tracks?.items ?? []).map(
+  const tracks = (release.tracks?.items ?? []).map(
     (t: {
       id: string;
       name: string;
@@ -32,8 +32,8 @@ export async function GET(
       id: t.id,
       name: t.name,
       artist: t.artists.map((a) => a.name).join(", "),
-      album: album.name,
-      image: albumImage,
+      release: release.name,
+      image: releaseImage,
       duration_ms: t.duration_ms,
       url: t.external_urls?.spotify,
     })
@@ -41,11 +41,11 @@ export async function GET(
 
   return NextResponse.json({
     tracks,
-    album: {
-      id: album.id,
-      name: album.name,
-      image: albumImage,
-      artist: album.artists?.map((a: { name: string }) => a.name).join(", "),
+    release: {
+      id: release.id,
+      name: release.name,
+      image: releaseImage,
+      artist: release.artists?.map((a: { name: string }) => a.name).join(", "),
     },
   });
 }

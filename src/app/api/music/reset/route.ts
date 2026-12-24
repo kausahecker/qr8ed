@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
   const scrobbles = await prisma.scrobble.deleteMany();
   const trackArtists = await prisma.trackArtist.deleteMany();
   const tracks = await prisma.track.deleteMany();
-  const albums = await prisma.album.deleteMany();
+  const releases = await prisma.release.deleteMany();
   const artists = await prisma.artist.deleteMany();
 
   return NextResponse.json({
@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
       scrobbles: scrobbles.count,
       trackArtists: trackArtists.count,
       tracks: tracks.count,
-      albums: albums.count,
+      releases: releases.count,
       artists: artists.count,
     },
   });

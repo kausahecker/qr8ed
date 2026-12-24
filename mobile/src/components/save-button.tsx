@@ -5,7 +5,7 @@ import { api } from "../lib/api";
 import { colors, spacing, fontSize } from "../lib/theme";
 
 type Props = {
-  type: "track" | "artist" | "album";
+  type: "track" | "artist" | "release";
   slug: string;
   name: string;
   artist?: string;

@@ -6,7 +6,7 @@ import { api } from "../../lib/api";
 import { colors, spacing, fontSize } from "../../lib/theme";
 import SaveButton from "../../components/save-button";
 
-type AlbumData = {
+type ReleaseData = {
   name: string;
   artist: string;
   image?: string;
@@ -22,15 +22,15 @@ function formatDuration(ms: number) {
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
-export default function AlbumScreen() {
+export default function ReleaseScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
-  const [data, setData] = useState<AlbumData | null>(null);
+  const [data, setData] = useState<ReleaseData | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function load() {
       try {
-        const d = await api<AlbumData>(`/api/music/album/${slug}`);
+        const d = await api<ReleaseData>(`/api/music/release/${slug}`);
         setData(d);
       } catch {}
       setLoading(false);
@@ -52,10 +52,10 @@ export default function AlbumScreen() {
             <Ionicons name="disc" size={48} color={colors.muted} />
           </View>
         )}
-        <Text style={styles.albumName}>{data?.name ?? slug}</Text>
-        <Text style={styles.albumArtist}>{data?.artist ?? "Unknown"}</Text>
+        <Text style={styles.releaseName}>{data?.name ?? slug}</Text>
+        <Text style={styles.releaseArtist}>{data?.artist ?? "Unknown"}</Text>
         {data?.releaseDate && <Text style={styles.meta}>{data.releaseDate.slice(0, 4)} · {data.totalTracks ?? 0} tracks</Text>}
-        <SaveButton type="album" slug={slug!} name={data?.name ?? slug!} artist={data?.artist} image={data?.image} />
+        <SaveButton type="release" slug={slug!} name={data?.name ?? slug!} artist={data?.artist} image={data?.image} />
       </View>
 
       {/* Track list */}
@@ -91,8 +91,8 @@ const styles = StyleSheet.create({
   hero: { alignItems: "center", paddingTop: 100, paddingBottom: spacing.xl, paddingHorizontal: spacing.lg },
   art: { width: 200, height: 200, borderRadius: 12, marginBottom: spacing.lg },
   artPlaceholder: { backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
-  albumName: { fontSize: fontSize.xxl, fontWeight: "800", color: colors.foreground, textAlign: "center" },
-  albumArtist: { fontSize: fontSize.lg, color: colors.mutedForeground, marginTop: 4 },
+  releaseName: { fontSize: fontSize.xxl, fontWeight: "800", color: colors.foreground, textAlign: "center" },
+  releaseArtist: { fontSize: fontSize.lg, color: colors.mutedForeground, marginTop: 4 },
   meta: { fontSize: fontSize.sm, color: colors.muted, marginTop: 4 },
   tracksSection: { paddingHorizontal: spacing.lg, marginTop: spacing.xl },
   sectionTitle: { fontSize: fontSize.sm, fontWeight: "600", color: colors.muted, textTransform: "uppercase", letterSpacing: 1, marginBottom: spacing.sm },
