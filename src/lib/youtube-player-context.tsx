@@ -195,46 +195,123 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
   const stateRef = useRef(state);
   stateRef.current = state;
 
+  const persistTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   function persistQueue() {
     try {
       const q = queueRef.current;
       const idx = queueIndexRef.current;
-      sessionStorage.setItem("yt-queue", JSON.stringify({
+      const data = {
         queue: q,
         queueIndex: idx,
         shuffle: shuffleRef.current,
         repeatMode: repeatModeRef.current,
         track: idx >= 0 && idx < q.length ? q[idx].track : null,
-      }));
+      };
+      sessionStorage.setItem("yt-queue", JSON.stringify(data));
     } catch {}
+    persistToServer();
   }
 
+  function persistToServer() {
+    if (persistTimer.current) clearTimeout(persistTimer.current);
+    persistTimer.current = setTimeout(() => {
+      const q = queueRef.current;
+      const idx = queueIndexRef.current;
+      const pos = playerRef.current?.getCurrentTime?.() ?? stateRef.current.position;
+      const dur = playerRef.current?.getDuration?.() ?? stateRef.current.duration;
+      const cur = idx >= 0 && idx < q.length ? q[idx] : null;
+      fetch("/api/playback-state", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          videoId: cur?.videoId ?? stateRef.current.videoId,
+          track: cur?.track ?? stateRef.current.track,
+          queue: q.slice(0, 200),
+          queueIndex: idx,
+          position: pos,
+          duration: dur,
+          shuffle: shuffleRef.current,
+          repeat: repeatModeRef.current,
+          volume: 100,
+        }),
+      }).catch(() => {});
+    }, 2000);
+  }
+
+  // Restore state: try server first, fall back to sessionStorage
+  const restoredRef = useRef(false);
   useEffect(() => {
-    try {
-      const saved = sessionStorage.getItem("yt-queue");
-      if (saved) {
-        const data = JSON.parse(saved);
-        if (data.queue?.length > 0) {
-          queueRef.current = data.queue;
-          queueIndexRef.current = data.queueIndex ?? -1;
-          shuffleRef.current = data.shuffle ?? false;
-          repeatModeRef.current = data.repeatMode ?? "off";
-          const restoredTrack = data.track ?? (data.queueIndex >= 0 && data.queueIndex < data.queue.length ? data.queue[data.queueIndex].track : null);
-          const restoredVideoId = data.queueIndex >= 0 && data.queueIndex < data.queue.length ? data.queue[data.queueIndex].videoId : null;
-          setState(prev => ({
-            ...prev,
-            queue: data.queue,
-            queueIndex: data.queueIndex ?? -1,
-            shuffle: data.shuffle ?? false,
-            repeatMode: data.repeatMode ?? "off",
-            track: restoredTrack,
-            videoId: restoredVideoId,
-            active: !!restoredTrack,
-            playing: false,
-          }));
-        }
-      }
-    } catch {}
+    if (restoredRef.current) return;
+    restoredRef.current = true;
+
+    const restoreFrom = (data: any) => {
+      if (!data?.queue?.length && !data?.track) return false;
+      const q = data.queue ?? [];
+      const idx = data.queueIndex ?? -1;
+      queueRef.current = q;
+      queueIndexRef.current = idx;
+      shuffleRef.current = data.shuffle ?? false;
+      repeatModeRef.current = data.repeat ?? data.repeatMode ?? "off";
+      const restoredTrack = data.track ?? (idx >= 0 && idx < q.length ? q[idx].track : null);
+      const restoredVideoId = data.videoId ?? (idx >= 0 && idx < q.length ? q[idx].videoId : null);
+      setState(prev => ({
+        ...prev,
+        queue: q,
+        queueIndex: idx,
+        shuffle: data.shuffle ?? false,
+        repeatMode: data.repeat ?? data.repeatMode ?? "off",
+        track: restoredTrack,
+        videoId: restoredVideoId,
+        active: !!restoredTrack,
+        playing: false,
+        position: data.position ?? 0,
+        duration: data.duration ?? 0,
+      }));
+      return true;
+    };
+
+    fetch("/api/playback-state")
+      .then(r => r.ok ? r.json() : null)
+      .then(res => {
+        if (res?.state && restoreFrom(res.state)) return;
+        try {
+          const saved = sessionStorage.getItem("yt-queue");
+          if (saved) restoreFrom(JSON.parse(saved));
+        } catch {}
+      })
+      .catch(() => {
+        try {
+          const saved = sessionStorage.getItem("yt-queue");
+          if (saved) restoreFrom(JSON.parse(saved));
+        } catch {}
+      });
+  }, []);
+
+  // Persist state on page unload so position is saved even if the tab is closed
+  useEffect(() => {
+    const onUnload = () => {
+      const q = queueRef.current;
+      const idx = queueIndexRef.current;
+      if (q.length === 0 && !stateRef.current.track) return;
+      const pos = playerRef.current?.getCurrentTime?.() ?? stateRef.current.position;
+      const dur = playerRef.current?.getDuration?.() ?? stateRef.current.duration;
+      const cur = idx >= 0 && idx < q.length ? q[idx] : null;
+      const payload = JSON.stringify({
+        videoId: cur?.videoId ?? stateRef.current.videoId,
+        track: cur?.track ?? stateRef.current.track,
+        queue: q.slice(0, 200),
+        queueIndex: idx,
+        position: pos,
+        duration: dur,
+        shuffle: shuffleRef.current,
+        repeat: repeatModeRef.current,
+        volume: 100,
+      });
+      navigator.sendBeacon?.("/api/playback-state", new Blob([payload], { type: "application/json" }));
+    };
+    window.addEventListener("beforeunload", onUnload);
+    return () => window.removeEventListener("beforeunload", onUnload);
   }, []);
 
   const pushMediaStatus = useCallback((playbackStatus: "playing" | "paused" | "stopped", pos: number, dur: number) => {
@@ -311,12 +388,17 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
       setState((s) => ({ ...s, position: pos, duration: dur > 0 ? dur : s.duration }));
     }, 500);
     // Slower media status push + scrobble check + MediaSession position update (2s)
+    let pushTick = 0;
     pushRef.current = setInterval(() => {
       const p = playerRef.current;
       if (!p?.getCurrentTime || !p?.getDuration) return;
       const pos = p.getCurrentTime();
       const dur = p.getDuration();
       pushMediaStatus("playing", pos, dur);
+
+      // Persist to server every ~10s (every 5th tick)
+      pushTick++;
+      if (pushTick % 5 === 0) persistToServer();
 
       // Update native Android position
       if (isAndroidApp) {
@@ -510,6 +592,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
               const pos = player.getCurrentTime?.() ?? 0;
               const dur = player.getDuration?.() ?? 0;
               pushMediaStatus("paused", pos, dur);
+              persistToServer();
             } else if (s === 0) { // ENDED
               stopPolling();
               notifyNativePlaying(false);
@@ -596,6 +679,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
   const seek = useCallback((seconds: number) => {
     try { playerRef.current?.seekTo(seconds, true); } catch {}
     setState((prev) => ({ ...prev, position: seconds }));
+    persistToServer();
   }, []);
 
   const stop = useCallback(() => {
@@ -621,6 +705,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
       queueIndex: -1,
     }));
     try { sessionStorage.removeItem("yt-queue"); } catch {}
+    fetch("/api/playback-state", { method: "DELETE" }).catch(() => {});
   }, [stopPolling, stopSilentAudio, pushMediaStatus]);
 
   const playQueue = useCallback((items: QueueItem[], startIndex = 0) => {
