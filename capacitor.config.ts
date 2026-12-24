@@ -12,7 +12,7 @@ const config: CapacitorConfig = {
     backgroundColor: '#000000',
     allowMixedContent: false,
     captureInput: true,
-    webContentsDebuggingEnabled: false,
+    webContentsDebuggingEnabled: true,
   },
 };
 
