@@ -372,6 +372,20 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
   const retryCountRef = useRef(0);
   const maxRetries = 2;
 
+  const killCaptions = useCallback((p: YT.Player) => {
+    try { (p as any).unloadModule('captions'); } catch {}
+    try { (p as any).unloadModule('cc'); } catch {}
+    try { (p as any).setOption('captions', 'track', {}); } catch {}
+    try { (p as any).setOption('cc', 'track', {}); } catch {}
+    try {
+      const tracks = (p as any).getOption?.('captions', 'tracklist');
+      if (Array.isArray(tracks) && tracks.length > 0) {
+        (p as any).setOption('captions', 'track', {});
+        (p as any).unloadModule('captions');
+      }
+    } catch {}
+  }, []);
+
   const createPlayer = useCallback((videoId: string, track: TrackInfo) => {
     if (!containerRef.current) return;
 
@@ -422,7 +436,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
         videoId,
         height: "1",
         width: "1",
-        playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1, cc_load_policy: 0, iv_load_policy: 3 },
+        playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1, cc_load_policy: 0, cc_lang_pref: "none", iv_load_policy: 3, disablekb: 1 },
         events: {
           onError: (e: { data: number }) => {
             playerErrored = true;
@@ -450,7 +464,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
           onStateChange: (e: YT.OnStateChangeEvent) => {
             const s = e.data;
             if (s === 1) { // PLAYING
-              try { (player as any).unloadModule('captions'); } catch {}
+              killCaptions(player);
               retryCountRef.current = 0;
               const dur = player.getDuration?.() ?? 0;
               const pos = player.getCurrentTime?.() ?? 0;
@@ -541,8 +555,9 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
           onReady: () => {
             if (readyTimeout) clearTimeout(readyTimeout);
             playerRef.current = player;
-            try { (player as any).unloadModule('captions'); } catch {}
-            try { (player as any).unloadModule('cc'); } catch {}
+            killCaptions(player);
+            setTimeout(() => killCaptions(player), 500);
+            setTimeout(() => killCaptions(player), 1500);
             const dur = player.getDuration?.() ?? 0;
             if (dur > 0) setState((prev) => ({ ...prev, duration: dur }));
           },
