@@ -10,7 +10,7 @@ import { Music, Play, Pause, ExternalLink, Disc3, GitBranch, FileText, ListPlus,
 import { toast } from "sonner";
 import SaveButton from "@/components/save-button";
 import ReportButton from "@/components/report-button";
-import Waveform, { generateWaveform } from "@/components/waveform";
+import Waveform from "@/components/waveform";
 
 import SyncedLyrics from "@/components/synced-lyrics";
 import { pauseExternalPlayer } from "@/lib/pause-external";
@@ -151,8 +151,6 @@ function TrackContent() {
   const [loading, setLoading] = useState(true);
   const prevSlug = useRef<string | null>(null);
   const [notFound, setNotFound] = useState(false);
-  const [playing, setPlaying] = useState(false);
-  const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
   const [genius, setGenius] = useState<GeniusData>(null);
   const [geniusLoading, setGeniusLoading] = useState(false);
   const [lyrics, setLyrics] = useState<string | null>(null);
@@ -181,11 +179,9 @@ function TrackContent() {
   const [addedToPlaylist, setAddedToPlaylist] = useState<Set<string>>(new Set());
   const [creatingNew, setCreatingNew] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState("");
-  const [previewAvailable, setPreviewAvailable] = useState(false);
   const [youtubeVideoId, setYoutubeVideoId] = useState<string | null>(null);
   const [youtubeLoading, setYoutubeLoading] = useState(false);
   const [waveformData, setWaveformData] = useState<number[]>([]);
-  const [waveformLoading, setWaveformLoading] = useState(false);
   useEffect(() => {
     if (!showPlaylistPicker) return;
     const handler = (e: KeyboardEvent) => { if (e.key === "Escape") setShowPlaylistPicker(false); };
@@ -344,76 +340,17 @@ function TrackContent() {
   };
 
 
-  useEffect(() => {
-    if (!track?.previewUrl) { setPreviewAvailable(false); return; }
-    const a = new Audio();
-    a.src = track.previewUrl;
-    const onCanPlay = () => { setPreviewAvailable(true); a.removeEventListener("canplaythrough", onCanPlay); a.removeEventListener("error", onError); };
-    const onError = () => { setPreviewAvailable(false); a.removeEventListener("canplaythrough", onCanPlay); a.removeEventListener("error", onError); };
-    a.addEventListener("canplaythrough", onCanPlay);
-    a.addEventListener("error", onError);
-    a.load();
-    return () => { a.removeEventListener("canplaythrough", onCanPlay); a.removeEventListener("error", onError); };
-  }, [track?.previewUrl]);
 
   useEffect(() => {
-    if (!track?.previewUrl || !track?.slug) return;
+    if (!track?.slug) return;
     fetch(`/api/music/track/${track.slug}/waveform`)
       .then((r) => r.ok ? r.json() : null)
       .then((d) => {
-        if (d?.waveform?.length > 0) {
-          setWaveformData(d.waveform);
-        } else if (d?.previewUrl) {
-          setWaveformLoading(true);
-          const audioCtx = new AudioContext();
-          fetch(d.previewUrl)
-            .then((r) => r.arrayBuffer())
-            .then((buf) => audioCtx.decodeAudioData(buf))
-            .then((decoded) => {
-              const wf = generateWaveform(decoded);
-              setWaveformData(wf);
-              fetch(`/api/music/track/${track.slug}/waveform`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ waveform: wf }),
-              }).catch(() => {});
-              audioCtx.close();
-            })
-            .catch(() => setWaveformLoading(false))
-            .finally(() => setWaveformLoading(false));
-        }
+        if (d?.waveform?.length > 0) setWaveformData(d.waveform);
       })
       .catch(() => {});
-  }, [track?.previewUrl, track?.slug]);
+  }, [track?.slug]);
 
-  useEffect(() => {
-    return () => { audio?.pause(); };
-  }, [audio]);
-
-  const togglePreview = () => {
-    if (!track?.previewUrl) return;
-    if (audio) {
-      if (playing) {
-        audio.pause();
-        setPlaying(false);
-        if (yt.active) yt.resume();
-      } else {
-        if (yt.playing) yt.pause();
-        pauseExternalPlayer();
-        audio.play().catch(() => setPlaying(false));
-        setPlaying(true);
-      }
-    } else {
-      if (yt.playing) yt.pause();
-      pauseExternalPlayer();
-      const a = new Audio(track.previewUrl);
-      a.addEventListener("ended", () => { setPlaying(false); if (yt.active) yt.resume(); });
-      a.addEventListener("error", () => { setPlaying(false); });
-      a.play().catch(() => setPlaying(false));
-      setAudio(a);
-      setPlaying(true);
-    }
-  };
 
   if (loading) return (
     <AppShell>
@@ -482,7 +419,7 @@ function TrackContent() {
             <div className="shrink-0 relative">
               {/* Outer vinyl disc */}
               <div
-                className={`relative h-56 w-56 sm:h-64 sm:w-64 rounded-full ${(playing || (ytIsThisTrack && yt.playing)) ? "animate-[spin_8s_linear_infinite]" : ""}`}
+                className={`relative h-56 w-56 sm:h-64 sm:w-64 rounded-full ${(ytIsThisTrack && yt.playing) ? "animate-[spin_8s_linear_infinite]" : ""}`}
                 style={{
                   background: `
                     radial-gradient(circle at center, transparent 36%, #18181b 37%, #18181b 38%, transparent 39%),
@@ -515,18 +452,17 @@ function TrackContent() {
                 <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-background ring-1 ring-[#2a2a2e]" />
               </div>
 
-              {/* Play/Pause overlay — YouTube primary, Spotify preview fallback */}
+              {/* Play/Pause overlay — YouTube */}
               <button
                   onClick={() => {
                     if (ytIsThisTrack) { yt.playing ? yt.pause() : yt.resume(); }
                     else if (youtubeVideoId) { startYoutubePlayback(); }
-                    else if (previewAvailable) { togglePreview(); }
                     else { toast("Song currently unavailable"); }
                   }}
                   className="absolute inset-0 flex items-center justify-center rounded-full bg-black/0 hover:bg-black/30 active:bg-black/30 transition-colors group"
                 >
-                  <div className={`h-12 w-12 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity shadow-lg backdrop-blur-sm ${youtubeVideoId ? "bg-red-500/90" : "bg-accent/90"}`}>
-                    {(ytIsThisTrack && yt.playing) || playing ? (
+                  <div className="h-12 w-12 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity shadow-lg backdrop-blur-sm bg-red-500/90">
+                    {ytIsThisTrack && yt.playing ? (
                       <Pause className="h-5 w-5 text-white" fill="white" />
                     ) : (
                       <Play className="h-5 w-5 text-white ml-0.5" fill="white" />
@@ -568,14 +504,10 @@ function TrackContent() {
               )}
 
               {/* Play button (mobile / no-hover fallback) */}
-              {!ytIsThisTrack && (
+              {!ytIsThisTrack && youtubeVideoId && (
                 <button
-                  onClick={() => {
-                    if (youtubeVideoId) { startYoutubePlayback(); }
-                    else if (previewAvailable) { togglePreview(); }
-                    else { toast("Song currently unavailable"); }
-                  }}
-                  className={`mt-5 sm:hidden inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium text-white shadow-md press ${youtubeVideoId ? "bg-red-500 hover:bg-red-600" : "bg-accent hover:bg-accent-hover"}`}
+                  onClick={() => startYoutubePlayback()}
+                  className="mt-5 sm:hidden inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium text-white shadow-md press bg-red-500 hover:bg-red-600"
                 >
                   <Play className="h-4 w-4" />
                   Play
@@ -587,16 +519,12 @@ function TrackContent() {
                 <div className="mt-6 w-full">
                   <Waveform
                     waveform={waveformData}
-                    progress={playing && audio ? audio.currentTime / audio.duration : (ytIsThisTrack ? yt.position / (yt.duration || 1) : 0)}
+                    progress={ytIsThisTrack ? yt.position / (yt.duration || 1) : 0}
                     onSeek={(pct) => {
-                      if (audio && playing) {
-                        audio.currentTime = pct * audio.duration;
-                      } else if (ytIsThisTrack) {
-                        yt.seek(pct * yt.duration);
-                      }
+                      if (ytIsThisTrack) yt.seek(pct * yt.duration);
                     }}
                     variant="full"
-                    isPlaying={playing || (ytIsThisTrack && yt.playing)}
+                    isPlaying={ytIsThisTrack && yt.playing}
                   />
                 </div>
               )}
@@ -612,19 +540,6 @@ function TrackContent() {
                     image={track.image ?? undefined}
                     slug={track.slug}
                   />
-                )}
-                {previewAvailable && (
-                  <button
-                    onClick={togglePreview}
-                    className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium ring-1 transition-all ${
-                      playing
-                        ? "ring-accent text-accent bg-accent/10"
-                        : "ring-border text-muted-foreground hover:text-foreground hover:bg-white/[0.04]"
-                    }`}
-                  >
-                    {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-                    {playing ? "Playing" : "Preview"}
-                  </button>
                 )}
                 {youtubeVideoId && (
                   <button
