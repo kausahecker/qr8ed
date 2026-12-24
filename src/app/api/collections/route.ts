@@ -5,7 +5,7 @@ import { getAuthUser } from "@/lib/auth-helpers";
 function plural(n: number, word: string) { return `${n} ${word}${n === 1 ? "" : "s"}`; }
 
 type CollectionItem = {
-  type: "track" | "artist" | "release" | "snippet" | "user" | "playlist";
+  type: "track" | "artist" | "release" | "snippet" | "user" | "playlist" | "collection";
   id: string;
   name: string;
   subtitle?: string;
@@ -603,6 +603,273 @@ async function completeTheDiscography(userId: string): Promise<Collection | null
   };
 }
 
+async function highestRated(): Promise<Collection | null> {
+  const ratings = await prisma.rating.groupBy({
+    by: ["entityType", "entityId"],
+    _avg: { value: true },
+    _count: { id: true },
+    having: { id: { _count: { gte: 2 } } },
+    orderBy: { _avg: { value: "desc" } },
+    take: 20,
+  });
+
+  if (ratings.length === 0) return null;
+
+  const trackRatings = ratings.filter(r => r.entityType === "track");
+  const items: CollectionItem[] = [];
+
+  for (const r of trackRatings) {
+    const scrobble = await prisma.scrobble.findFirst({
+      where: { track: { contains: r.entityId.split("-")[0] } },
+      select: { track: true, artist: true, image: true, release: true },
+    });
+
+    const review = await prisma.review.findFirst({
+      where: { entityType: r.entityType, entityId: r.entityId },
+      select: { title: true },
+    });
+
+    if (scrobble || review) {
+      items.push({
+        type: "track",
+        id: r.entityId,
+        name: review?.title ?? scrobble?.track ?? r.entityId,
+        subtitle: scrobble?.artist ?? `${r._avg.value?.toFixed(1)}★ · ${r._count.id} ratings`,
+        image: scrobble?.image,
+        extra: { avgRating: r._avg.value, ratingCount: r._count.id, release: scrobble?.release },
+      });
+    }
+    if (items.length >= 15) break;
+  }
+
+  if (items.length === 0) return null;
+
+  return {
+    key: "highest-rated",
+    title: "Highest Rated",
+    description: "Top rated tracks across all users",
+    entityTypes: ["track"],
+    items,
+  };
+}
+
+async function controversialRatings(): Promise<Collection | null> {
+  const ratings = await prisma.rating.groupBy({
+    by: ["entityType", "entityId"],
+    _avg: { value: true },
+    _count: { id: true },
+    having: { id: { _count: { gte: 3 } } },
+    orderBy: { _count: { id: "desc" } },
+    take: 100,
+  });
+
+  if (ratings.length === 0) return null;
+
+  const withVariance: { entityType: string; entityId: string; avg: number; count: number; variance: number }[] = [];
+  for (const r of ratings) {
+    const allRatings = await prisma.rating.findMany({
+      where: { entityType: r.entityType, entityId: r.entityId },
+      select: { value: true },
+    });
+    const avg = r._avg?.value ?? 3;
+    const variance = allRatings.reduce((sum, v) => sum + Math.pow(v.value - avg, 2), 0) / allRatings.length;
+    if (variance > 0.5) {
+      withVariance.push({ entityType: r.entityType, entityId: r.entityId, avg, count: r._count?.id ?? 0, variance });
+    }
+  }
+
+  withVariance.sort((a, b) => b.variance - a.variance);
+  const top = withVariance.slice(0, 15);
+  if (top.length === 0) return null;
+
+  const items: CollectionItem[] = [];
+  for (const r of top) {
+    const review = await prisma.review.findFirst({
+      where: { entityType: r.entityType, entityId: r.entityId },
+      select: { title: true },
+    });
+    items.push({
+      type: "track",
+      id: r.entityId,
+      name: review?.title ?? r.entityId,
+      subtitle: `${r.avg.toFixed(1)}★ avg · ${r.count} ratings · highly divisive`,
+    });
+  }
+
+  return {
+    key: "controversial-ratings",
+    title: "Controversial",
+    description: "Tracks that divide opinion — wide rating spread",
+    entityTypes: ["track"],
+    items,
+  };
+}
+
+async function yourUnderratedGems(userId: string): Promise<Collection | null> {
+  const myHighRatings = await prisma.rating.findMany({
+    where: { userId, value: { gte: 4 } },
+    select: { entityType: true, entityId: true, value: true },
+    orderBy: { value: "desc" },
+    take: 50,
+  });
+
+  if (myHighRatings.length === 0) return null;
+
+  const items: CollectionItem[] = [];
+  for (const r of myHighRatings) {
+    const otherCount = await prisma.rating.count({
+      where: { entityType: r.entityType, entityId: r.entityId, userId: { not: userId } },
+    });
+    if (otherCount <= 1) {
+      const scrobble = await prisma.scrobble.findFirst({
+        where: { userId },
+        select: { track: true, artist: true, image: true, release: true },
+        orderBy: { timestamp: "desc" },
+      });
+      items.push({
+        type: "track",
+        id: r.entityId,
+        name: scrobble?.track ?? r.entityId,
+        subtitle: `You rated ${r.value}★ · only ${otherCount} other rating${otherCount === 1 ? "" : "s"}`,
+        image: scrobble?.image,
+        extra: { release: scrobble?.release },
+      });
+    }
+    if (items.length >= 15) break;
+  }
+
+  if (items.length === 0) return null;
+
+  return {
+    key: "your-underrated-gems",
+    title: "Your Underrated Gems",
+    description: "Things you rated highly that few others have discovered",
+    entityTypes: ["track"],
+    items,
+  };
+}
+
+async function popularComparisons(): Promise<Collection | null> {
+  const tierLists = await prisma.tierList.findMany({
+    where: { isPublic: true },
+    orderBy: { createdAt: "desc" },
+    take: 20,
+    include: {
+      user: { select: { id: true, name: true, image: true } },
+      _count: { select: { items: true, plays: true, threads: true } },
+      items: { take: 4, orderBy: { position: "asc" }, select: { entityImage: true } },
+    },
+  });
+
+  const brackets = await prisma.bracket.findMany({
+    where: { isPublic: true },
+    orderBy: { createdAt: "desc" },
+    take: 20,
+    include: {
+      user: { select: { id: true, name: true, image: true } },
+      _count: { select: { matchups: true, threads: true } },
+    },
+  });
+
+  type CompItem = { score: number; item: CollectionItem };
+  const all: CompItem[] = [];
+
+  for (const tl of tierLists) {
+    const score = (tl._count.plays * 3) + tl._count.threads + tl._count.items;
+    all.push({
+      score,
+      item: {
+        type: "collection",
+        id: tl.id,
+        name: tl.title,
+        subtitle: `Tier List by ${tl.user.name ?? "someone"} · ${plural(tl._count.plays, "play")}`,
+        image: tl.items[0]?.entityImage,
+        extra: {
+          format: "tier-list",
+          thumbs: tl.items.map(i => i.entityImage).filter(Boolean),
+          count: tl._count.items,
+        },
+      },
+    });
+  }
+
+  for (const br of brackets) {
+    const voteCount = await prisma.bracketVote.count({ where: { matchup: { bracketId: br.id } } });
+    const score = (voteCount * 2) + br._count.threads + br.size;
+    all.push({
+      score,
+      item: {
+        type: "collection",
+        id: br.id,
+        name: br.title,
+        subtitle: `Bracket by ${br.user.name ?? "someone"} · ${plural(voteCount, "vote")}`,
+        extra: {
+          format: "bracket",
+          count: br.size,
+        },
+      },
+    });
+  }
+
+  all.sort((a, b) => b.score - a.score);
+  const items = all.slice(0, 15).map(a => a.item);
+  if (items.length === 0) return null;
+
+  return {
+    key: "popular-comparisons",
+    title: "Popular Comparisons",
+    description: "Trending tier lists and brackets to play",
+    entityTypes: ["collection"],
+    items,
+  };
+}
+
+async function mostDiscussed(): Promise<Collection | null> {
+  const reviews = await prisma.review.groupBy({
+    by: ["entityType", "entityId"],
+    _count: { id: true },
+    _avg: { rating: true },
+    orderBy: { _count: { id: "desc" } },
+    take: 20,
+  });
+
+  if (reviews.length === 0) return null;
+
+  const items: CollectionItem[] = [];
+  for (const r of reviews) {
+    const firstReview = await prisma.review.findFirst({
+      where: { entityType: r.entityType, entityId: r.entityId },
+      orderBy: { createdAt: "desc" },
+      select: { title: true },
+    });
+
+    const scrobble = r.entityType === "track" ? await prisma.scrobble.findFirst({
+      where: { track: { contains: r.entityId.split("-")[0] } },
+      select: { track: true, artist: true, image: true, release: true },
+    }) : null;
+
+    items.push({
+      type: (r.entityType === "track" ? "track" : r.entityType === "artist" ? "artist" : "release") as CollectionItem["type"],
+      id: r.entityId,
+      name: scrobble?.track ?? firstReview?.title ?? r.entityId,
+      subtitle: `${plural(r._count.id, "review")} · ${(r._avg.rating ?? 0).toFixed(1)}★ avg`,
+      image: scrobble?.image,
+      extra: { release: scrobble?.release },
+    });
+    if (items.length >= 15) break;
+  }
+
+  if (items.length === 0) return null;
+
+  return {
+    key: "most-discussed",
+    title: "Most Discussed",
+    description: "Entities with the most reviews and opinions",
+    entityTypes: ["track", "artist", "release"],
+    items,
+  };
+}
+
 const ALL_COLLECTORS = [
   { key: "recently-played-by-friends", title: "Recently Played by Friends", description: "Songs your friends just listened to", fn: recentlyPlayedByFriends, needsUser: true },
   { key: "top-songs-this-week", title: "Top Songs This Week", description: "Trending tracks across all qr8ed users", fn: topSongsThisWeek, needsUser: false },
@@ -614,6 +881,11 @@ const ALL_COLLECTORS = [
   { key: "friends-of-friends", title: "Friends of Friends", description: "Second-degree connections you might know", fn: friendsOfFriends, needsUser: true },
   { key: "complete-the-discography", title: "Complete the Discography", description: "Releases you're missing from artists you love", fn: completeTheDiscography, needsUser: true },
   { key: "top-curators", title: "Top Curators", description: "Users with the most popular playlists", fn: topCurators, needsUser: false },
+  { key: "highest-rated", title: "Highest Rated", description: "Top rated tracks across all users", fn: highestRated, needsUser: false },
+  { key: "controversial-ratings", title: "Controversial", description: "Tracks that divide opinion", fn: controversialRatings, needsUser: false },
+  { key: "your-underrated-gems", title: "Your Underrated Gems", description: "Things you rated highly that few others have discovered", fn: yourUnderratedGems, needsUser: true },
+  { key: "popular-comparisons", title: "Popular Comparisons", description: "Trending tier lists and brackets to play", fn: popularComparisons, needsUser: false },
+  { key: "most-discussed", title: "Most Discussed", description: "Entities with the most reviews and opinions", fn: mostDiscussed, needsUser: false },
 ] as const;
 
 export async function GET() {

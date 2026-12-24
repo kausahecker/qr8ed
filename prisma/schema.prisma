@@ -40,6 +40,7 @@ model User {
   criticReplies     CriticReply[]
   criticVotes       CriticVote[]
   tierLists         TierList[]
+  tierListPlays     TierListPlay[]
   brackets          Bracket[]
   bracketVotes      BracketVote[]
 }
@@ -492,6 +493,7 @@ model TierList {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
   items      TierListItem[]
+  plays      TierListPlay[]
   threads    CriticThread[]
 
   @@index([userId])
@@ -511,6 +513,35 @@ model TierListItem {
   position   Int      @default(0)
 
   @@index([tierListId, tier])
+}
+
+model TierListPlay {
+  id         String   @id @default(cuid())
+  tierListId String
+  tierList   TierList @relation(fields: [tierListId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  items      TierListPlayItem[]
+
+  @@unique([tierListId, userId])
+  @@index([tierListId])
+  @@index([userId])
+}
+
+model TierListPlayItem {
+  id         String       @id @default(cuid())
+  playId     String
+  play       TierListPlay @relation(fields: [playId], references: [id], onDelete: Cascade)
+  tier       String       // "S", "A", "B", "C", "D", "F"
+  entityId   String
+  entityName String
+  entityImage String?
+  entityArtist String?
+  position   Int          @default(0)
+
+  @@index([playId, tier])
 }
 
 model Bracket {
