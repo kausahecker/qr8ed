@@ -32,7 +32,7 @@ export async function GET(request: NextRequest) {
     id: t.id,
     name: t.name,
     artist: t.artists.map((a) => a.name).join(", "),
-    album: t.album.name,
+    release: t.album.name,
     image: t.album.images?.[t.album.images.length > 1 ? 1 : 0]?.url,
     duration_ms: t.duration_ms,
     url: t.external_urls?.spotify,
