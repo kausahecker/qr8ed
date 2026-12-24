@@ -180,7 +180,7 @@ export default function PlaylistContent() {
       const key = `${t.name}|${primaryArtist(t.artists)}`;
       if (fetchedYtKeys.current.has(key)) return;
       fetchedYtKeys.current.add(key);
-      fetch(`/api/music/youtube?trackId=${t.spotifyId}`)
+      fetch(`/api/music/youtube?trackId=${t.spotifyId}&track=${encodeURIComponent(t.name)}&artist=${encodeURIComponent(primaryArtist(t.artists))}`)
         .then((r) => r.ok ? r.json() : null)
         .then((d) => {
           if (d?.videoId) setYtVideoIds((prev) => new Map(prev).set(key, d.videoId));

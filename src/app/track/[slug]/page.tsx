@@ -319,7 +319,7 @@ function TrackContent() {
   useEffect(() => {
     if (!track?.id) return;
     setYoutubeLoading(true);
-    fetch(`/api/music/youtube?trackId=${track.id}`)
+    fetch(`/api/music/youtube?trackId=${track.id}&track=${encodeURIComponent(track.name)}&artist=${encodeURIComponent(track.artist.name)}`)
       .then((r) => r.ok ? r.json() : null)
       .then((d) => { if (d?.videoId) setYoutubeVideoId(d.videoId); })
       .catch(() => {})

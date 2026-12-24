@@ -135,7 +135,7 @@ function ReleaseContent() {
   useEffect(() => {
     if (!release) return;
     release.tracks.forEach((t) => {
-      fetch(`/api/music/youtube?trackId=${t.id}`)
+      fetch(`/api/music/youtube?trackId=${t.id}&track=${encodeURIComponent(t.name)}&artist=${encodeURIComponent(release.artist.name)}`)
         .then((r) => r.ok ? r.json() : null)
         .then((d) => {
           if (d?.videoId) setYtVideoIds((prev) => new Map(prev).set(t.id, d.videoId));
