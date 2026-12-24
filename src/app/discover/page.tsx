@@ -206,7 +206,9 @@ function DiscoverContent() {
       if (c) { ordered.push(c); byKey.delete(key); }
     }
     for (const c of byKey.values()) ordered.push(c);
-    return ordered;
+    const withData = ordered.filter((c) => c.items.length > 0);
+    const noData = ordered.filter((c) => c.items.length === 0);
+    return [...withData, ...noData];
   })();
 
   const toggleCollectionVisibility = (key: string) => {
