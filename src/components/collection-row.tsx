@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState, useCallback } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Music, User, ListMusic, LayoutGrid, Eye, EyeOff, Headphones } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Music, User, ListMusic, LayoutGrid, Eye, EyeOff, Headphones, GripVertical } from "lucide-react";
 import EntityLink from "@/components/entity-link";
 import { useImageColor } from "@/lib/use-image-color";
 
@@ -21,6 +21,15 @@ type Props = {
   description: string;
   items: CollectionItem[];
   collectionKey?: string;
+  hidden?: boolean;
+  onToggleHidden?: () => void;
+  dragHandleProps?: {
+    onDragStart: (e: React.DragEvent) => void;
+    onDragEnd: (e: React.DragEvent) => void;
+    onDragOver: (e: React.DragEvent) => void;
+    onDrop: (e: React.DragEvent) => void;
+    draggable: boolean;
+  };
 };
 
 function TrackCard({ item }: { item: CollectionItem }) {
@@ -333,75 +342,6 @@ function InternalCollectionCard({ item }: { item: CollectionItem }) {
   );
 }
 
-export function CollectionCard({ title, description, items, collectionKey, showEye, eyeHidden, onToggleEye }: { title: string; description: string; items: CollectionItem[]; collectionKey: string; showEye?: boolean; eyeHidden?: boolean; onToggleEye?: () => void }) {
-  const thumbs = items.slice(0, 4).map((it) => it.image).filter(Boolean) as string[];
-  return (
-    <div className="group flex flex-col text-left">
-      <div
-        className="relative aspect-square rounded-xl overflow-hidden transition-all duration-300 group-hover:shadow-xl group-active:shadow-xl"
-        style={{
-          background: "linear-gradient(145deg, #1a1424 0%, #12101a 40%, #1a1424 100%)",
-          boxShadow: "inset 0 1px 0 rgba(168,85,247,0.08), inset 0 -1px 0 rgba(0,0,0,0.4), 0 2px 12px rgba(0,0,0,0.5)",
-          border: "1px solid rgba(168,85,247,0.12)",
-        }}
-      >
-        <div className="absolute inset-0 rounded-xl" style={{ background: "linear-gradient(180deg, rgba(168,85,247,0.06) 0%, transparent 40%)" }} />
-        <div className="absolute top-[10%] left-[10%] right-[10%] bottom-[10%] grid grid-cols-2 grid-rows-2 gap-[6%] z-10">
-          {[0, 1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="rounded-lg overflow-hidden transition-transform duration-300 group-hover:scale-[1.03] group-active:scale-[1.03]"
-              style={{
-                boxShadow: "0 2px 8px rgba(0,0,0,0.5), inset 0 0.5px 0 rgba(255,255,255,0.06)",
-                border: "1px solid rgba(255,255,255,0.06)",
-              }}
-            >
-              {thumbs[i] ? (
-                <img src={thumbs[i]} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <div className="h-full w-full bg-purple-950/40 flex items-center justify-center">
-                  <Music className="h-3 w-3 text-purple-400/30" />
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-        <div
-          className="absolute bottom-0 left-0 right-0 h-[35%] z-20 pointer-events-none"
-          style={{ background: "linear-gradient(to top, rgba(10,8,16,0.9) 0%, transparent 100%)" }}
-        />
-        <div className="absolute bottom-[6%] left-[10%] right-[10%] z-20 flex items-center gap-1">
-          <LayoutGrid className="h-2.5 w-2.5 text-purple-400/60" />
-          <p className="text-[10px] font-medium text-purple-300/80">{items.length} {items.length === 1 ? "item" : "items"}</p>
-        </div>
-        <div className="absolute top-1.5 right-1.5 z-30 flex items-center gap-1">
-          {!eyeHidden && items.length > 0 && (
-            <Link
-              href={`/discover/snippets/${encodeURIComponent(collectionKey)}`}
-              onClick={(e) => e.stopPropagation()}
-              className="p-1 rounded-md bg-accent/80 text-white hover:bg-accent transition-colors"
-              title="Listen to snippets"
-            >
-              <Headphones className="h-3 w-3" />
-            </Link>
-          )}
-          {showEye && (
-            <button
-              onClick={(e) => { e.stopPropagation(); e.preventDefault(); onToggleEye?.(); }}
-              className={`p-1 rounded-md transition-all ${eyeHidden ? "bg-purple-500/20 text-purple-400" : "bg-black/60 text-white/50 hover:text-white active:text-white"}`}
-              title={eyeHidden ? "Show collection" : "Hide collection"}
-            >
-              {eyeHidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-            </button>
-          )}
-        </div>
-      </div>
-      <p className="mt-2 truncate text-sm font-medium tracking-tight transition-colors group-hover:text-purple-400 group-active:text-purple-400">{title}</p>
-      <p className="truncate text-xs text-muted">{description}</p>
-    </div>
-  );
-}
-
 function ItemCard({ item }: { item: CollectionItem }) {
   switch (item.type) {
     case "track": return <TrackCard item={item} />;
@@ -414,8 +354,43 @@ function ItemCard({ item }: { item: CollectionItem }) {
   }
 }
 
-export default function CollectionRow({ title, description, items, collectionKey }: Props) {
+function CollectionThumb({ items }: { items: CollectionItem[] }) {
+  const thumbs = items.slice(0, 4).map((it) => it.image).filter(Boolean) as string[];
+  return (
+    <div
+      className="w-[100px] h-[100px] shrink-0 rounded-xl overflow-hidden relative"
+      style={{
+        background: "linear-gradient(145deg, #1a1424 0%, #12101a 40%, #1a1424 100%)",
+        border: "1px solid rgba(168,85,247,0.12)",
+      }}
+    >
+      <div className="absolute inset-[8%] grid grid-cols-2 grid-rows-2 gap-[5%] z-10">
+        {[0, 1, 2, 3].map((i) => (
+          <div
+            key={i}
+            className="rounded-md overflow-hidden"
+            style={{
+              boxShadow: "0 1px 4px rgba(0,0,0,0.5)",
+              border: "1px solid rgba(255,255,255,0.06)",
+            }}
+          >
+            {thumbs[i] ? (
+              <img src={thumbs[i]} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <div className="h-full w-full bg-purple-950/40 flex items-center justify-center">
+                <Music className="h-2.5 w-2.5 text-purple-400/30" />
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function CollectionRow({ title, description, items, collectionKey, hidden, onToggleHidden, dragHandleProps }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const isEmpty = items.length === 0;
 
   const scroll = (dir: "left" | "right") => {
     if (!scrollRef.current) return;
@@ -424,44 +399,93 @@ export default function CollectionRow({ title, description, items, collectionKey
   };
 
   return (
-    <div>
-      <div className="flex items-end justify-between mb-3">
-        <div>
-          <h3 className="text-sm font-bold tracking-tight">{title}</h3>
-          <p className="text-xs text-muted mt-0.5">{description}</p>
-        </div>
-        <div className="flex items-center gap-1">
-          {collectionKey && (
-            <Link
-              href={`/discover/snippets/${encodeURIComponent(collectionKey)}`}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-accent ring-1 ring-accent/30 hover:bg-accent/10 active:bg-accent/10 transition-colors press mr-1"
-            >
-              <Headphones className="h-3 w-3" />
-              Listen
-            </Link>
-          )}
-          <button
-            onClick={() => scroll("left")}
-            className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-hover active:text-foreground active:bg-surface-hover transition-colors press"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <button
-            onClick={() => scroll("right")}
-            className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-hover active:text-foreground active:bg-surface-hover transition-colors press"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
+    <div
+      className={`flex gap-4 items-start transition-all duration-300 ${hidden ? "opacity-40 grayscale" : ""} ${isEmpty && !hidden ? "opacity-50" : ""}`}
+      {...(dragHandleProps ? {
+        onDragOver: dragHandleProps.onDragOver,
+        onDrop: dragHandleProps.onDrop,
+      } : {})}
+    >
+      {/* Drag handle */}
       <div
-        ref={scrollRef}
-        className="flex gap-4 overflow-x-auto scrollbar-hide pb-2"
-        style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
+        className="shrink-0 flex items-center pt-8 cursor-grab active:cursor-grabbing text-muted/30 hover:text-muted/60 transition-colors"
+        {...(dragHandleProps ? {
+          draggable: dragHandleProps.draggable,
+          onDragStart: dragHandleProps.onDragStart,
+          onDragEnd: dragHandleProps.onDragEnd,
+        } : {})}
       >
-        {items.map((item) => (
-          <ItemCard key={item.id} item={item} />
-        ))}
+        <GripVertical className="h-4 w-4" />
+      </div>
+
+      {/* Collection thumbnail */}
+      <CollectionThumb items={items} />
+
+      {/* Content area */}
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold tracking-tight truncate">{title}</h3>
+              <p className="text-xs text-muted mt-0.5 truncate">{description}</p>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <span className="text-[10px] text-muted/60 tabular-nums">{items.length} {items.length === 1 ? "item" : "items"}</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            {collectionKey && !hidden && items.length > 0 && (
+              <Link
+                href={`/discover/snippets/${encodeURIComponent(collectionKey)}`}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-accent ring-1 ring-accent/30 hover:bg-accent/10 active:bg-accent/10 transition-colors press"
+              >
+                <Headphones className="h-3 w-3" />
+                Listen
+              </Link>
+            )}
+            <button
+              onClick={onToggleHidden}
+              className={`p-1.5 rounded-lg transition-all ${hidden ? "text-purple-400 hover:bg-purple-500/10" : "text-muted hover:text-foreground hover:bg-surface-hover"} press`}
+              title={hidden ? "Show collection" : "Hide collection"}
+            >
+              {hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+            </button>
+            {!hidden && items.length > 0 && (
+              <>
+                <button
+                  onClick={() => scroll("left")}
+                  className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-hover active:text-foreground active:bg-surface-hover transition-colors press"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => scroll("right")}
+                  className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-hover active:text-foreground active:bg-surface-hover transition-colors press"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {!hidden && items.length > 0 && (
+          <div
+            ref={scrollRef}
+            className="flex gap-4 overflow-x-auto scrollbar-hide pb-2"
+            style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
+          >
+            {items.map((item) => (
+              <ItemCard key={item.id} item={item} />
+            ))}
+          </div>
+        )}
+
+        {!hidden && items.length === 0 && (
+          <div className="flex items-center justify-center py-6 text-muted text-xs">
+            No data yet
+          </div>
+        )}
       </div>
     </div>
   );

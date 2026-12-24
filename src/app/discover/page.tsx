@@ -1,12 +1,12 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Search, X, Music, User, UserPlus, Check, Clock, ListMusic } from "lucide-react";
 import AppShell from "@/components/app-shell";
 import EntityLink from "@/components/entity-link";
-import CollectionRow, { CollectionCard } from "@/components/collection-row";
+import CollectionRow from "@/components/collection-row";
 import { useImageColor } from "@/lib/use-image-color";
 
 function titleCase(s: string) {
@@ -180,6 +180,8 @@ function DiscoverContent() {
   const [collections, setCollections] = useState<CollectionData[]>([]);
   const [collectionsLoading, setCollectionsLoading] = useState(true);
   const [hiddenCollections, setHiddenCollections] = useState<Set<string>>(new Set());
+  const [collectionOrder, setCollectionOrder] = useState<string[] | null>(null);
+  const [dragIdx, setDragIdx] = useState<number | null>(null);
   const searchTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
@@ -190,8 +192,22 @@ function DiscoverContent() {
       setCollections(colData.collections ?? []);
       const hidden = prefData.preferences?.hiddenCollections as string[] | undefined;
       if (hidden) setHiddenCollections(new Set(hidden));
+      const order = prefData.preferences?.collectionOrder as string[] | undefined;
+      if (order) setCollectionOrder(order);
     }).catch(() => {}).finally(() => setCollectionsLoading(false));
   }, []);
+
+  const orderedCollections = (() => {
+    if (!collectionOrder) return collections;
+    const byKey = new Map(collections.map((c) => [c.key, c]));
+    const ordered: CollectionData[] = [];
+    for (const key of collectionOrder) {
+      const c = byKey.get(key);
+      if (c) { ordered.push(c); byKey.delete(key); }
+    }
+    for (const c of byKey.values()) ordered.push(c);
+    return ordered;
+  })();
 
   const toggleCollectionVisibility = (key: string) => {
     setHiddenCollections((prev) => {
@@ -205,6 +221,42 @@ function DiscoverContent() {
       return next;
     });
   };
+
+  const saveOrder = useCallback((keys: string[]) => {
+    setCollectionOrder(keys);
+    fetch("/api/preferences", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: "collectionOrder", value: keys }),
+    }).catch(() => {});
+  }, []);
+
+  const handleDragStart = useCallback((idx: number) => (e: React.DragEvent) => {
+    setDragIdx(idx);
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", String(idx));
+  }, []);
+
+  const handleDragEnd = useCallback(() => {
+    setDragIdx(null);
+  }, []);
+
+  const handleDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+  }, []);
+
+  const handleDrop = useCallback((targetIdx: number) => (e: React.DragEvent) => {
+    e.preventDefault();
+    const fromIdx = dragIdx;
+    if (fromIdx === null || fromIdx === targetIdx) return;
+    const ordered = [...orderedCollections];
+    const [moved] = ordered.splice(fromIdx, 1);
+    ordered.splice(targetIdx, 0, moved);
+    setCollections(ordered);
+    saveOrder(ordered.map((c) => c.key));
+    setDragIdx(null);
+  }, [dragIdx, orderedCollections, saveOrder]);
 
   useEffect(() => {
     clearTimeout(searchTimeout.current);
@@ -534,32 +586,29 @@ function DiscoverContent() {
             <div className="h-7 w-7 animate-spin rounded-full border-2 border-muted border-t-accent" />
           </div>
         ) : collections.length > 0 ? (
-          <div className="flex flex-col gap-8">
-            {collections.filter((c) => !hiddenCollections.has(c.key) && c.items.length > 0).map((c) => (
-              <CollectionRow key={c.key} title={c.title} description={c.description} items={c.items} collectionKey={c.key} />
+          <div className="flex flex-col gap-6">
+            <h3 className="text-xs font-semibold text-muted uppercase tracking-widest flex items-center gap-2">
+              <span className="h-1 w-1 rounded-full bg-purple-400" />
+              Collections
+            </h3>
+            {orderedCollections.map((c, idx) => (
+              <CollectionRow
+                key={c.key}
+                title={c.title}
+                description={c.description}
+                items={c.items}
+                collectionKey={c.key}
+                hidden={hiddenCollections.has(c.key)}
+                onToggleHidden={() => toggleCollectionVisibility(c.key)}
+                dragHandleProps={{
+                  draggable: true,
+                  onDragStart: handleDragStart(idx),
+                  onDragEnd: handleDragEnd,
+                  onDragOver: handleDragOver,
+                  onDrop: handleDrop(idx),
+                }}
+              />
             ))}
-            <div>
-              <h3 className="text-xs font-semibold text-muted uppercase tracking-widest mb-4 flex items-center gap-2">
-                <span className="h-1 w-1 rounded-full bg-purple-400" />
-                Collections
-              </h3>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-                {collections.map((c) => {
-                  const isHidden = hiddenCollections.has(c.key);
-                  const isEmpty = c.empty;
-                  return (
-                    <div key={c.key} className={`relative transition-opacity duration-300 ${isHidden ? "opacity-30 grayscale" : ""} ${isEmpty && !isHidden ? "opacity-50" : ""}`}>
-                      <CollectionCard title={c.title} description={c.description} items={c.items} collectionKey={c.key} showEye eyeHidden={isHidden} onToggleEye={() => toggleCollectionVisibility(c.key)} />
-                      {isEmpty && !isHidden && (
-                        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                          <p className="text-[10px] text-muted bg-background/80 px-2 py-1 rounded-md">No data yet</p>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center py-20 text-muted">
