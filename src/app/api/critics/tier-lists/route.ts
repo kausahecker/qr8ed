@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await req.json();
-  const { title, description, entityType, items } = body;
+  const { title, description, entityType, items, tiers } = body;
 
   if (!title || typeof title !== "string") {
     return NextResponse.json({ error: "Title is required" }, { status: 400 });
@@ -79,6 +79,7 @@ export async function POST(req: NextRequest) {
       title,
       description: description || null,
       entityType,
+      ...(Array.isArray(tiers) && tiers.length > 0 ? { tiers } : {}),
       items: {
         create: items.map((item: { entityId: string; entityName: string; entityImage?: string; entityArtist?: string }, i: number) => ({
           tier: "pool",

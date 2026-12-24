@@ -489,6 +489,7 @@ model TierList {
   title      String
   description String?
   entityType String   // "track", "artist", "release", "playlist"
+  tiers      Json?    // custom tier definitions: [{name, color}], null = default S/A/B/C/D/F
   isPublic   Boolean  @default(true)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt

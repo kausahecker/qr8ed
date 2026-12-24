@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-helpers";
 
-const VALID_TIERS = ["S", "A", "B", "C", "D", "F"];
+const DEFAULT_TIERS = ["S", "A", "B", "C", "D", "F"];
 
 export async function GET(
   _req: NextRequest,
@@ -32,10 +33,14 @@ export async function GET(
     include: { items: { orderBy: { position: "asc" } } },
   });
 
+  const tierNames = Array.isArray(tierList.tiers)
+    ? (tierList.tiers as Array<{ name: string }>).map(t => t.name)
+    : DEFAULT_TIERS;
+
   let myTiers: Record<string, Array<{ entityId: string; entityName: string; entityImage: string | null; entityArtist: string | null; tier: string; position: number }>> | null = null;
   if (myPlay) {
     myTiers = {};
-    for (const tier of VALID_TIERS) myTiers[tier] = [];
+    for (const tier of tierNames) myTiers[tier] = [];
     for (const item of myPlay.items) {
       if (!myTiers[item.tier]) myTiers[item.tier] = [];
       myTiers[item.tier].push({
@@ -70,7 +75,7 @@ export async function PUT(
   if (existing.userId !== user.id) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const body = await req.json();
-  const { title, description, items } = body;
+  const { title, description, items, tiers } = body;
 
   await prisma.$transaction(async (tx) => {
     await tx.tierList.update({
@@ -78,6 +83,7 @@ export async function PUT(
       data: {
         ...(title ? { title } : {}),
         ...(description !== undefined ? { description: description || null } : {}),
+        ...(tiers !== undefined ? { tiers: Array.isArray(tiers) && tiers.length > 0 ? tiers as Prisma.InputJsonValue : Prisma.JsonNull } : {}),
       },
     });
 

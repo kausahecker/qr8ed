@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
-import { ArrowLeft, Plus, Search, X, Save, Bookmark, Play, Users, Eye } from "lucide-react";
+import { ArrowLeft, Plus, Search, X, Save, Bookmark, Play, Users, Eye, GripVertical, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 type PoolItem = {
@@ -37,15 +37,31 @@ type PlayData = {
   tiers: Record<string, TierItem[]>;
 };
 
-const TIERS = ["S", "A", "B", "C", "D", "F"] as const;
-const TIER_COLORS: Record<string, string> = {
-  S: "bg-red-500/20 border-red-500/30 text-red-400",
-  A: "bg-orange-500/20 border-orange-500/30 text-orange-400",
-  B: "bg-yellow-500/20 border-yellow-500/30 text-yellow-400",
-  C: "bg-green-500/20 border-green-500/30 text-green-400",
-  D: "bg-blue-500/20 border-blue-500/30 text-blue-400",
-  F: "bg-purple-500/20 border-purple-500/30 text-purple-400",
-};
+type TierDef = { name: string; color: string };
+
+const TIER_COLOR_OPTIONS = [
+  { id: "red", label: "Red", classes: "bg-red-500/20 border-red-500/30 text-red-400", dot: "bg-red-400" },
+  { id: "orange", label: "Orange", classes: "bg-orange-500/20 border-orange-500/30 text-orange-400", dot: "bg-orange-400" },
+  { id: "yellow", label: "Yellow", classes: "bg-yellow-500/20 border-yellow-500/30 text-yellow-400", dot: "bg-yellow-400" },
+  { id: "green", label: "Green", classes: "bg-green-500/20 border-green-500/30 text-green-400", dot: "bg-green-400" },
+  { id: "blue", label: "Blue", classes: "bg-blue-500/20 border-blue-500/30 text-blue-400", dot: "bg-blue-400" },
+  { id: "purple", label: "Purple", classes: "bg-purple-500/20 border-purple-500/30 text-purple-400", dot: "bg-purple-400" },
+  { id: "pink", label: "Pink", classes: "bg-pink-500/20 border-pink-500/30 text-pink-400", dot: "bg-pink-400" },
+  { id: "cyan", label: "Cyan", classes: "bg-cyan-500/20 border-cyan-500/30 text-cyan-400", dot: "bg-cyan-400" },
+];
+
+const DEFAULT_TIERS: TierDef[] = [
+  { name: "S", color: "red" },
+  { name: "A", color: "orange" },
+  { name: "B", color: "yellow" },
+  { name: "C", color: "green" },
+  { name: "D", color: "blue" },
+  { name: "F", color: "purple" },
+];
+
+function getTierClasses(color: string): string {
+  return TIER_COLOR_OPTIONS.find(c => c.id === color)?.classes ?? "bg-white/[0.06] border-white/[0.1] text-muted-foreground";
+}
 
 type Props = {
   tierListId?: string | null;
@@ -59,6 +75,7 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
   const [description, setDescription] = useState("");
   const [entityType, setEntityType] = useState("track");
   const [pool, setPool] = useState<PoolItem[]>([]);
+  const [tierDefs, setTierDefs] = useState<TierDef[]>([...DEFAULT_TIERS]);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(!!tierListId);
   const [ownerId, setOwnerId] = useState<string | null>(null);
@@ -100,6 +117,9 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
         setOwnerId(data.userId);
         setOwnerName(data.user?.name ?? null);
         setPlayCount(data.playCount ?? 0);
+        if (Array.isArray(data.tiers) && data.tiers.length > 0) {
+          setTierDefs(data.tiers);
+        }
 
         const poolItems: PoolItem[] = (data.pool ?? data.items ?? []).map((item: PoolItem, i: number) => ({
           entityId: item.entityId,
@@ -112,9 +132,12 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
 
         if (data.myPlay) {
           const loaded: TierItem[] = [];
-          for (const tier of TIERS) {
-            const tierItems = (data.myPlay.tiers?.[tier] ?? []) as TierItem[];
-            tierItems.forEach((item, i) => loaded.push({ ...item, tier, position: i }));
+          const loadedTierNames = Array.isArray(data.tiers) && data.tiers.length > 0
+            ? (data.tiers as TierDef[]).map(t => t.name)
+            : DEFAULT_TIERS.map(t => t.name);
+          for (const tierName of loadedTierNames) {
+            const tierItems = (data.myPlay.tiers?.[tierName] ?? []) as TierItem[];
+            tierItems.forEach((item, i) => loaded.push({ ...item, tier: tierName, position: i }));
           }
           setPlayItems(loaded);
           setMyPlayLoaded(true);
@@ -218,6 +241,7 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
         title: title.trim(),
         description: description.trim() || null,
         entityType,
+        tiers: tierDefs,
         items: pool.map((i, idx) => ({
           entityId: i.entityId,
           entityName: i.entityName,
@@ -309,12 +333,12 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
           </div>
         </div>
         <div className="space-y-2">
-          {TIERS.map(tier => {
-            const tierItems = viewingPlay.tiers[tier] ?? [];
+          {tierDefs.map(td => {
+            const tierItems = viewingPlay.tiers[td.name] ?? [];
             return (
-              <div key={tier} className="flex gap-2">
-                <div className={`w-14 shrink-0 flex items-center justify-center rounded-lg border font-bold text-lg ${TIER_COLORS[tier]}`}>
-                  {tier}
+              <div key={td.name} className="flex gap-2">
+                <div className={`w-14 shrink-0 flex items-center justify-center rounded-lg border font-bold text-lg ${getTierClasses(td.color)}`}>
+                  {td.name}
                 </div>
                 <div className="flex-1 min-h-[52px] rounded-lg border border-white/[0.06] bg-white/[0.01] p-1.5 flex flex-wrap gap-1.5 items-center">
                   {tierItems.map((item: TierItem) => (
@@ -425,13 +449,13 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
           <div className="mb-5">
             <h4 className="text-sm font-medium mb-2">Your Ranking</h4>
             <div className="space-y-2">
-              {TIERS.map(tier => {
-                const tierItems = playItems.filter(i => i.tier === tier);
+              {tierDefs.map(td => {
+                const tierItems = playItems.filter(i => i.tier === td.name);
                 if (tierItems.length === 0) return null;
                 return (
-                  <div key={tier} className="flex gap-2">
-                    <div className={`w-12 shrink-0 flex items-center justify-center rounded-lg border font-bold ${TIER_COLORS[tier]}`}>
-                      {tier}
+                  <div key={td.name} className="flex gap-2">
+                    <div className={`w-12 shrink-0 flex items-center justify-center rounded-lg border font-bold ${getTierClasses(td.color)}`}>
+                      {td.name}
                     </div>
                     <div className="flex-1 min-h-[44px] rounded-lg border border-white/[0.06] bg-white/[0.01] p-1.5 flex flex-wrap gap-1.5 items-center">
                       {tierItems.map(item => (
@@ -543,7 +567,7 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
                     className="bg-transparent text-xs text-accent cursor-pointer outline-none"
                   >
                     <option value="">+</option>
-                    {TIERS.map(t => <option key={t} value={t}>{t}</option>)}
+                    {tierDefs.map(t => <option key={t.name} value={t.name}>{t.name}</option>)}
                   </select>
                 </div>
               ))}
@@ -553,12 +577,12 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
 
         {/* Tier rows */}
         <div className="space-y-2 mb-6">
-          {TIERS.map(tier => {
-            const tierItems = playItems.filter(i => i.tier === tier);
+          {tierDefs.map(td => {
+            const tierItems = playItems.filter(i => i.tier === td.name);
             return (
-              <div key={tier} className="flex gap-2">
-                <div className={`w-14 shrink-0 flex items-center justify-center rounded-lg border font-bold text-lg ${TIER_COLORS[tier]}`}>
-                  {tier}
+              <div key={td.name} className="flex gap-2">
+                <div className={`w-14 shrink-0 flex items-center justify-center rounded-lg border font-bold text-lg ${getTierClasses(td.color)}`}>
+                  {td.name}
                 </div>
                 <div className="flex-1 min-h-[52px] rounded-lg border border-white/[0.06] bg-white/[0.01] p-1.5 flex flex-wrap gap-1.5 items-center">
                   {tierItems.map(item => (
@@ -574,11 +598,11 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
                       </div>
                       <div className="hidden group-hover:flex items-center gap-0.5 ml-1">
                         <select
-                          value={tier}
+                          value={td.name}
                           onChange={e => movePlayItem(item.entityId, e.target.value)}
                           className="bg-transparent text-xs text-muted-foreground cursor-pointer outline-none"
                         >
-                          {TIERS.map(t => <option key={t} value={t}>{t}</option>)}
+                          {tierDefs.map(t => <option key={t.name} value={t.name}>{t.name}</option>)}
                         </select>
                         <button onClick={() => removePlayItem(item.entityId)} className="p-0.5 text-muted-foreground/40 hover:text-red-400">
                           <X className="h-3 w-3" />
@@ -661,6 +685,63 @@ export default function TierListEditor({ tierListId, onClose, onSaved }: Props) 
             ))}
           </div>
         )}
+      </div>
+
+      {/* Tier definitions */}
+      <div className="mb-6">
+        <div className="flex items-center justify-between mb-2">
+          <p className="text-sm font-medium">Tiers ({tierDefs.length})</p>
+          <button
+            onClick={() => setTierDefs(prev => [...prev, { name: "", color: TIER_COLOR_OPTIONS[prev.length % TIER_COLOR_OPTIONS.length].id }])}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-accent hover:bg-accent/10 transition-colors"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add Tier
+          </button>
+        </div>
+        <div className="rounded-xl bg-white/[0.02] border border-white/[0.06] p-3 space-y-2">
+          {tierDefs.map((td, idx) => (
+            <div key={idx} className="flex items-center gap-2">
+              <GripVertical className="h-4 w-4 text-muted-foreground/30 shrink-0" />
+              <div className={`w-10 h-10 shrink-0 flex items-center justify-center rounded-lg border font-bold text-sm ${getTierClasses(td.color)}`}>
+                {td.name || "?"}
+              </div>
+              <input
+                type="text"
+                value={td.name}
+                onChange={e => {
+                  const val = e.target.value.toUpperCase().slice(0, 4);
+                  setTierDefs(prev => prev.map((t, i) => i === idx ? { ...t, name: val } : t));
+                }}
+                placeholder="Name"
+                className="w-20 px-2 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.06] text-sm font-bold text-center focus:outline-none focus:ring-1 focus:ring-accent/50"
+              />
+              <div className="flex gap-1">
+                {TIER_COLOR_OPTIONS.map(c => (
+                  <button
+                    key={c.id}
+                    onClick={() => setTierDefs(prev => prev.map((t, i) => i === idx ? { ...t, color: c.id } : t))}
+                    className={`w-5 h-5 rounded-full ${c.dot} transition-all ${td.color === c.id ? "ring-2 ring-white/60 scale-110" : "opacity-40 hover:opacity-70"}`}
+                  />
+                ))}
+              </div>
+              {tierDefs.length > 2 && (
+                <button
+                  onClick={() => setTierDefs(prev => prev.filter((_, i) => i !== idx))}
+                  className="p-1 text-muted-foreground/30 hover:text-red-400 transition-colors ml-auto"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          ))}
+          <button
+            onClick={() => setTierDefs([...DEFAULT_TIERS])}
+            className="text-xs text-muted-foreground/40 hover:text-muted-foreground transition-colors mt-1"
+          >
+            Reset to default (S/A/B/C/D/F)
+          </button>
+        </div>
       </div>
 
       {/* Pool items */}
