@@ -22,66 +22,102 @@ type Listener = () => void;
 let state: MediaSSEState | null = null;
 let listeners = new Set<Listener>();
 let refCount = 0;
-let pollTimer: ReturnType<typeof setTimeout> | null = null;
+let eventSource: EventSource | null = null;
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let reconnectDelay = 1000;
+const MAX_RECONNECT_DELAY = 30000;
 
 function notify() {
   for (const l of listeners) l();
 }
 
-async function poll() {
-  try {
-    const res = await fetch("/api/media-status");
-    if (!res.ok) return;
-    const data = await res.json();
-    const next = data.state as MediaSSEState | null;
-    if (!next) {
-      if (state !== null) {
-        state = null;
-        notify();
-      }
-      return;
+function applyState(next: MediaSSEState | null) {
+  if (!next) {
+    if (state !== null) {
+      state = null;
+      notify();
     }
-    if (state && state.ts === next.ts && state.playbackStatus === next.playbackStatus) return;
-    state = next;
-    notify();
-  } catch {}
+    return;
+  }
+  if (state && state.ts === next.ts && state.playbackStatus === next.playbackStatus && state.position === next.position) return;
+  state = next;
+  notify();
 }
 
-function schedulePoll() {
-  if (refCount === 0) return;
-  const delay = state?.playbackStatus === "playing" ? 3000 : 10000;
-  pollTimer = setTimeout(async () => {
-    await poll();
-    schedulePoll();
-  }, delay);
-}
-
-function startPolling() {
+function connectSSE() {
   if (typeof window === "undefined") return;
   if ((window as unknown as { deviceConnector?: unknown }).deviceConnector) return;
   if (navigator.userAgent.includes("qr8ed/android")) return;
 
-  poll().then(schedulePoll);
+  try {
+    eventSource = new EventSource("/api/media-stream?channel=state");
+
+    eventSource.addEventListener("media-state", (e) => {
+      try {
+        const data = JSON.parse((e as MessageEvent).data) as MediaSSEState;
+        reconnectDelay = 1000;
+        applyState(data);
+      } catch {}
+    });
+
+    eventSource.onopen = () => {
+      reconnectDelay = 1000;
+    };
+
+    eventSource.onerror = () => {
+      closeSSE();
+      scheduleReconnect();
+    };
+  } catch {
+    scheduleReconnect();
+  }
 }
 
-function stopPolling() {
-  if (pollTimer) {
-    clearTimeout(pollTimer);
-    pollTimer = null;
+function closeSSE() {
+  if (eventSource) {
+    eventSource.close();
+    eventSource = null;
   }
+}
+
+function scheduleReconnect() {
+  if (refCount === 0) return;
+  if (reconnectTimer) return;
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    if (refCount > 0) connectSSE();
+  }, reconnectDelay);
+  reconnectDelay = Math.min(reconnectDelay * 2, MAX_RECONNECT_DELAY);
+}
+
+function startListening() {
+  if (typeof window === "undefined") return;
+  if ((window as unknown as { deviceConnector?: unknown }).deviceConnector) return;
+  if (navigator.userAgent.includes("qr8ed/android")) return;
+
+  connectSSE();
+}
+
+function stopListening() {
+  closeSSE();
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+  reconnectDelay = 1000;
 }
 
 function subscribe(listener: Listener): () => void {
   listeners.add(listener);
   refCount++;
-  if (refCount === 1 && !pollTimer) {
-    startPolling();
+  if (refCount === 1) {
+    startListening();
   }
   return () => {
     listeners.delete(listener);
     refCount--;
     if (refCount === 0) {
-      stopPolling();
+      stopListening();
     }
   };
 }

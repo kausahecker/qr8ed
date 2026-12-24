@@ -81,6 +81,7 @@ class Scrobbler {
     this._monitor = null;
     this._sseRequest = null;
     this._sseReconnectTimer = null;
+    this._sseReconnectDelay = 1000;
     this._lastPushTime = 0;
     this._pushTimer = null;
     this._lastPushedAllowed = false;
@@ -314,6 +315,21 @@ class Scrobbler {
     }
   }
 
+  async getAudioDevice() {
+    if (process.platform !== "win32") return null;
+    const scriptPath = path.join(__dirname, "volume-control.ps1");
+    try {
+      const { stdout } = await execAsync(
+        `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${scriptPath}" device`,
+        { timeout: 5000 }
+      );
+      const result = JSON.parse(stdout.trim());
+      return result.name || null;
+    } catch {
+      return null;
+    }
+  }
+
   executeMediaControl(action) {
     if (!smtc) return { success: false, error: "smtc_not_available" };
 
@@ -405,6 +421,9 @@ class Scrobbler {
         res.on("error", () => {
           this._scheduleSSEReconnect();
         });
+
+        // Connection succeeded — reset backoff
+        this._sseReconnectDelay = 1000;
       }
     );
 
@@ -419,7 +438,9 @@ class Scrobbler {
   _scheduleSSEReconnect() {
     if (!this.running) return;
     this._sseRequest = null;
-    this._sseReconnectTimer = setTimeout(() => this._connectSSE(), 5000);
+    const delay = this._sseReconnectDelay;
+    this._sseReconnectDelay = Math.min(delay * 2, 30000);
+    this._sseReconnectTimer = setTimeout(() => this._connectSSE(), delay);
   }
 
   _poll() {
@@ -471,7 +492,10 @@ class Scrobbler {
     const status = this.getFullStatus();
     if (!status) return;
 
-    const vol = await this.getVolume();
+    const [vol, audioDeviceName] = await Promise.all([
+      this.getVolume(),
+      this.getAudioDevice(),
+    ]);
 
     const payload = JSON.stringify({
       track: status.title || null,
@@ -484,7 +508,7 @@ class Scrobbler {
       volume: vol != null ? Math.round(vol) : null,
       controls: status.controls || null,
       app: status.app || null,
-      audioDevice: null,
+      audioDevice: audioDeviceName,
     });
 
     const url = new URL(`${this.serverUrl}/api/media-status`);
@@ -532,7 +556,8 @@ class Scrobbler {
       track: info.track,
       artist: info.artist,
       album: info.album || undefined,
-      source: "device-connector",
+      source: "windows-scrobble",
+      clientId: "windows",
       device: this.deviceName,
       app,
     });

@@ -51,11 +51,11 @@ function dateLabel(ts: string): string {
 }
 
 function SourceBadge({ source, clientId, app }: { source: string; clientId?: string | null; app?: string | null }) {
-  const isAndroidQr8ed = source === "youtube" && clientId === "android";
-  const isWindowsQr8ed = source === "youtube" && clientId === "windows";
-  const isWebQr8ed = source === "youtube" && clientId !== "android" && clientId !== "windows";
-  const isWindowsScrobble = source === "device-connector" || source === "scrobbler";
-  const isAndroidScrobble = source === "android-media-listener";
+  const isAndroidQr8ed = source === "android-play" || (source === "youtube" && clientId === "android");
+  const isWindowsQr8ed = source === "windows-play" || (source === "youtube" && clientId === "windows");
+  const isWebQr8ed = source === "web-play" || (source === "youtube" && clientId !== "android" && clientId !== "windows");
+  const isWindowsScrobble = source === "windows-scrobble" || source === "device-connector" || source === "scrobbler";
+  const isAndroidScrobble = source === "android-scrobble" || source === "android-media-listener";
 
   if (isAndroidQr8ed) {
     return (

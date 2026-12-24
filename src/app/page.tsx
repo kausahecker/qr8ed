@@ -104,9 +104,13 @@ type ActivityEntry = {
 };
 
 function sourceLabel(source: string, clientId?: string | null, app?: string | null): string {
+  if (source === "web-play") return "qr8ed";
+  if (source === "android-play") return "qr8ed (Phone)";
+  if (source === "windows-play") return "qr8ed (Windows)";
+  if (source === "windows-scrobble" || source === "device-connector" || source === "scrobbler") return app || "Desktop";
+  if (source === "android-scrobble" || source === "android-media-listener") return app ? `${app} (Phone)` : "Phone";
+  // Legacy: "youtube" source with clientId disambiguation
   if (source === "youtube") return clientId === "android" ? "qr8ed (Phone)" : clientId === "windows" ? "qr8ed (Windows)" : "qr8ed";
-  if (source === "device-connector" || source === "scrobbler") return app || "Desktop";
-  if (source === "android-media-listener") return app ? `${app} (Phone)` : "Phone";
   return source;
 }
 
@@ -232,7 +236,7 @@ export default function Home() {
         image: d.image || null,
         device: null,
         app: d.app || "External",
-        source: "android-media-listener",
+        source: "android-scrobble",
         clientId: "android",
         timestamp: new Date().toISOString(),
       };
@@ -593,7 +597,7 @@ export default function Home() {
                         <span className="flex items-center gap-1">
                           {audioDevice ? (
                             <><DeviceIcon name={audioDevice} className="h-3 w-3" />{audioDevice}</>
-                          ) : activeEntry.source === "youtube" || activeEntry.app === "qr8ed" ? (
+                          ) : activeEntry.source === "youtube" || activeEntry.source === "web-play" || activeEntry.source === "android-play" || activeEntry.source === "windows-play" || activeEntry.app === "qr8ed" ? (
                             typeof navigator !== "undefined" && /android/i.test(navigator.userAgent)
                               ? <><Smartphone className="h-3 w-3" />This Phone</>
                               : <><Monitor className="h-3 w-3" />This PC</>

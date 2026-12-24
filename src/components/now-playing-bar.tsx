@@ -473,7 +473,7 @@ export default function NowPlayingSidebar() {
       image: androidMedia!.image ?? serverMatch?.image ?? null,
       app: androidMedia!.app,
       device: "This Phone",
-      source: "android-local",
+      source: "android-scrobble",
     });
   }
 

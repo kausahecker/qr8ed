@@ -348,7 +348,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
             release: t.releaseName,
             image: t.image,
             duration: Math.round(dur * 1000),
-            source: "youtube",
+            source: isAndroidApp ? "android-play" : isElectron ? "windows-play" : "web-play",
             clientId: isAndroidApp ? "android" : isElectron ? "windows" : "web",
             ...(isElectron && _cachedHostname ? { device: _cachedHostname } : {}),
           }),
@@ -474,7 +474,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
                     release: t.releaseName,
                     image: t.image,
                     duration: dur > 0 ? Math.round(dur * 1000) : undefined,
-                    source: "youtube",
+                    source: isAndroidApp ? "android-play" : isElectron ? "windows-play" : "web-play",
                     clientId: isAndroidApp ? "android" : isElectron ? "windows" : "web",
                   }),
                 }).then(async (r) => {
@@ -855,6 +855,17 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
       window.dispatchEvent(new CustomEvent("qr8ed:external-media", { detail }));
     };
 
+    const getAndroidAudioDevice = (): string | null => {
+      try {
+        const json = (window as any).QR8EDNative?.getActiveAudioDevice?.();
+        if (json) {
+          const dev = JSON.parse(json);
+          return dev.name || null;
+        }
+      } catch {}
+      return null;
+    };
+
     const handler = async (event: { type: string; track: string; artist: string; album?: string; pkg: string; duration: number; position?: number; playing: boolean }) => { // album from Android native bridge
       if (!event.track || !event.artist) return;
       console.log("[qr8ed-ext]", event.type, event.track, "by", event.artist, "dur=" + event.duration, "pos=" + event.position);
@@ -867,7 +878,8 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
             track: event.track,
             artist: event.artist,
             release: event.album || null,
-            source: "android-media-listener",
+            source: "android-scrobble",
+            clientId: "android",
             app: appName,
           }),
         }).then(async (r) => {
@@ -885,13 +897,14 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
           image: cachedImage, playbackStatus: "playing",
           position: posSeconds, duration: durSeconds, app: appName,
         });
+        const audioDevice = getAndroidAudioDevice();
         fetch("/api/media-status", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             track: event.track, artist: event.artist, release: event.album || null,
             image: cachedImage, playbackStatus: "playing",
-            position: posSeconds, duration: durSeconds, app: appName,
+            position: posSeconds, duration: durSeconds, app: appName, audioDevice,
           }),
         }).then(r => { if (!r.ok) console.log("[qr8ed-ext] media-status error:", r.status); })
          .catch((e) => console.error("[qr8ed-ext] media-status fetch error:", e));
@@ -909,7 +922,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
                 body: JSON.stringify({
                   track: event.track, artist: event.artist, release: event.album || null,
                   image, playbackStatus: "playing",
-                  position: posSeconds, duration: durSeconds, app: appName,
+                  position: posSeconds, duration: durSeconds, app: appName, audioDevice,
                 }),
               }).catch(() => {});
             }
@@ -920,6 +933,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
         const posSeconds = event.position ? event.position / 1000 : 0;
         const durSeconds = event.duration > 0 ? event.duration / 1000 : 0;
         const image = cachedArt.key === `${event.track}|${event.artist}` ? cachedArt.url : null;
+        const pauseAudioDevice = getAndroidAudioDevice();
         dispatchLocal({
           track: event.track, artist: event.artist, release: event.album || null,
           image, playbackStatus: "paused",
@@ -931,7 +945,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
           body: JSON.stringify({
             track: event.track, artist: event.artist, release: event.album || null,
             image, playbackStatus: "paused",
-            position: posSeconds, duration: durSeconds, app: appName,
+            position: posSeconds, duration: durSeconds, app: appName, audioDevice: pauseAudioDevice,
           }),
         }).catch(() => {});
       }

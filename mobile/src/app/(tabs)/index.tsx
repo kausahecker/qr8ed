@@ -27,6 +27,11 @@ type ActivityEntry = {
 };
 
 const SOURCE_LABELS: Record<string, string> = {
+  "web-play": "qr8ed",
+  "android-play": "qr8ed (Phone)",
+  "windows-play": "qr8ed (Windows)",
+  "windows-scrobble": "Desktop",
+  "android-scrobble": "Phone",
   "device-connector": "Desktop",
   scrobbler: "API",
   web: "Web",

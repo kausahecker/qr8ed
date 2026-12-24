@@ -134,7 +134,7 @@ public class MainActivity extends BridgeActivity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(externalMediaReceiver,
                 new IntentFilter("EXTERNAL_MEDIA_EVENT"),
-                Context.RECEIVER_EXPORTED);
+                Context.RECEIVER_NOT_EXPORTED);
         } else {
             registerReceiver(externalMediaReceiver,
                 new IntentFilter("EXTERNAL_MEDIA_EVENT"));

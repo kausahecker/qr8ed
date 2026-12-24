@@ -95,6 +95,26 @@ switch ($action) {
         if ($level -gt 0) { [VolumeControl]::SetMute($false) }
         Write-Output "{`"ok`":true}"
     }
+    "device" {
+        try {
+            Add-Type -AssemblyName System.Runtime.InteropServices -ErrorAction SilentlyContinue
+            $en = New-Object -ComObject "{BCDE0395-E52F-467C-8E3D-C4579291692E}" -ErrorAction Stop
+            $device = [System.Runtime.InteropServices.Marshal]::GetObjectForIUnknown(
+                [System.Runtime.InteropServices.Marshal]::GetIUnknownForObject($en))
+        } catch {}
+        # Fallback: use WMI to find the default playback device name
+        try {
+            $devName = Get-CimInstance -Namespace root\cimv2 -ClassName Win32_SoundDevice -ErrorAction Stop |
+                Where-Object { $_.Status -eq 'OK' } | Select-Object -First 1 -ExpandProperty Name
+            if ($devName) {
+                Write-Output "{`"name`":`"$($devName -replace '"','\"')`"}"
+            } else {
+                Write-Output "{`"name`":null}"
+            }
+        } catch {
+            Write-Output "{`"name`":null}"
+        }
+    }
     default {
         Write-Output "{`"error`":`"unknown action: $action`"}"
     }
