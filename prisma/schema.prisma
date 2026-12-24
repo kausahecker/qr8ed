@@ -16,6 +16,7 @@ model User {
 
   mediaCommand     String?
   mediaState       String?
+  playbackState    Json?
   preferences      Json?
 
   receivedRequests  Friendship[]      @relation("FriendshipReceiver")
@@ -34,6 +35,13 @@ model User {
   snippets          Snippet[]
   collaboratingOn   PlaylistCollaborator[]
   addedTracks       PlaylistTrack[]       @relation("TrackAddedBy")
+  reviews           Review[]
+  criticThreads     CriticThread[]
+  criticReplies     CriticReply[]
+  criticVotes       CriticVote[]
+  tierLists         TierList[]
+  brackets          Bracket[]
+  bracketVotes      BracketVote[]
 }
 
 model Account {
@@ -379,5 +387,182 @@ model Report {
   @@index([status])
   @@index([entityType, entityId])
   @@index([userId])
+}
+
+// ─── Critics ─────────────────────────────────────────────
+
+model Review {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entityType String   // "track", "artist", "release", "playlist"
+  entityId   String
+  title      String
+  body       String
+  rating     Int      // 1-5
+  spoiler    Boolean  @default(false)
+  pinned     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  threads    CriticThread[]
+
+  @@unique([userId, entityType, entityId])
+  @@index([entityType, entityId])
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model CriticThread {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String
+  body       String
+  category   String   @default("general") // "general", "recommendations", "hot-takes", "questions", "news"
+  entityType String?  // optional: attach to an entity
+  entityId   String?
+  entityName String?
+  entityImage String?
+  reviewId   String?
+  review     Review?  @relation(fields: [reviewId], references: [id], onDelete: SetNull)
+  tierListId String?
+  tierList   TierList? @relation(fields: [tierListId], references: [id], onDelete: SetNull)
+  bracketId  String?
+  bracket    Bracket? @relation(fields: [bracketId], references: [id], onDelete: SetNull)
+  pinned     Boolean  @default(false)
+  locked     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  replies    CriticReply[]
+  votes      CriticVote[]  @relation("ThreadVotes")
+
+  @@index([category])
+  @@index([entityType, entityId])
+  @@index([reviewId])
+  @@index([tierListId])
+  @@index([bracketId])
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model CriticReply {
+  id        String   @id @default(cuid())
+  threadId  String
+  thread    CriticThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parentId  String?
+  parent    CriticReply? @relation("ReplyTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children  CriticReply[] @relation("ReplyTree")
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  votes     CriticVote[] @relation("ReplyVotes")
+
+  @@index([threadId, createdAt])
+  @@index([parentId])
+  @@index([userId])
+}
+
+model CriticVote {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  threadId  String?
+  thread    CriticThread? @relation("ThreadVotes", fields: [threadId], references: [id], onDelete: Cascade)
+  replyId   String?
+  reply     CriticReply? @relation("ReplyVotes", fields: [replyId], references: [id], onDelete: Cascade)
+  value     Int      // 1 = upvote, -1 = downvote
+  createdAt DateTime @default(now())
+
+  @@unique([userId, threadId])
+  @@unique([userId, replyId])
+  @@index([threadId])
+  @@index([replyId])
+}
+
+model TierList {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String
+  description String?
+  entityType String   // "track", "artist", "release", "playlist"
+  isPublic   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  items      TierListItem[]
+  threads    CriticThread[]
+
+  @@index([userId])
+  @@index([entityType])
+  @@index([createdAt])
+}
+
+model TierListItem {
+  id         String   @id @default(cuid())
+  tierListId String
+  tierList   TierList @relation(fields: [tierListId], references: [id], onDelete: Cascade)
+  tier       String   // "S", "A", "B", "C", "D", "F"
+  entityId   String
+  entityName String
+  entityImage String?
+  entityArtist String?
+  position   Int      @default(0)
+
+  @@index([tierListId, tier])
+}
+
+model Bracket {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String
+  description String?
+  entityType String   // "track", "artist", "release"
+  size       Int      @default(8) // 4, 8, 16, 32
+  status     String   @default("voting") // "voting", "completed"
+  isPublic   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  matchups   BracketMatchup[]
+  threads    CriticThread[]
+
+  @@index([userId])
+  @@index([entityType])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model BracketMatchup {
+  id         String   @id @default(cuid())
+  bracketId  String
+  bracket    Bracket  @relation(fields: [bracketId], references: [id], onDelete: Cascade)
+  round      Int      // 0 = first round, 1 = semis, etc.
+  position   Int      // position within the round
+  entity1Id    String?
+  entity1Name  String?
+  entity1Image String?
+  entity2Id    String?
+  entity2Name  String?
+  entity2Image String?
+  winnerId     String?
+  votes        BracketVote[]
+
+  @@unique([bracketId, round, position])
+  @@index([bracketId])
+}
+
+model BracketVote {
+  id        String   @id @default(cuid())
+  matchupId String
+  matchup   BracketMatchup @relation(fields: [matchupId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entityId  String   // which entity they voted for
+  createdAt DateTime @default(now())
+
+  @@unique([matchupId, userId])
+  @@index([matchupId])
 }
 

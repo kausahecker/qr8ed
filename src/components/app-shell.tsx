@@ -35,6 +35,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     : pathname === "/friends" ? "friends"
     : pathname === "/history" ? "history"
     : pathname === "/download" ? "download"
+    : pathname === "/critics" ? "critics"
     : pathname === "/library" || isPlaylistPage ? "library"
     : "";
 

@@ -2,14 +2,14 @@
 
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { Home, Library, Compass, Users, Clock } from "lucide-react";
+import { Home, Library, Compass, Users, Flame } from "lucide-react";
 
 const tabs = [
   { href: "/", key: "home", icon: Home, label: "Home" },
   { href: "/library", key: "library", icon: Library, label: "Library" },
   { href: "/discover", key: "discover", icon: Compass, label: "Discover" },
+  { href: "/critics", key: "critics", icon: Flame, label: "Critics" },
   { href: "/friends", key: "friends", icon: Users, label: "Friends" },
-  { href: "/history", key: "history", icon: Clock, label: "History" },
 ] as const;
 
 export default function BottomNav() {
@@ -20,8 +20,8 @@ export default function BottomNav() {
     pathname === "/" ? "home"
     : pathname === "/library" || isPlaylistPage ? "library"
     : pathname === "/discover" ? "discover"
+    : pathname === "/critics" ? "critics"
     : pathname === "/friends" ? "friends"
-    : pathname === "/history" ? "history"
     : "";
 
   return (
