@@ -560,6 +560,7 @@ export function FriendsContent() {
   const showSearch = searchQuery.trim().length >= 2;
 
   return (
+    <>
       <div className="flex h-full">
         {/* Left panel — friend list */}
         <div className={`w-full sm:w-80 shrink-0 border-r border-border/60 flex flex-col ${activeConv ? "hidden sm:flex" : "flex"}`}>
@@ -1307,6 +1308,7 @@ export function FriendsContent() {
           </div>
         </div>
       )}
+    </>
   );
 }
 
