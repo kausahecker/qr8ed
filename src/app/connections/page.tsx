@@ -654,107 +654,44 @@ export default function ConnectionsPage() {
             <div>
               <p className="text-[10px] font-semibold text-muted uppercase tracking-wider mb-3">Your Clients</p>
               <div className="flex flex-col gap-3">
-                {/* Windows clients — one card per device */}
-                {clients.length > 0 ? (
-                  clients.map((c) => (
-                    <div key={c.clientId} className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#0078D420" }}>
-                            <WindowsIcon />
-                          </div>
-                          <div>
-                            <p className="text-sm font-medium">qr8ed for Windows</p>
-                            <p className="text-[11px] text-muted-foreground">
-                              Last active {timeAgo(c.lastSeen)}
-                            </p>
-                          </div>
-                        </div>
-                        <span className="rounded-full ring-1 ring-green-500/30 bg-green-500/10 px-3 py-1 text-[11px] font-medium text-green-400">
-                          Active
-                        </span>
-                      </div>
+                {/* Windows */}
+                <a href="/download" className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20 block">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#0078D420" }}>
+                      <WindowsIcon />
                     </div>
-                  ))
-                ) : isInstalled ? (
-                  <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#0078D420" }}>
-                          <WindowsIcon />
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium">qr8ed for Windows</p>
-                          <p className="text-[11px] text-muted-foreground">
-                            Last active {desktop?.lastSeen ? timeAgo(desktop.lastSeen) : "recently"}
-                          </p>
-                        </div>
-                      </div>
-                      <span className="rounded-full ring-1 ring-green-500/30 bg-green-500/10 px-3 py-1 text-[11px] font-medium text-green-400">
-                        Active
-                      </span>
+                    <div>
+                      <p className="text-sm font-medium">qr8ed for Windows</p>
+                      <p className="text-[11px] text-muted-foreground">Full experience with activity tracking</p>
                     </div>
                   </div>
-                ) : (
-                  <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#0078D420" }}>
-                          <WindowsIcon />
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium">qr8ed for Windows</p>
-                          <p className="text-[11px] text-muted-foreground">Full experience with activity tracking</p>
-                        </div>
-                      </div>
-                      <a
-                        href="/download"
-                        className="rounded-full ring-1 ring-accent/30 px-3 py-1 text-[11px] font-medium text-accent transition-colors hover:bg-accent/10 active:bg-accent/10 press"
-                      >
-                        Download
-                      </a>
-                    </div>
-                  </div>
-                )}
+                </a>
 
-                {/* Web client */}
+                {/* Web */}
                 <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/10">
-                        <Globe className="h-5 w-5 text-accent" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium">qr8ed Web</p>
-                        <p className="text-[11px] text-muted-foreground">Browser-based client</p>
-                      </div>
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/10">
+                      <Globe className="h-5 w-5 text-accent" />
                     </div>
-                    <span className="rounded-full ring-1 ring-green-500/30 bg-green-500/10 px-3 py-1 text-[11px] font-medium text-green-400">
-                      Active
-                    </span>
+                    <div>
+                      <p className="text-sm font-medium">qr8ed Web</p>
+                      <p className="text-[11px] text-muted-foreground">Browser-based client</p>
+                    </div>
                   </div>
                 </div>
 
-                {/* Android client */}
-                <div className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#3DDC8420" }}>
-                        <AndroidIcon />
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium">qr8ed for Android</p>
-                        <p className="text-[11px] text-muted-foreground">Mobile app with background audio</p>
-                      </div>
+                {/* Android */}
+                <a href="/download" className="rounded-xl ring-1 ring-border bg-surface p-4 transition-all hover:ring-accent/20 active:ring-accent/20 block">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: "#3DDC8420" }}>
+                      <AndroidIcon />
                     </div>
-                    <a
-                      href="/download"
-                      className="rounded-full ring-1 ring-accent/30 px-3 py-1 text-[11px] font-medium text-accent transition-colors hover:bg-accent/10 active:bg-accent/10 press"
-                    >
-                      Download
-                    </a>
+                    <div>
+                      <p className="text-sm font-medium">qr8ed for Android</p>
+                      <p className="text-[11px] text-muted-foreground">Mobile app with background audio</p>
+                    </div>
                   </div>
-                </div>
+                </a>
 
               </div>
             </div>
