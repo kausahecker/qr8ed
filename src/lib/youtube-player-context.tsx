@@ -184,6 +184,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const pushRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const seekCooldownUntil = useRef(0);
   const scrobbledRef = useRef(false);
   const pendingVideoRef = useRef<{ videoId: string; track: TrackInfo } | null>(null);
   const silentAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -383,6 +384,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
     pollRef.current = setInterval(() => {
       const p = playerRef.current;
       if (!p?.getCurrentTime || !p?.getDuration) return;
+      if (Date.now() < seekCooldownUntil.current) return;
       const pos = p.getCurrentTime();
       const dur = p.getDuration();
       setState((s) => ({ ...s, position: pos, duration: dur > 0 ? dur : s.duration }));
@@ -469,7 +471,6 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
   }, []);
 
   const createPlayer = useCallback((videoId: string, track: TrackInfo) => {
-    console.log("[qr8ed] createPlayer called:", videoId, track?.name, new Error().stack?.split("\n").slice(1, 4).join(" | "));
     if (!containerRef.current) return;
 
     // Destroy existing player
@@ -678,8 +679,12 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
   }, [createPlayer]);
 
   const seek = useCallback((seconds: number) => {
-    console.log("[qr8ed] seek called:", seconds, "playerRef:", !!playerRef.current, "state:", playerRef.current?.getPlayerState?.());
-    try { playerRef.current?.seekTo(seconds, true); } catch {}
+    const p = playerRef.current;
+    if (!p) return;
+    const dur = p.getDuration?.() ?? 0;
+    if (dur <= 0 || seconds < 0 || seconds > dur) return;
+    seekCooldownUntil.current = Date.now() + 2000;
+    p.seekTo(seconds, true);
     setState((prev) => ({ ...prev, position: seconds }));
     persistToServer();
   }, []);
