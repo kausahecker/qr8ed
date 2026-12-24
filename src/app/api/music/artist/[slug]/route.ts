@@ -3,29 +3,29 @@ import { prisma } from "@/lib/db";
 import {
   searchSpotifyArtist,
   getSpotifyArtist,
-  getSpotifyArtistAlbums,
-  getItunesArtistAlbums,
-  searchItunesAlbum,
+  getSpotifyArtistReleases,
+  getItunesArtistReleases,
+  searchItunesRelease,
   getDeezerArtist,
   getDeezerArtistTopTracks,
-  getDeezerArtistAlbums,
-  getDeezerAlbum,
+  getDeezerArtistReleases,
+  getDeezerRelease,
   searchDeezer,
   searchItunes,
   searchGenius,
   searchGeniusArtist,
-  getGeniusArtistAlbums,
+  getGeniusArtistReleases,
   getGeniusArtistSongs,
   searchItunesArtist,
   makeTrackSlug,
-  makeAlbumSlug,
+  makeReleaseSlug,
 } from "@/lib/music-services";
 
 export const maxDuration = 60;
 
-const albumSelect = {
+const releaseSelect = {
   id: true, name: true, slug: true, image: true, releaseDate: true,
-  albumType: true, totalTracks: true, deezerIdExt: true, spotifyId: true, spotifyUrl: true,
+  releaseType: true, totalTracks: true, deezerIdExt: true, spotifyId: true, spotifyUrl: true,
 };
 export async function GET(
   _request: Request,
@@ -36,7 +36,7 @@ export async function GET(
   let artist = await prisma.artist.findUnique({
     where: { slug },
     include: {
-      albums: { select: albumSelect, orderBy: { releaseDate: "desc" } },
+      releases: { select: releaseSelect, orderBy: { releaseDate: "desc" } },
       _count: { select: { tracks: true } },
     },
   });
@@ -63,7 +63,7 @@ export async function GET(
       artist = await prisma.artist.findUnique({
         where: { slug },
         include: {
-          albums: { select: albumSelect, orderBy: { releaseDate: "desc" } },
+          releases: { select: releaseSelect, orderBy: { releaseDate: "desc" } },
           _count: { select: { tracks: true } },
         },
       });
@@ -73,7 +73,7 @@ export async function GET(
   if (artist && hintSpotifyId && artist.spotifyId !== hintSpotifyId) {
     const full = await getSpotifyArtist(hintSpotifyId);
     if (full) {
-      await prisma.album.deleteMany({ where: { artistId: artist.id } }).catch(() => {});
+      await prisma.release.deleteMany({ where: { artistId: artist.id } }).catch(() => {});
       await prisma.track.deleteMany({ where: { artistId: artist.id } }).catch(() => {});
       await prisma.artist.update({
         where: { id: artist.id },
@@ -94,7 +94,7 @@ export async function GET(
       artist = await prisma.artist.findUnique({
         where: { slug },
         include: {
-          albums: { select: albumSelect, orderBy: { releaseDate: "desc" } },
+          releases: { select: releaseSelect, orderBy: { releaseDate: "desc" } },
           _count: { select: { tracks: true } },
         },
       });
@@ -168,18 +168,18 @@ export async function GET(
     }
   }
 
-  // --- 3. Album enrichment: Genius primary, Spotify backup, then iTunes/Deezer ---
+  // --- 3. Release enrichment: Genius primary, Spotify backup, then iTunes/Deezer ---
   const BATCH = 10;
-  let albumsPopulated = artist.albums.length > 0;
+  let releasesPopulated = artist.releases.length > 0;
 
   // Step 0: Genius albums (primary — no rate limiting issues)
-  if (!albumsPopulated && artist.geniusId) {
+  if (!releasesPopulated && artist.geniusId) {
     const geniusAlbums = await getGeniusArtistAlbums(parseInt(artist.geniusId));
     if (geniusAlbums.length > 0) {
-      albumsPopulated = true;
+      releasesPopulated = true;
       for (let i = 0; i < geniusAlbums.length; i += BATCH) {
         await Promise.all(geniusAlbums.slice(i, i + BATCH).map((ga) => {
-          const albumSlug = makeAlbumSlug(ga.name, artist!.name);
+          const albumSlug = makeReleaseSlug(ga.name, artist!.name);
           return prisma.album.upsert({
             where: { slug: albumSlug },
             update: {
@@ -203,10 +203,10 @@ export async function GET(
   if (artist.spotifyId) {
     const spotifyAlbums = await getSpotifyArtistAlbums(artist.spotifyId);
     if (spotifyAlbums.length > 0) {
-      albumsPopulated = true;
+      releasesPopulated = true;
       for (let i = 0; i < spotifyAlbums.length; i += BATCH) {
         await Promise.all(spotifyAlbums.slice(i, i + BATCH).map((sa) => {
-          const albumSlug = makeAlbumSlug(sa.name, artist!.name);
+          const albumSlug = makeReleaseSlug(sa.name, artist!.name);
           return prisma.album.upsert({
             where: { slug: albumSlug },
             update: {
@@ -235,13 +235,13 @@ export async function GET(
   }
 
   // Step 2: iTunes fallback (only use existing itunesId)
-  if (!albumsPopulated && artist.itunesId) {
+  if (!releasesPopulated && artist.itunesId) {
     const itunesAlbums = await getItunesArtistAlbums(parseInt(artist.itunesId));
     if (itunesAlbums.length > 0) {
-      albumsPopulated = true;
+      releasesPopulated = true;
       for (let i = 0; i < itunesAlbums.length; i += BATCH) {
         await Promise.all(itunesAlbums.slice(i, i + BATCH).map((ia) => {
-          const albumSlug = makeAlbumSlug(ia.name, artist!.name);
+          const albumSlug = makeReleaseSlug(ia.name, artist!.name);
           return prisma.album.upsert({
             where: { slug: albumSlug },
             update: {
@@ -266,13 +266,13 @@ export async function GET(
   }
 
   // Step 3: Deezer fallback (only if already linked)
-  if (!albumsPopulated && artist.deezerIdExt) {
+  if (!releasesPopulated && artist.deezerIdExt) {
     const deezerId = parseInt(artist.deezerIdExt);
     if (deezerId) {
       const deezerAlbums = await getDeezerArtistAlbums(deezerId);
       for (let i = 0; i < deezerAlbums.length; i += BATCH) {
         await Promise.all(deezerAlbums.slice(i, i + BATCH).map((da) => {
-          const albumSlug = makeAlbumSlug(da.title, artist!.name);
+          const albumSlug = makeReleaseSlug(da.title, artist!.name);
           return prisma.album.upsert({
             where: { slug: albumSlug },
             update: {
@@ -311,7 +311,7 @@ export async function GET(
         if (!existing) {
           let albumId: string | null = null;
           if (dt.album) {
-            const albumSlug = makeAlbumSlug(dt.album.title, artist.name);
+            const albumSlug = makeReleaseSlug(dt.album.title, artist.name);
             const albumRec = await prisma.album.upsert({
               where: { slug: albumSlug },
               update: {},
@@ -350,7 +350,7 @@ export async function GET(
   artist = await prisma.artist.findUnique({
     where: { slug },
     include: {
-      albums: { select: albumSelect, orderBy: { releaseDate: "desc" } },
+      releases: { select: releaseSelect, orderBy: { releaseDate: "desc" } },
       _count: { select: { tracks: true } },
     },
   });
