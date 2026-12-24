@@ -9,10 +9,10 @@ export async function GET(
   const { slug } = await params;
   const track = await prisma.track.findUnique({
     where: { slug },
-    select: { id: true, waveform: true, previewUrl: true },
+    select: { id: true, waveform: true, snippetUrl: true },
   });
   if (!track) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  return NextResponse.json({ waveform: track.waveform, previewUrl: track.previewUrl });
+  return NextResponse.json({ waveform: track.waveform, snippetUrl: track.snippetUrl });
 }
 
 export async function POST(

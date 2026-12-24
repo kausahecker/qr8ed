@@ -23,7 +23,7 @@ type TrackData = {
   slug: string;
   image: string | null;
   durationMs: number;
-  previewUrl: string | null;
+  snippetUrl: string | null;
   spotifyUrl: string | null;
   itunesUrl: string | null;
   deezerUrl: string | null;
@@ -348,8 +348,8 @@ function TrackContent() {
       .then((d) => {
         if (d?.waveform?.length > 0) {
           setWaveformData(d.waveform);
-        } else if (d?.previewUrl) {
-          fetch(d.previewUrl)
+        } else if (d?.snippetUrl) {
+          fetch(d.snippetUrl)
             .then((r) => r.arrayBuffer())
             .then((buf) => new AudioContext().decodeAudioData(buf))
             .then((audioBuffer) => {
@@ -545,7 +545,7 @@ function TrackContent() {
                 </div>
               )}
 
-              {/* Save + Preview + Add to playlist + External links */}
+              {/* Save + Snippet + Add to playlist + External links */}
               <div className="mt-6 flex flex-wrap items-center gap-3">
                 {track && (
                   <SaveButton

@@ -333,7 +333,7 @@ export async function GET(
               releaseId,
               image: dt.album?.cover,
               durationMs: dt.duration * 1000,
-              previewUrl: dt.preview || null,
+              snippetUrl: dt.preview || null,
               deezerIdExt: String(dt.id),
             },
           }).catch(() => {});

@@ -11,7 +11,7 @@ import Waveform, { generateWaveform } from "@/components/waveform";
 
 type SnippetData = {
   id: string;
-  previewUrl: string;
+  snippetUrl: string;
   waveform: number[];
   startTime: number;
   endTime: number;
@@ -64,8 +64,8 @@ function SnippetContent() {
       .then((d) => {
         if (d?.snippet) {
           setSnippet(d.snippet);
-          if (d.snippet.waveform.length === 0 && d.snippet.previewUrl) {
-            fetch(d.snippet.previewUrl)
+          if (d.snippet.waveform.length === 0 && d.snippet.snippetUrl) {
+            fetch(d.snippet.snippetUrl)
               .then((r) => r.arrayBuffer())
               .then((buf) => new AudioContext().decodeAudioData(buf))
               .then((audioBuffer) => {
@@ -116,7 +116,7 @@ function SnippetContent() {
       return;
     }
 
-    const a = new Audio(snippet.previewUrl);
+    const a = new Audio(snippet.snippetUrl);
     audioRef.current = a;
 
     a.addEventListener("loadedmetadata", () => {
@@ -303,7 +303,7 @@ function SnippetContent() {
                     )}
                   </button>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-foreground">{playing ? "Playing" : "Preview"}</p>
+                    <p className="text-sm font-medium text-foreground">{playing ? "Playing" : "Snippet"}</p>
                     <p className="text-xs text-muted mt-0.5">
                       {duration > 0
                         ? `${Math.floor(progress * duration / 60)}:${String(Math.floor((progress * duration) % 60)).padStart(2, "0")} / ${Math.floor(duration / 60)}:${String(Math.floor(duration % 60)).padStart(2, "0")}`

@@ -98,7 +98,7 @@ export async function GET(request: NextRequest) {
         releaseId: releaseRecord?.id ?? null,
         image: enriched.image,
         durationMs: enriched.durationMs ?? 0,
-        previewUrl: enriched.previewUrl,
+        snippetUrl: enriched.snippetUrl,
         spotifyId: enriched.spotifyId,
         spotifyUrl: enriched.spotifyUrl,
         itunesUrl: enriched.itunesUrl,

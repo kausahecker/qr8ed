@@ -8,13 +8,13 @@ type SnippetItem = {
   artistName: string;
   releaseName: string | null;
   image: string | null;
-  previewUrl: string;
+  snippetUrl: string;
   waveform: number[];
   slug: string;
   sourceLabel: string;
 };
 
-async function resolveTrackPreview(
+async function resolveTrackSnippet(
   trackName: string,
   artistName: string,
   releaseName: string | null,
@@ -25,7 +25,7 @@ async function resolveTrackPreview(
 
   let track = await prisma.track.findUnique({
     where: { slug },
-    select: { name: true, slug: true, previewUrl: true, waveform: true, image: true, artist: { select: { name: true } }, release: { select: { name: true } } },
+    select: { name: true, slug: true, snippetUrl: true, waveform: true, image: true, artist: { select: { name: true } }, release: { select: { name: true } } },
   });
 
   if (!track) {
@@ -35,7 +35,7 @@ async function resolveTrackPreview(
       artist = await prisma.artist.create({ data: { name: normalizeArtistName(primary), slug: artistSlug } });
     }
     const enriched = await enrichTrack(trackName, artistName);
-    if (!enriched.previewUrl) return null;
+    if (!enriched.snippetUrl) return null;
 
     track = await prisma.track.upsert({
       where: { slug },
@@ -46,7 +46,7 @@ async function resolveTrackPreview(
         artistId: artist.id,
         image: enriched.image,
         durationMs: enriched.durationMs ?? 0,
-        previewUrl: enriched.previewUrl,
+        snippetUrl: enriched.snippetUrl,
         spotifyId: enriched.spotifyId,
         spotifyUrl: enriched.spotifyUrl,
         itunesUrl: enriched.itunesUrl,
@@ -56,18 +56,18 @@ async function resolveTrackPreview(
         geniusId: enriched.geniusId,
         geniusUrl: enriched.geniusUrl,
       },
-      select: { name: true, slug: true, previewUrl: true, waveform: true, image: true, artist: { select: { name: true } }, release: { select: { name: true } } },
+      select: { name: true, slug: true, snippetUrl: true, waveform: true, image: true, artist: { select: { name: true } }, release: { select: { name: true } } },
     });
   }
 
-  if (!track?.previewUrl) return null;
+  if (!track?.snippetUrl) return null;
 
   return {
     trackName: track.name,
     artistName: track.artist.name,
     releaseName: track.release?.name ?? releaseName,
     image: track.image ?? image,
-    previewUrl: track.previewUrl,
+    snippetUrl: track.snippetUrl,
     waveform: track.waveform,
     slug: track.slug,
     sourceLabel: "",
@@ -81,7 +81,7 @@ async function resolveTrackItems(
   for (const item of items) {
     const artist = item.subtitle ?? "";
     const release = (item.extra?.release as string) ?? null;
-    const resolved = await resolveTrackPreview(item.name, artist, release, item.image ?? null);
+    const resolved = await resolveTrackSnippet(item.name, artist, release, item.image ?? null);
     if (resolved) {
       resolved.sourceLabel = item.name;
       results.push(resolved);
@@ -102,8 +102,8 @@ async function resolveArtistItems(
     if (!artist) continue;
 
     const tracks = await prisma.track.findMany({
-      where: { artistId: artist.id, previewUrl: { not: null } },
-      select: { name: true, slug: true, previewUrl: true, waveform: true, image: true, artist: { select: { name: true } }, release: { select: { name: true } } },
+      where: { artistId: artist.id, snippetUrl: { not: null } },
+      select: { name: true, slug: true, snippetUrl: true, waveform: true, image: true, artist: { select: { name: true } }, release: { select: { name: true } } },
       take: 20,
     });
 
@@ -114,7 +114,7 @@ async function resolveArtistItems(
         select: { track: true, image: true },
       });
       if (scrobble) {
-        const resolved = await resolveTrackPreview(scrobble.track, item.name, null, scrobble.image);
+        const resolved = await resolveTrackSnippet(scrobble.track, item.name, null, scrobble.image);
         if (resolved) {
           resolved.sourceLabel = item.name;
           results.push(resolved);
@@ -125,13 +125,13 @@ async function resolveArtistItems(
     }
 
     const pick = tracks[Math.floor(Math.random() * tracks.length)];
-    if (pick.previewUrl) {
+    if (pick.snippetUrl) {
       results.push({
         trackName: pick.name,
         artistName: pick.artist.name,
         releaseName: pick.release?.name ?? null,
         image: pick.image ?? item.image ?? null,
-        previewUrl: pick.previewUrl,
+        snippetUrl: pick.snippetUrl,
         waveform: pick.waveform,
         slug: pick.slug,
         sourceLabel: item.name,
@@ -147,20 +147,20 @@ async function resolveReleaseItems(
   const results: SnippetItem[] = [];
   for (const item of items) {
     const tracks = await prisma.track.findMany({
-      where: { releaseId: item.id, previewUrl: { not: null } },
-      select: { name: true, slug: true, previewUrl: true, waveform: true, image: true, artist: { select: { name: true } }, release: { select: { name: true } } },
+      where: { releaseId: item.id, snippetUrl: { not: null } },
+      select: { name: true, slug: true, snippetUrl: true, waveform: true, image: true, artist: { select: { name: true } }, release: { select: { name: true } } },
       take: 20,
     });
 
     if (tracks.length === 0) continue;
     const pick = tracks[Math.floor(Math.random() * tracks.length)];
-    if (pick.previewUrl) {
+    if (pick.snippetUrl) {
       results.push({
         trackName: pick.name,
         artistName: pick.artist.name,
         releaseName: pick.release?.name ?? item.name,
         image: pick.image ?? item.image ?? null,
-        previewUrl: pick.previewUrl,
+        snippetUrl: pick.snippetUrl,
         waveform: pick.waveform,
         slug: pick.slug,
         sourceLabel: item.name,
@@ -188,7 +188,7 @@ async function resolveUserItems(
         select: { track: true, artist: true, image: true },
       });
       if (scrobble) {
-        const resolved = await resolveTrackPreview(scrobble.track, scrobble.artist, null, scrobble.image);
+        const resolved = await resolveTrackSnippet(scrobble.track, scrobble.artist, null, scrobble.image);
         if (resolved) {
           resolved.sourceLabel = item.name;
           results.push(resolved);
@@ -206,7 +206,7 @@ async function resolveUserItems(
 
     if (playlistTracks.length === 0) continue;
     const pick = playlistTracks[Math.floor(Math.random() * playlistTracks.length)];
-    const resolved = await resolveTrackPreview(pick.trackName, pick.artist, null, pick.image);
+    const resolved = await resolveTrackSnippet(pick.trackName, pick.artist, null, pick.image);
     if (resolved) {
       resolved.sourceLabel = `${item.name} · ${playlist.name}`;
       results.push(resolved);

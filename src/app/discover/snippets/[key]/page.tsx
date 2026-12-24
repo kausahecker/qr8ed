@@ -13,7 +13,7 @@ type SnippetItem = {
   artistName: string;
   releaseName: string | null;
   image: string | null;
-  previewUrl: string;
+  snippetUrl: string;
   waveform: number[];
   slug: string;
   sourceLabel: string;
@@ -94,7 +94,7 @@ function SnippetDiscoverContent() {
   const computeAndSaveWaveform = useCallback(async (item: SnippetItem, index: number) => {
     if (item.waveform.length > 0) return;
     try {
-      const response = await fetch(item.previewUrl);
+      const response = await fetch(item.snippetUrl);
       const arrayBuffer = await response.arrayBuffer();
       const audioContext = new AudioContext();
       const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
@@ -115,7 +115,7 @@ function SnippetDiscoverContent() {
 
   const playSnippet = useCallback((item: SnippetItem) => {
     stopAudio();
-    const a = new Audio(item.previewUrl);
+    const a = new Audio(item.snippetUrl);
     audioRef.current = a;
     a.addEventListener("ended", () => {
       setPlaying(false);

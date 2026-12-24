@@ -26,7 +26,7 @@ type ReleaseData = {
   deezerUrl: string | null;
   artist: { id: string; name: string; slug: string; image: string | null };
   tracks: {
-    id: string; name: string; slug: string; image: string | null; durationMs: number; previewUrl: string | null;
+    id: string; name: string; slug: string; image: string | null; durationMs: number; snippetUrl: string | null;
     artist: { name: string; slug: string };
     trackArtists: { role: string; artist: { name: string; slug: string } }[];
   }[];
@@ -104,7 +104,7 @@ function ReleaseContent() {
   const [playingTrack, setPlayingTrack] = useState<string | null>(null);
   const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
   const [progress, setProgress] = useState(0);
-  const [validPreviews, setValidPreviews] = useState<Set<string>>(new Set());
+  const [validSnippets, setValidSnippets] = useState<Set<string>>(new Set());
   const artColors = useImageColors(release?.image);
   const yt = useYouTubePlayer();
   const [ytVideoIds, setYtVideoIds] = useState<Map<string, string>>(new Map());
@@ -194,14 +194,14 @@ function ReleaseContent() {
 
   useEffect(() => {
     if (!release) return;
-    const tracks = release.tracks.filter((t) => t.previewUrl);
+    const tracks = release.tracks.filter((t) => t.snippetUrl);
     if (tracks.length === 0) return;
     const valid = new Set<string>();
     let done = 0;
     tracks.forEach((t) => {
       const a = new Audio();
-      a.src = t.previewUrl!;
-      const cleanup = () => { done++; if (done >= tracks.length) setValidPreviews(new Set(valid)); };
+      a.src = t.snippetUrl!;
+      const cleanup = () => { done++; if (done >= tracks.length) setValidSnippets(new Set(valid)); };
       a.addEventListener("canplaythrough", () => { valid.add(t.id); cleanup(); }, { once: true });
       a.addEventListener("error", cleanup, { once: true });
       a.load();
@@ -212,7 +212,7 @@ function ReleaseContent() {
     return () => { audio?.pause(); };
   }, [audio]);
 
-  const playPreview = (trackId: string, url: string) => {
+  const playSnippet = (trackId: string, url: string) => {
     audio?.pause();
     if (playingTrack === trackId) {
       setPlayingTrack(null);
@@ -393,8 +393,8 @@ function ReleaseContent() {
                     releaseArtist={release.artist}
                     playing={playingTrack === t.id}
                     progress={playingTrack === t.id ? progress : 0}
-                    hasValidPreview={validPreviews.has(t.id)}
-                    onPlay={() => t.previewUrl && playPreview(t.id, t.previewUrl)}
+                    hasValidSnippet={validSnippets.has(t.id)}
+                    onPlay={() => t.snippetUrl && playSnippet(t.id, t.snippetUrl)}
                     ytVideoId={vid}
                     ytPlaying={ytIsThis ? yt.playing : false}
                     ytIsThisTrack={ytIsThis}
@@ -430,8 +430,8 @@ function ReleaseContent() {
                         releaseArtist={release.artist}
                         playing={playingTrack === t.id}
                         progress={playingTrack === t.id ? progress : 0}
-                        hasValidPreview={validPreviews.has(t.id)}
-                        onPlay={() => t.previewUrl && playPreview(t.id, t.previewUrl)}
+                        hasValidSnippet={validSnippets.has(t.id)}
+                        onPlay={() => t.snippetUrl && playSnippet(t.id, t.snippetUrl)}
                         ytVideoId={vid}
                         ytPlaying={ytIsThis ? yt.playing : false}
                         ytIsThisTrack={ytIsThis}
@@ -464,9 +464,9 @@ function ReleaseContent() {
   );
 }
 
-function TrackRow({ track, index, releaseImage, releaseArtist, playing, progress, hasValidPreview, onPlay, ytVideoId, ytPlaying, ytIsThisTrack, onPlayYt, onAddToQueue }: {
+function TrackRow({ track, index, releaseImage, releaseArtist, playing, progress, hasValidSnippet, onPlay, ytVideoId, ytPlaying, ytIsThisTrack, onPlayYt, onAddToQueue }: {
   track: {
-    id: string; name: string; slug: string; image: string | null; durationMs: number; previewUrl: string | null;
+    id: string; name: string; slug: string; image: string | null; durationMs: number; snippetUrl: string | null;
     artist: { name: string; slug: string };
     trackArtists: { role: string; artist: { name: string; slug: string } }[];
   };
@@ -475,7 +475,7 @@ function TrackRow({ track, index, releaseImage, releaseArtist, playing, progress
   releaseArtist: { name: string; slug: string };
   playing: boolean;
   progress: number;
-  hasValidPreview: boolean;
+  hasValidSnippet: boolean;
   onPlay: () => void;
   ytVideoId?: string;
   ytPlaying?: boolean;

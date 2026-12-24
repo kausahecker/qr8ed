@@ -93,7 +93,7 @@ export async function searchSpotifyTrack(
   id: string | null;
   name: string | null;
   url: string | null;
-  previewUrl: string | null;
+  snippetUrl: string | null;
   image: string | null;
   releaseId: string | null;
   releaseUrl: string | null;
@@ -110,7 +110,7 @@ export async function searchSpotifyTrack(
   type SpotifyTrackSearchResult = {
     tracks?: { items?: { id: string; name: string; external_urls: { spotify: string }; preview_url: string | null; duration_ms: number; album: { id: string; external_urls: { spotify: string }; name: string; images: { url: string; width: number }[]; release_date: string; total_tracks: number }; artists: { id: string; name: string; external_urls: { spotify: string }; images?: { url: string; width: number }[] }[] }[] };
   };
-  const empty = { id: null, name: null, url: null, previewUrl: null, image: null, releaseId: null, releaseUrl: null, releaseName: null, releaseImage: null, releaseDate: null, releaseTotalTracks: null, artistId: null, artistUrl: null, artistImage: null, artists: [], durationMs: null };
+  const empty = { id: null, name: null, url: null, snippetUrl: null, image: null, releaseId: null, releaseUrl: null, releaseName: null, releaseImage: null, releaseDate: null, releaseTotalTracks: null, artistId: null, artistUrl: null, artistImage: null, artists: [], durationMs: null };
 
   const JUNK_PATTERNS = /karaoke|tribute|originally performed|cover version|made famous|in the style of|instrumental version.*karaoke/i;
 
@@ -153,7 +153,7 @@ export async function searchSpotifyTrack(
     id: t.id,
     name: t.name ?? null,
     url: t.external_urls?.spotify ?? null,
-    previewUrl: t.preview_url ?? null,
+    snippetUrl: t.preview_url ?? null,
     image: bestAlbumImage,
     releaseId: t.album?.id ?? null,
     releaseUrl: t.album?.external_urls?.spotify ?? null,
@@ -395,6 +395,7 @@ export async function searchItunes(
   artist: string
 ): Promise<{
   artworkUrl: string | null;
+  snippetUrl: string | null;
   trackViewUrl: string | null;
   collectionId: number | null;
   collectionViewUrl: string | null;
@@ -411,11 +412,12 @@ export async function searchItunes(
       limit: "1",
     });
     const res = await fetch(`https://itunes.apple.com/search?${params}`);
-    if (!res.ok) return { artworkUrl: null, trackViewUrl: null, collectionId: null, collectionViewUrl: null, artistId: null, artistViewUrl: null };
+    if (!res.ok) return { artworkUrl: null, snippetUrl: null, trackViewUrl: null, collectionId: null, collectionViewUrl: null, artistId: null, artistViewUrl: null };
 
     const data = (await res.json()) as {
       results: {
         artworkUrl100?: string;
+        previewUrl?: string;
         trackViewUrl?: string;
         collectionId?: number;
         collectionViewUrl?: string;
@@ -424,10 +426,11 @@ export async function searchItunes(
       }[];
     };
     const r = data.results?.[0];
-    if (!r) return { artworkUrl: null, trackViewUrl: null, collectionId: null, collectionViewUrl: null, artistId: null, artistViewUrl: null };
+    if (!r) return { artworkUrl: null, snippetUrl: null, trackViewUrl: null, collectionId: null, collectionViewUrl: null, artistId: null, artistViewUrl: null };
 
     return {
       artworkUrl: r.artworkUrl100?.replace("100x100", "600x600") ?? null,
+      snippetUrl: r.previewUrl ?? null,
       trackViewUrl: r.trackViewUrl ?? null,
       collectionId: r.collectionId ?? null,
       collectionViewUrl: r.collectionViewUrl ?? null,
@@ -435,7 +438,7 @@ export async function searchItunes(
       artistViewUrl: r.artistViewUrl ?? null,
     };
   } catch {
-    return { artworkUrl: null, trackViewUrl: null, collectionId: null, collectionViewUrl: null, artistId: null, artistViewUrl: null };
+    return { artworkUrl: null, snippetUrl: null, trackViewUrl: null, collectionId: null, collectionViewUrl: null, artistId: null, artistViewUrl: null };
   }
 }
 
@@ -511,7 +514,7 @@ export async function getItunesReleaseTracks(collectionId: number): Promise<{
   releaseName: string | null;
   releaseArt: string | null;
   releaseDate: string | null;
-  tracks: { name: string; trackNumber: number; durationMs: number; previewUrl: string | null; artistName: string; trackViewUrl: string | null }[];
+  tracks: { name: string; trackNumber: number; durationMs: number; snippetUrl: string | null; artistName: string; trackViewUrl: string | null }[];
 }> {
   const empty = { releaseName: null, releaseArt: null, releaseDate: null, tracks: [] };
   try {
@@ -534,7 +537,7 @@ export async function getItunesReleaseTracks(collectionId: number): Promise<{
         name: s.trackName ?? "",
         trackNumber: s.trackNumber ?? 0,
         durationMs: s.trackTimeMillis ?? 0,
-        previewUrl: s.previewUrl ?? null,
+        snippetUrl: s.previewUrl ?? null,
         artistName: s.artistName ?? "",
         trackViewUrl: s.trackViewUrl ?? null,
       })),
@@ -572,14 +575,14 @@ export async function getItunesArtistReleases(artistId: number): Promise<
   }
 }
 
-// --- Deezer (previews + search) ---
+// --- Deezer (snippets + search) ---
 
 export async function searchDeezer(
   track: string,
   artist: string
 ): Promise<{
   id: number | null;
-  previewUrl: string | null;
+  snippetUrl: string | null;
   artistId: number | null;
   releaseId: number | null;
   releaseCover: string | null;
@@ -591,7 +594,7 @@ export async function searchDeezer(
     const query = encodeURIComponent(`${track} ${artist}`);
     const res = await fetch(`https://api.deezer.com/search?q=${query}&limit=1`);
     if (!res.ok)
-      return { id: null, previewUrl: null, artistId: null, releaseId: null, releaseCover: null, link: null, artistLink: null, releaseLink: null };
+      return { id: null, snippetUrl: null, artistId: null, releaseId: null, releaseCover: null, link: null, artistLink: null, releaseLink: null };
 
     const data = (await res.json()) as {
       data?: {
@@ -604,11 +607,11 @@ export async function searchDeezer(
     };
     const r = data.data?.[0];
     if (!r)
-      return { id: null, previewUrl: null, artistId: null, releaseId: null, releaseCover: null, link: null, artistLink: null, releaseLink: null };
+      return { id: null, snippetUrl: null, artistId: null, releaseId: null, releaseCover: null, link: null, artistLink: null, releaseLink: null };
 
     return {
       id: r.id,
-      previewUrl: r.preview || null,
+      snippetUrl: r.preview || null,
       artistId: r.artist?.id ?? null,
       releaseId: r.album?.id ?? null,
       releaseCover: r.album?.cover_medium ?? null,
@@ -617,7 +620,7 @@ export async function searchDeezer(
       releaseLink: r.album?.link ?? null,
     };
   } catch {
-    return { id: null, previewUrl: null, artistId: null, releaseId: null, releaseCover: null, link: null, artistLink: null, releaseLink: null };
+    return { id: null, snippetUrl: null, artistId: null, releaseId: null, releaseCover: null, link: null, artistLink: null, releaseLink: null };
   }
 }
 
@@ -1180,14 +1183,14 @@ function cleanLyricsHtml(html: string): string {
 }
 
 // --- Unified enrichment: resolve a track name + artist into full metadata ---
-// Search: Spotify | Images: iTunes > Genius | Previews: Deezer | Details: Genius
+// Search: Spotify | Images: iTunes > Genius | Snippets: Deezer > iTunes > Spotify | Details: Genius
 
 export async function enrichTrack(
   trackName: string,
   artistName: string
 ): Promise<{
   image: string | null;
-  previewUrl: string | null;
+  snippetUrl: string | null;
   spotifyId: string | null;
   spotifyUrl: string | null;
   spotifyArtistId: string | null;
@@ -1219,7 +1222,7 @@ export async function enrichTrack(
     searchGenius(trackName, artistName),
   ]);
 
-  // 2. Deezer for preview URLs (Spotify killed previews)
+  // 2. Deezer for snippet URLs (Spotify killed previews)
   const deezer = await searchDeezer(trackName, artistName);
 
   // 3. Genius song details for image fallback
@@ -1234,7 +1237,7 @@ export async function enrichTrack(
 
   return {
     image,
-    previewUrl: deezer.previewUrl,
+    snippetUrl: deezer.snippetUrl ?? itunes.snippetUrl ?? spotify.snippetUrl ?? null,
     spotifyId: spotify.id,
     spotifyUrl: spotify.url,
     spotifyArtistId: spotify.artistId,

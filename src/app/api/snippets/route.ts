@@ -19,8 +19,8 @@ export async function POST(req: NextRequest) {
   const user = await getAuthUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { trackId, previewUrl, waveform, startTime, endTime, title } = await req.json();
-  if (!trackId || !previewUrl) {
+  const { trackId, snippetUrl, waveform, startTime, endTime, title } = await req.json();
+  if (!trackId || !snippetUrl) {
     return NextResponse.json({ error: "Missing fields" }, { status: 400 });
   }
 
@@ -29,14 +29,14 @@ export async function POST(req: NextRequest) {
     create: {
       userId: user.id,
       trackId,
-      previewUrl,
+      snippetUrl,
       waveform: waveform ?? [],
       startTime: startTime ?? 0,
       endTime: endTime ?? 30,
       title: title ?? null,
     },
     update: {
-      previewUrl,
+      snippetUrl,
       waveform: waveform ?? [],
       startTime: startTime ?? 0,
       endTime: endTime ?? 30,

@@ -844,7 +844,7 @@ export default function ConnectionsPage() {
                       </div>
                       <div>
                         <p className="text-sm font-medium">Deezer</p>
-                        <p className="text-[11px] text-muted-foreground">Track previews, links &amp; metadata</p>
+                        <p className="text-[11px] text-muted-foreground">Track snippets, links &amp; metadata</p>
                       </div>
                     </div>
                     <span className="rounded-full ring-1 ring-green-500/30 bg-green-500/10 px-3 py-1 text-[11px] font-medium text-green-400">

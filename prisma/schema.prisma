@@ -199,7 +199,7 @@ model Track {
   release     Release?      @relation(fields: [releaseId], references: [id], onDelete: SetNull)
   image       String?
   durationMs  Int           @default(0)
-  previewUrl  String?
+  snippetUrl  String?       @map("previewUrl")
   spotifyId   String?       @unique
   spotifyUrl  String?
   itunesId    String?
@@ -232,7 +232,7 @@ model Snippet {
   track     Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  previewUrl String
+  snippetUrl String   @map("previewUrl")
   waveform  Float[]  @default([])
   startTime Float    @default(0)
   endTime   Float    @default(30)

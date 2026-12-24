@@ -71,7 +71,7 @@ export async function GET(
       if (!track.geniusId && enriched.geniusId) { updates.geniusId = enriched.geniusId; }
       if (!track.deezerIdExt && enriched.deezerIdExt) { updates.deezerIdExt = enriched.deezerIdExt; }
       if (!track.itunesId && enriched.itunesId) { updates.itunesId = enriched.itunesId; }
-      if (!track.previewUrl && enriched.previewUrl) { updates.previewUrl = enriched.previewUrl; }
+      if (!track.snippetUrl && enriched.snippetUrl) { updates.snippetUrl = enriched.snippetUrl; }
       if (!track.image && enriched.image) { updates.image = enriched.image; }
       if (Object.keys(updates).length > 0) {
         await prisma.track.update({ where: { id: track.id }, data: updates }).catch(() => {});
@@ -169,7 +169,7 @@ async function resolveTrackFromSlug(correctSlug: string, hintTrack?: string | nu
         spotifyUrl: sp.url,
         image: enriched.image ?? existingTrack.image,
         durationMs: sp.durationMs ?? enriched.durationMs ?? existingTrack.durationMs,
-        previewUrl: enriched.previewUrl ?? existingTrack.previewUrl,
+        snippetUrl: enriched.snippetUrl ?? existingTrack.snippetUrl,
         itunesUrl: enriched.itunesUrl,
         deezerUrl: enriched.deezerUrl,
         deezerIdExt: enriched.deezerIdExt,
@@ -187,7 +187,7 @@ async function resolveTrackFromSlug(correctSlug: string, hintTrack?: string | nu
         releaseId,
         image: enriched.image,
         durationMs: sp.durationMs ?? enriched.durationMs ?? undefined,
-        previewUrl: enriched.previewUrl,
+        snippetUrl: enriched.snippetUrl,
         spotifyId: sp.id,
         spotifyUrl: sp.url,
         itunesUrl: enriched.itunesUrl,

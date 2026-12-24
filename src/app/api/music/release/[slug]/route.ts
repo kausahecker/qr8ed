@@ -16,7 +16,7 @@ import {
 } from "@/lib/music-services";
 
 const trackSelect = {
-  id: true, name: true, slug: true, image: true, durationMs: true, previewUrl: true, spotifyId: true,
+  id: true, name: true, slug: true, image: true, durationMs: true, snippetUrl: true, spotifyId: true,
   artist: { select: { name: true, slug: true } },
   trackArtists: { select: { role: true, artist: { select: { name: true, slug: true } } }, orderBy: { id: "asc" as const } },
 };
@@ -67,7 +67,7 @@ export async function GET(
   if (!release.itunesUrl || !release.deezerUrl || !release.image) {
     const [itunesRelease, deezerSearch] = await Promise.all([
       (!release.itunesUrl || !release.itunesId || !release.image) ? searchItunesRelease(release.name, release.artist.name) : Promise.resolve({ artworkUrl: null, collectionViewUrl: null, collectionId: null, artistId: null, artistViewUrl: null, releaseDate: null, trackCount: null, collectionType: null }),
-      !release.deezerUrl ? searchDeezer(release.name, release.artist.name) : Promise.resolve({ id: null, previewUrl: null, artistId: null, releaseId: null, releaseCover: null, link: null, artistLink: null, releaseLink: null }),
+      !release.deezerUrl ? searchDeezer(release.name, release.artist.name) : Promise.resolve({ id: null, snippetUrl: null, artistId: null, releaseId: null, releaseCover: null, link: null, artistLink: null, releaseLink: null }),
     ]);
     const releaseUpdates: Record<string, string | number> = {};
     if (!release.image && itunesRelease.artworkUrl) releaseUpdates.image = itunesRelease.artworkUrl;
@@ -259,7 +259,7 @@ export async function GET(
                 releaseId: release.id,
                 image: itunesRelease.releaseArt,
                 durationMs: it.durationMs,
-                previewUrl: it.previewUrl,
+                snippetUrl: it.snippetUrl,
                 itunesUrl: it.trackViewUrl,
               },
             }).catch(() => null);
@@ -319,7 +319,7 @@ export async function GET(
                 releaseId: release.id,
                 image: deezerRelease.cover,
                 durationMs: dt.duration * 1000,
-                previewUrl: dt.preview || null,
+                snippetUrl: dt.preview || null,
                 deezerIdExt: String(dt.id),
               },
             }).catch(() => null);
