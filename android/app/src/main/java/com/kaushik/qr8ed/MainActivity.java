@@ -157,8 +157,13 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
-        checkNotificationListenerPermission();
-        requestBatteryOptimizationExemption();
+        android.content.SharedPreferences prefs = getSharedPreferences("qr8ed", MODE_PRIVATE);
+        if (prefs.getBoolean("app_installed", false)) {
+            checkNotificationListenerPermission();
+            requestBatteryOptimizationExemption();
+        } else {
+            prefs.edit().putBoolean("app_installed", true).apply();
+        }
         // Push current external media state to WebView — immediately + delayed for WebView load
         pushCurrentMediaToWebView();
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(this::pushCurrentMediaToWebView, 3000);
