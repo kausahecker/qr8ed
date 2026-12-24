@@ -469,6 +469,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
   }, []);
 
   const createPlayer = useCallback((videoId: string, track: TrackInfo) => {
+    console.log("[qr8ed] createPlayer called:", videoId, track?.name, new Error().stack?.split("\n").slice(1, 4).join(" | "));
     if (!containerRef.current) return;
 
     // Destroy existing player
@@ -677,6 +678,7 @@ export function YouTubePlayerProvider({ children }: { children: React.ReactNode 
   }, [createPlayer]);
 
   const seek = useCallback((seconds: number) => {
+    console.log("[qr8ed] seek called:", seconds, "playerRef:", !!playerRef.current, "state:", playerRef.current?.getPlayerState?.());
     try { playerRef.current?.seekTo(seconds, true); } catch {}
     setState((prev) => ({ ...prev, position: seconds }));
     persistToServer();
