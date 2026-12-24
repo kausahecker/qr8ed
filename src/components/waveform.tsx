@@ -62,13 +62,14 @@ export default function Waveform({
     return Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
   }, []);
 
+  const [dragPct, setDragPct] = useState<number | null>(null);
+
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
     if (!onSeek) return;
     e.preventDefault();
     dragging.current = true;
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
-    const pct = getPct(e.clientX);
-    onSeek(pct);
+    setDragPct(getPct(e.clientX));
   }, [onSeek, getPct]);
 
   const handlePointerMove = useCallback((e: React.PointerEvent) => {
@@ -76,14 +77,16 @@ export default function Waveform({
     if (rect) setHoverX(e.clientX - rect.left);
     if (!dragging.current || !onSeek) return;
     e.preventDefault();
-    onSeek(getPct(e.clientX));
+    setDragPct(getPct(e.clientX));
   }, [onSeek, getPct]);
 
   const handlePointerUp = useCallback((e: React.PointerEvent) => {
     if (!dragging.current) return;
     dragging.current = false;
     (e.target as HTMLElement).releasePointerCapture(e.pointerId);
-    if (onSeek) onSeek(getPct(e.clientX));
+    const pct = getPct(e.clientX);
+    setDragPct(null);
+    if (onSeek) onSeek(pct);
   }, [onSeek, getPct]);
 
   const handlePointerLeave = useCallback(() => {
@@ -113,7 +116,7 @@ export default function Waveform({
       const totalBars = waveform.length;
       const totalBarSpace = barWidth + gap;
       const scaleFactor = w / (totalBars * totalBarSpace);
-      const progressX = progress * w;
+      const progressX = (dragPct ?? progress) * w;
 
       const accentColor = color || getComputedStyle(container).getPropertyValue("--color-accent").trim() || "#b8a67e";
       const mutedColor = "rgba(255,255,255,0.08)";
@@ -177,7 +180,7 @@ export default function Waveform({
       animRef.current = requestAnimationFrame(animate);
       return () => { running = false; cancelAnimationFrame(animRef.current); };
     }
-  }, [waveform, progress, hoverX, variant, color, isPlaying, height, barWidth, gap, isCompact, onSeek]);
+  }, [waveform, progress, dragPct, hoverX, variant, color, isPlaying, height, barWidth, gap, isCompact, onSeek]);
 
   useEffect(() => {
     const container = containerRef.current;
